@@ -99,9 +99,9 @@ export default function IskraGalleryPage() {
           {/* Leque interativo centralizado */}
           <div className="w-full max-w-5xl">
             <CardHandGallery
-              items={ARTWORKS}
+              cards={ARTWORKS}
               activeId={activeId}
-              onSelect={(piece) => setActiveId(piece.id)}
+              onSelect={(card) => setActiveId(card.id)}
             />
           </div>
 

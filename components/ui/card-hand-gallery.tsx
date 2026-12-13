@@ -1,405 +1,291 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  type PanInfo,
-} from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 export interface FanCardItem {
   id: string;
   src: string;
   title: string;
-  description: string;
+  description?: string;
 }
 
-export interface CardHandGalleryProps<T extends FanCardItem = FanCardItem> {
-  items: T[];
+export interface CardHandGalleryProps {
+  cards: readonly FanCardItem[];
   activeId?: string;
-  defaultActiveId?: string;
-  onSelect?: (item: T) => void;
+  cardWidth?: number;
   className?: string;
+  defaultActiveId?: string;
+  onSelect?: (card: FanCardItem) => void;
 }
 
-const FAN_SPRING = {
-  type: "spring" as const,
-  stiffness: 340,
-  damping: 30,
-  mass: 0.9,
-};
+const SELECT_VELOCITY = -600;
+const HAND_SCALE = 0.72;
 
-type ViewportTier = "mobile" | "tablet" | "desktop";
+function fanTransform(index: number, count: number, spacing: number) {
+  const offset = index - (count - 1) / 2;
+  const stepDeg = count > 1 ? Math.min(9, 46 / (count - 1)) : 0;
+  const rotate = offset * stepDeg;
 
-function getCircularOffset(index: number, activeIndex: number, total: number): number {
-  if (total <= 1) return 0;
-  let diff = index - activeIndex;
-  const half = total / 2;
-  if (diff > half) diff -= total;
-  if (diff <= -half) diff += total;
-  return diff;
+  return {
+    rotate,
+    x: offset * spacing,
+    y: Math.abs(rotate) * 1.9,
+  };
 }
 
-export function CardHandGallery<T extends FanCardItem>({
-  items,
-  activeId,
+export function CardHandGallery({
+  cards,
+  activeId: controlledActiveId,
+  cardWidth = 224,
+  className,
   defaultActiveId,
   onSelect,
-  className,
-}: CardHandGalleryProps<T>) {
+}: CardHandGalleryProps) {
   const shouldReduceMotion = useReducedMotion();
-
-  const fallbackId = React.useMemo(() => {
-    if (defaultActiveId && items.some((item) => item.id === defaultActiveId)) {
-      return defaultActiveId;
-    }
-    return items[0]?.id ?? "";
-  }, [defaultActiveId, items]);
-
-  const [internalActiveId, setInternalActiveId] = React.useState<string>(fallbackId);
+  const fanRef = React.useRef<HTMLDivElement>(null);
+  const draggingRef = React.useRef(false);
+  const [fanWidth, setFanWidth] = React.useState<number | null>(null);
+  const [internalActiveId, setInternalActiveId] = React.useState(
+    defaultActiveId ?? cards[0]?.id,
+  );
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);
-  const [tier, setTier] = React.useState<ViewportTier>("desktop");
-  const [isFinePointer, setIsFinePointer] = React.useState<boolean>(false);
-  const suppressNextClickRef = React.useRef<boolean>(false);
+  const [canDrag, setCanDrag] = React.useState(false);
+
+  const requestedId = controlledActiveId ?? internalActiveId;
+  const activeId = cards.some((card) => card.id === requestedId)
+    ? requestedId
+    : cards[0]?.id;
+  const activeIndex = cards.findIndex((card) => card.id === activeId);
+  const activeCard = cards[activeIndex];
 
   React.useEffect(() => {
-    const updateViewport = () => {
-      const width = window.innerWidth;
-      if (width < 640) {
-        setTier("mobile");
-      } else if (width < 1024) {
-        setTier("tablet");
-      } else {
-        setTier("desktop");
-      }
-    };
-
-    const pointerQuery = window.matchMedia("(pointer: fine)");
-    const updatePointer = () => setIsFinePointer(pointerQuery.matches);
-
-    updateViewport();
-    updatePointer();
-
-    window.addEventListener("resize", updateViewport, { passive: true });
-    pointerQuery.addEventListener("change", updatePointer);
-
-    return () => {
-      window.removeEventListener("resize", updateViewport);
-      pointerQuery.removeEventListener("change", updatePointer);
-    };
+    setCanDrag(!window.matchMedia("(pointer: coarse)").matches);
   }, []);
 
-  const resolvedActiveId = activeId !== undefined ? activeId : internalActiveId;
+  React.useEffect(() => {
+    const node = fanRef.current;
+    if (!node) return;
 
-  const activeIndex = React.useMemo(() => {
-    const found = items.findIndex((item) => item.id === resolvedActiveId);
-    return found >= 0 ? found : 0;
-  }, [items, resolvedActiveId]);
+    const observer = new ResizeObserver(([entry]) => {
+      setFanWidth(entry.contentRect.width);
+    });
 
-  const activeItem = items[activeIndex];
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
-  const selectItem = React.useCallback(
-    (item: T) => {
-      if (activeId === undefined) {
-        setInternalActiveId(item.id);
-      }
-      onSelect?.(item);
-    },
-    [activeId, onSelect]
-  );
+  const width =
+    fanWidth === null ? cardWidth : Math.min(cardWidth, fanWidth * 0.55);
 
-  const handleKeyNavigation = React.useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>, item: T) => {
-      if (items.length === 0) return;
+  const height = width * 1.4;
+  const baseBottom = height * 0.09;
+  const hoverLift = height * 0.34;
+  const activeLift = height * 0.62;
+  const selectDistance = -height * 0.5;
 
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectItem(item);
-        return;
-      }
+  const handCards = cards.filter((card) => card.id !== activeId);
+  const hoveredIndex = hoveredId
+    ? handCards.findIndex((card) => card.id === hoveredId)
+    : -1;
 
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        const next = items[(activeIndex + 1) % items.length];
-        if (next) selectItem(next);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        const prev = items[(activeIndex - 1 + items.length) % items.length];
-        if (prev) selectItem(prev);
-      }
-    },
-    [activeIndex, items, selectItem]
-  );
+  const maxOffset = (handCards.length - 1) / 2;
+  const halfAvailable =
+    fanWidth === null ? Number.POSITIVE_INFINITY : fanWidth / 2 - width * 0.45;
+  const fanSpacing =
+    maxOffset > 0
+      ? Math.min(
+          width * (handCards.length > 5 ? 0.43 : 0.52),
+          Math.max(width * 0.23, halfAvailable / maxOffset),
+        )
+      : 0;
 
-  if (!activeItem || items.length === 0) {
-    return null;
+  const cardTransition = shouldReduceMotion
+    ? { duration: 0.16, ease: "easeOut" as const }
+    : {
+        damping: 30,
+        mass: 0.9,
+        stiffness: 340,
+        type: "spring" as const,
+      };
+
+  const textTransition = { duration: shouldReduceMotion ? 0 : 0.32 };
+  const textOffset = shouldReduceMotion ? 0 : 10;
+
+  function clearHover(id: string) {
+    setHoveredId((current) => (current === id ? null : current));
   }
 
-  const totalFormatted = String(items.length).padStart(2, "0");
-  const currentFormatted = String(activeIndex + 1).padStart(2, "0");
+  function selectCard(card: FanCardItem) {
+    if (card.id === activeId) return;
+    clearHover(card.id);
 
-  const hoveredIndex = hoveredId
-    ? items.findIndex((item) => item.id === hoveredId)
-    : -1;
-  const hoveredOffset =
-    hoveredIndex >= 0
-      ? getCircularOffset(hoveredIndex, activeIndex, items.length)
-      : null;
+    if (controlledActiveId === undefined) {
+      setInternalActiveId(card.id);
+    }
 
-  const geometry =
-    tier === "mobile"
-      ? {
-          stepX: 36,
-          outerCompression: 0.9,
-          arcDropY: 10,
-          activeLiftY: -28,
-          rotateStep: 6.5,
-          hoverLiftY: -12,
-          neighborPush: 8,
-        }
-      : tier === "tablet"
-        ? {
-            stepX: 58,
-            outerCompression: 0.92,
-            arcDropY: 13,
-            activeLiftY: -38,
-            rotateStep: 7.2,
-            hoverLiftY: -16,
-            neighborPush: 13,
-          }
-        : {
-            stepX: 64,
-            outerCompression: 0.92,
-            arcDropY: 14,
-            activeLiftY: -44,
-            rotateStep: 7.5,
-            hoverLiftY: -18,
-            neighborPush: 16,
-          };
-
-  const textTransition = shouldReduceMotion
-    ? { duration: 0.08 }
-    : { duration: 0.26, ease: [0.22, 1, 0.36, 1] as const };
+    onSelect?.(card);
+  }
 
   return (
     <div
       className={cn(
-        "relative w-full select-none overflow-x-clip",
-        className
+        "flex w-full flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-6 lg:gap-10",
+        className,
       )}
     >
-      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-8">
-        {/* Bloco editorial esquerdo (mobile: topo com contador, título e descrição empilhados; desktop: coluna à esquerda do leque) */}
-        <div className="order-1 flex flex-col gap-2.5 text-center sm:text-left lg:pr-2">
-          <div className="font-mono text-xs tracking-[0.22em] text-muted-foreground uppercase">
-            <span className="text-foreground font-medium">{currentFormatted}</span>
-            <span className="mx-1.5 text-muted-foreground/60">/</span>
-            <span>{totalFormatted}</span>
-          </div>
+      <div className="w-full shrink-0 text-center sm:w-40 sm:text-right md:w-48 lg:w-56">
+        {activeCard ? (
+          <motion.div
+            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: textOffset }}
+            key={activeCard.id}
+            transition={textTransition}
+          >
+            <p className="font-mono text-muted-foreground text-xs tabular-nums">
+              {String(activeIndex + 1).padStart(2, "0")} /{" "}
+              {String(cards.length).padStart(2, "0")}
+            </p>
+            <h3 className="mt-2 text-balance font-semibold text-2xl text-foreground leading-tight tracking-tight lg:text-3xl">
+              {activeCard.title}
+            </h3>
+          </motion.div>
+        ) : null}
+      </div>
 
-          <div className="min-h-[2.25rem] sm:min-h-[2.75rem] flex items-center justify-center sm:justify-start">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.h1
-                key={activeItem.id}
-                initial={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }
-                }
-                transition={textTransition}
-                className="text-2xl font-medium tracking-tight text-foreground sm:text-[1.7rem] leading-tight"
-              >
-                {activeItem.title}
-              </motion.h1>
-            </AnimatePresence>
-          </div>
+      <div
+        className="relative w-full min-w-0 flex-1"
+        ref={fanRef}
+        style={{ minHeight: height * 1.78 }}
+      >
+        {cards.map((card) => {
+          const isActive = card.id === activeId;
+          const handIndex = handCards.findIndex(
+            (candidate) => candidate.id === card.id,
+          );
 
-          {/* Em telas menores que lg, exibimos a descrição de forma integrada logo abaixo do título para preservar o respiro do leque */}
-          <div className="lg:hidden min-h-[3.25rem] flex items-start justify-center sm:justify-start">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.p
-                key={`${activeItem.id}-mobile-desc`}
-                initial={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
-                }
-                transition={textTransition}
-                className="max-w-md text-sm leading-relaxed text-muted-foreground"
-              >
-                {activeItem.description}
-              </motion.p>
-            </AnimatePresence>
-          </div>
-        </div>
+          let slot: { rotate: number; scale: number; x: number; y: number };
+          let lift = { rotate: 0, scale: 1, x: 0, y: 0 };
+          let zIndex: number;
 
-        {/* Palco central inferior: Leque interativo */}
-        <div
-          role="region"
-          aria-label="Galeria em leque de obras"
-          className="order-2 relative mx-auto flex h-[270px] w-full max-w-[330px] items-end justify-center pb-3 sm:h-[340px] sm:max-w-[450px] sm:pb-4 lg:h-[380px] lg:w-[470px] lg:max-w-none"
-          onMouseLeave={() => setHoveredId(null)}
-        >
-          {items.map((item, index) => {
-            const offset = getCircularOffset(index, activeIndex, items.length);
-            const absOffset = Math.abs(offset);
-            const isActive = offset === 0;
-            const isHovered = hoveredId === item.id;
+          if (isActive) {
+            slot = { rotate: 0, scale: 1, x: 0, y: -activeLift };
+            zIndex = 100;
+          } else {
+            const fan = fanTransform(handIndex, handCards.length, fanSpacing);
+            const isHovered = card.id === hoveredId;
+            const neighborShift =
+              hoveredIndex !== -1 && !isHovered
+                ? (Math.sign(handIndex - hoveredIndex) * width * 0.14) /
+                  Math.max(1, Math.abs(handIndex - hoveredIndex))
+                : 0;
+            const dx = neighborShift;
+            const dy = isHovered ? -hoverLift - fan.y : 0;
+            const rad = (-fan.rotate * Math.PI) / 180;
 
-            const compression =
-              absOffset > 1 ? geometry.outerCompression : 1;
-            let targetX = offset * geometry.stepX * compression;
-            let targetY = isActive
-              ? geometry.activeLiftY
-              : absOffset * absOffset * (geometry.arcDropY * 0.55);
-            let targetRotate = isActive ? 0 : offset * geometry.rotateStep;
-            let targetScale = isActive ? 1.07 : 1 - absOffset * 0.035;
+            slot = {
+              rotate: fan.rotate,
+              scale: HAND_SCALE,
+              x: fan.x,
+              y: fan.y,
+            };
+            lift = {
+              rotate: isHovered ? -fan.rotate * 0.45 : 0,
+              scale: isHovered ? 1.08 : 1,
+              x: (dx * Math.cos(rad) - dy * Math.sin(rad)) / HAND_SCALE,
+              y: (dx * Math.sin(rad) + dy * Math.cos(rad)) / HAND_SCALE,
+            };
+            zIndex = isHovered ? 60 : 10 + handIndex;
+          }
 
-            if (hoveredOffset !== null && !shouldReduceMotion) {
-              if (isHovered) {
-                targetY += geometry.hoverLiftY;
-                targetScale += isActive ? 0.015 : 0.035;
-              } else {
-                const distanceToHovered = offset - hoveredOffset;
-                const absDist = Math.abs(distanceToHovered);
-                const direction = Math.sign(distanceToHovered);
-
-                if (absDist === 1) {
-                  targetX += direction * geometry.neighborPush;
-                  targetRotate += direction * 1.6;
-                } else if (absDist === 2) {
-                  targetX += direction * (geometry.neighborPush * 0.45);
-                  targetRotate += direction * 0.8;
-                }
-              }
-            }
-
-            const baseZ = 30 - absOffset * 8 + (offset > 0 ? 1 : 0);
-            const zIndex = isActive ? 40 : isHovered ? 34 : baseZ;
-
-            const cardTransition = shouldReduceMotion
-              ? { duration: 0.12 }
-              : FAN_SPRING;
-
-            return (
+          return (
+            <motion.div
+              animate={slot}
+              className="absolute left-1/2"
+              initial={false}
+              key={card.id}
+              onHoverEnd={() => clearHover(card.id)}
+              onHoverStart={() => {
+                if (!isActive) setHoveredId(card.id);
+              }}
+              style={{ bottom: baseBottom, marginLeft: -width / 2, zIndex }}
+              transition={cardTransition}
+            >
               <motion.div
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isActive}
-                aria-label={`${item.title}${isActive ? " (obra selecionada)" : ""}`}
-                style={{
-                  zIndex,
-                  transformOrigin: "50% 110%",
-                }}
+                animate={lift}
                 initial={false}
-                animate={{
-                  x: targetX,
-                  y: targetY,
-                  rotate: shouldReduceMotion ? 0 : targetRotate,
-                  scale: targetScale,
-                }}
                 transition={cardTransition}
-                drag={isFinePointer && !shouldReduceMotion ? "y" : false}
-                dragConstraints={{ top: -44, bottom: 20 }}
-                dragElastic={0.22}
-                dragSnapToOrigin
-                onDragStart={() => {
-                  suppressNextClickRef.current = true;
-                }}
-                onDragEnd={(_event, info: PanInfo) => {
-                  if (
-                    Math.abs(info.offset.y) > 18 ||
-                    Math.abs(info.velocity.y) > 160
-                  ) {
-                    selectItem(item);
-                  }
-                  window.setTimeout(() => {
-                    suppressNextClickRef.current = false;
-                  }, 60);
-                }}
-                onMouseEnter={() => {
-                  if (isFinePointer) setHoveredId(item.id);
-                }}
-                onFocus={() => setHoveredId(item.id)}
-                onBlur={() =>
-                  setHoveredId((prev) => (prev === item.id ? null : prev))
-                }
-                onClick={() => {
-                  if (suppressNextClickRef.current) return;
-                  selectItem(item);
-                }}
-                onKeyDown={(event) => handleKeyNavigation(event, item)}
-                className={cn(
-                  "absolute bottom-3 w-[118px] sm:bottom-4 sm:w-[158px] lg:w-[178px]",
-                  "aspect-[5/7] rounded-xl bg-card outline-none",
-                  "cursor-grab active:cursor-grabbing",
-                  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                )}
               >
-                <div
+                <motion.button
+                  aria-label={card.title}
+                  aria-pressed={isActive}
                   className={cn(
-                    "relative h-full w-full overflow-hidden rounded-xl border border-black/10 bg-card",
-                    "shadow-[0_18px_40px_-15px_rgba(26,25,23,0.22)]",
-                    "transition-shadow duration-300",
-                    isActive &&
-                      "ring-1 ring-black/15 shadow-[0_26px_52px_-16px_rgba(26,25,23,0.3)]"
+                    "block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    isActive
+                      ? "cursor-default"
+                      : "cursor-grab active:cursor-grabbing",
                   )}
+                  drag={canDrag && !isActive ? "y" : false}
+                  dragConstraints={{ bottom: 0, top: -height * 1.65 }}
+                  dragElastic={0.12}
+                  dragSnapToOrigin
+                  onBlur={() => clearHover(card.id)}
+                  onClick={() => {
+                    if (draggingRef.current) {
+                      draggingRef.current = false;
+                      return;
+                    }
+                    selectCard(card);
+                  }}
+                  onDragEnd={(_event, info) => {
+                    if (
+                      info.offset.y < selectDistance ||
+                      info.velocity.y < SELECT_VELOCITY
+                    ) {
+                      selectCard(card);
+                    }
+                  }}
+                  onDragStart={() => {
+                    draggingRef.current = true;
+                  }}
+                  onFocus={() => {
+                    if (!isActive) setHoveredId(card.id);
+                  }}
+                  onPointerDown={() => {
+                    draggingRef.current = false;
+                  }}
+                  type="button"
                 >
-                  <Image
-                    src={item.src}
-                    alt={item.title}
-                    fill
-                    sizes="(max-width: 640px) 130px, (max-width: 1024px) 170px, 200px"
+                  <img
+                    alt=""
+                    className="aspect-[5/7] select-none rounded-xl border border-black/10 bg-muted object-cover shadow-[0_18px_40px_-15px_rgba(26,25,23,0.22)]"
                     draggable={false}
-                    preload={index < 3}
-                    className="aspect-[5/7] rounded-xl object-cover pointer-events-none select-none"
+                    src={card.src}
+                    style={{ width }}
                   />
-                  {/* Sutil véu de papel nas cartas secundárias para enfatizar profundidade física */}
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none absolute inset-0 rounded-xl bg-background/15 transition-opacity duration-300",
-                      isActive || isHovered ? "opacity-0" : "opacity-100"
-                    )}
-                  />
-                </div>
+                </motion.button>
               </motion.div>
-            );
-          })}
-        </div>
+            </motion.div>
+          );
+        })}
+      </div>
 
-        {/* Coluna direita (desktop): descrição curatorial da obra ativa com transição suave */}
-        <div className="order-3 hidden lg:flex lg:flex-col lg:justify-center lg:pl-2">
-          <span className="mb-2 font-mono text-[11px] tracking-[0.2em] text-muted-foreground/80 uppercase">
-            Nota curatorial
-          </span>
-          <div className="min-h-[5.5rem]">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.p
-                key={`${activeItem.id}-desktop-desc`}
-                initial={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }
-                }
-                transition={textTransition}
-                className="text-sm leading-relaxed text-muted-foreground"
-              >
-                {activeItem.description}
-              </motion.p>
-            </AnimatePresence>
-          </div>
-        </div>
+      <div
+        aria-live="polite"
+        className="w-full shrink-0 text-center sm:w-40 sm:text-left md:w-48 lg:w-56"
+      >
+        {activeCard?.description ? (
+          <motion.p
+            animate={{ opacity: 1, y: 0 }}
+            className="text-pretty text-muted-foreground text-sm leading-relaxed"
+            initial={{ opacity: 0, y: textOffset }}
+            key={activeCard.id}
+            transition={textTransition}
+          >
+            {activeCard.description}
+          </motion.p>
+        ) : null}
       </div>
     </div>
   );

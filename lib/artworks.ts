@@ -3,6 +3,7 @@ import type { FanCardItem } from "@/components/ui/card-hand-gallery";
 export type { FanCardItem };
 
 export interface ArtPiece extends FanCardItem {
+  description: string;
   price: number;
   dimensions: string;
   paper: string;
