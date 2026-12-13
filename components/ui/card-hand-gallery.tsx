@@ -39,7 +39,7 @@ function fanTransform(index: number, count: number, spacing: number) {
 export function CardHandGallery({
   cards,
   activeId: controlledActiveId,
-  cardWidth = 224,
+  cardWidth = 185,
   className,
   defaultActiveId,
   infoPosition = "split",
@@ -83,8 +83,8 @@ export function CardHandGallery({
 
   const height = width * 1.4;
   const baseBottom = height * 0.09;
-  const hoverLift = height * 0.34;
-  const activeLift = height * 0.62;
+  const hoverLift = height * 0.24;
+  const activeLift = height * 0.45;
   const selectDistance = -height * 0.5;
 
   const handCards = cards.filter((card) => card.id !== activeId);
@@ -160,8 +160,9 @@ export function CardHandGallery({
 
       <div
         className="relative w-full min-w-0 flex-1"
+        onMouseLeave={() => setHoveredId(null)}
         ref={fanRef}
-        style={{ minHeight: height * 1.78 }}
+        style={{ minHeight: height * 1.52 }}
       >
         {cards.map((card) => {
           const isActive = card.id === activeId;
@@ -213,6 +214,7 @@ export function CardHandGallery({
               onHoverStart={() => {
                 if (!isActive) setHoveredId(card.id);
               }}
+              onMouseLeave={() => clearHover(card.id)}
               style={{ bottom: baseBottom, marginLeft: -width / 2, zIndex }}
               transition={cardTransition}
             >
@@ -295,7 +297,7 @@ export function CardHandGallery({
                 {activeCard.title}
               </h3>
               {activeCard.description ? (
-                <div className="mt-4 border-t border-border/80 pt-3.5">
+                <div className="mt-3.5 border-t border-border/80 pt-3">
                   <span className="mb-1.5 block font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">
                     Nota Curatorial
                   </span>
@@ -304,6 +306,9 @@ export function CardHandGallery({
                   </p>
                 </div>
               ) : null}
+              <p className="mt-3 font-mono text-[11px] text-muted-foreground/75">
+                Arraste ou clique em uma obra
+              </p>
             </motion.div>
           ) : null}
         </div>

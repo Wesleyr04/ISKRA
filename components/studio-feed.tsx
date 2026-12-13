@@ -21,12 +21,12 @@ export function StudioFeed({
     <aside
       aria-label="Diário e comunicados do ateliê"
       className={cn(
-        "flex w-full flex-col rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.12)] sm:p-5",
+        "flex w-full flex-col rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.12)] sm:p-5 lg:max-h-[480px]",
         className
       )}
     >
       {/* Cabeçalho discreto do painel */}
-      <div className="mb-4 flex items-center justify-between gap-3 border-b border-border/80 pb-3">
+      <div className="mb-3.5 flex shrink-0 items-center justify-between gap-3 border-b border-border/80 pb-2.5">
         <h2 className="font-mono text-[11px] font-medium tracking-[0.22em] text-foreground uppercase">
           DIÁRIO / FEED
         </h2>
@@ -40,8 +40,8 @@ export function StudioFeed({
         </span>
       </div>
 
-      {/* Lista vertical com scroll suave interno no desktop */}
-      <div className="flex flex-col gap-3.5 scroll-smooth lg:max-h-[540px] lg:overflow-y-auto lg:pr-2">
+      {/* Lista vertical limpa com scrollbar oculta */}
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {posts.map((post) => {
           const isVideo =
             post.mediaUrl &&
@@ -51,7 +51,7 @@ export function StudioFeed({
           return (
             <article
               key={post.id}
-              className="rounded-xl border border-border/80 bg-background/65 p-3.5 transition-colors hover:bg-background/90"
+              className="shrink-0 rounded-xl border border-border/80 bg-background/65 p-3 transition-colors hover:bg-background/90"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span
@@ -71,7 +71,7 @@ export function StudioFeed({
               </div>
 
               {isVideo ? (
-                <div className="mb-3 overflow-hidden rounded-lg border border-black/10 bg-muted">
+                <div className="mb-2.5 overflow-hidden rounded-lg border border-black/10 bg-muted">
                   <video
                     src={post.mediaUrl}
                     autoPlay
@@ -80,18 +80,18 @@ export function StudioFeed({
                     playsInline
                     preload="metadata"
                     aria-label={post.title}
-                    className="aspect-[4/3] w-full rounded-lg object-cover"
+                    className="aspect-[16/10] w-full rounded-lg object-cover"
                   />
                 </div>
               ) : null}
 
               {isImage ? (
-                <div className="mb-3 overflow-hidden rounded-lg border border-black/10 bg-muted">
+                <div className="mb-2.5 overflow-hidden rounded-lg border border-black/10 bg-muted">
                   <img
                     src={post.mediaUrl}
                     alt={post.title}
                     loading="lazy"
-                    className="aspect-[4/3] w-full rounded-lg object-cover"
+                    className="aspect-[16/10] w-full rounded-lg object-cover"
                   />
                 </div>
               ) : null}
@@ -100,7 +100,7 @@ export function StudioFeed({
                 {post.title}
               </h3>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {post.content}
               </p>
             </article>

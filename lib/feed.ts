@@ -15,22 +15,22 @@ export interface FeedPost {
  */
 export const FEED_POSTS: FeedPost[] = [
   {
-    id: "tiragem-inverno-lote-02",
-    type: "aviso",
-    date: "12 DEZ",
-    title: "Nova tiragem numerada disponível",
-    content:
-      "Últimos exemplares da série Vigília Botânica e Fulgor Mineral liberados em papel Hahnemühle 100% algodão, assinados e numerados à mão.",
-  },
-  {
     id: "prova-pigmento-atelie",
     type: "video",
-    date: "09 DEZ",
+    date: "12 DEZ",
     title: "Estudo cromático e textura na bancada",
     content:
-      "Registro do processo de calibração de pigmentos minerais e inspeção de densidade antes do corte e chancela seca do ateliê.",
+      "Calibração de pigmentos minerais e inspeção de densidade antes do corte manual e chancela seca do ateliê.",
     mediaUrl: "/feed/bastidores-atelie.mp4",
     mediaType: "video",
+  },
+  {
+    id: "tiragem-inverno-lote-02",
+    type: "aviso",
+    date: "09 DEZ",
+    title: "Nova tiragem numerada disponível",
+    content:
+      "Últimos exemplares da série Vigília Botânica e Fulgor Mineral em papel Hahnemühle 100% algodão, assinados à mão.",
   },
   {
     id: "comunicado-envios-certificado",
@@ -38,6 +38,6 @@ export const FEED_POSTS: FeedPost[] = [
     date: "04 DEZ",
     title: "Embalagem arquivística e envios",
     content:
-      "Todos os pedidos seguem em tubo rígido de proteção com papel glassine neutro, certificado de autenticidade e código de rastreio para todo o Brasil.",
+      "Pedidos enviados em tubo rígido com papel glassine neutro, certificado de autenticidade e rastreio nacional.",
   },
 ];
