@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 const POST_TYPE_LABELS: Record<FeedPost["type"], string> = {
   aviso: "AVISO",
-  video: "BASTIDORES · VÍDEO",
+  video: "BASTIDORES",
   bastidores: "COMUNICADO",
 };
 
@@ -19,29 +19,24 @@ export function StudioFeed({
 }: StudioFeedProps) {
   return (
     <aside
-      aria-label="Diário e comunicados do ateliê"
+      aria-label="Feed do ateliê"
       className={cn(
-        "flex w-full flex-col rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.12)] sm:p-5 lg:max-h-[calc(100vh-7.5rem)]",
+        "flex h-full w-full flex-col bg-[#F4F1EA] text-[#141413]",
         className
       )}
     >
-      {/* Cabeçalho discreto do painel */}
-      <div className="mb-3.5 flex shrink-0 items-center justify-between gap-3 border-b border-border/80 pb-2.5">
-        <h2 className="font-mono text-[11px] font-medium tracking-[0.22em] text-foreground uppercase">
-          DIÁRIO / FEED
+      {/* Cabeçalho fixo no topo da coluna com linha inferior seca de 1px */}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#141413]/15 px-6">
+        <h2 className="font-mono text-[11px] font-medium tracking-[0.22em] text-[#141413] uppercase">
+          FEED / ATELIÊ
         </h2>
-
-        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-          <span
-            aria-hidden="true"
-            className="size-1.5 rounded-full bg-emerald-700/85 animate-pulse motion-reduce:animate-none"
-          />
-          <span>Ateliê aberto</span>
+        <span className="font-mono text-[11px] tracking-[0.16em] text-[#141413]/50 uppercase tabular-nums">
+          {String(posts.length).padStart(2, "0")} REGISTROS
         </span>
       </div>
 
-      {/* Lista vertical limpa com scrollbar oculta */}
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {/* Posts separados apenas por linhas horizontais de 1px, scroll interno sem scrollbar visível */}
+      <div className="flex-1 divide-y divide-[#141413]/15 overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {posts.map((post) => {
           const isVideo =
             post.mediaUrl &&
@@ -49,29 +44,24 @@ export function StudioFeed({
           const isImage = post.mediaUrl && post.mediaType === "image";
 
           return (
-            <article
-              key={post.id}
-              className="shrink-0 rounded-xl border border-border/80 bg-background/65 p-3 transition-colors hover:bg-background/90"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] tracking-[0.16em] uppercase",
-                    post.type === "aviso"
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-secondary/75 text-muted-foreground"
-                  )}
-                >
-                  {POST_TYPE_LABELS[post.type]}
-                </span>
-
-                <time className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase tabular-nums">
-                  {post.date}
-                </time>
+            <article key={post.id} className="px-6 py-5">
+              {/* Data e categoria em texto seco (sem pílula ou fundo) */}
+              <div className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-[#141413]/55 uppercase">
+                <time className="tabular-nums">{post.date}</time>
+                <span aria-hidden="true">/</span>
+                <span>{POST_TYPE_LABELS[post.type]}</span>
               </div>
 
+              <h3 className="mt-2 text-[15px] font-semibold leading-snug tracking-tight text-[#141413]">
+                {post.title}
+              </h3>
+
+              <p className="mt-1.5 text-xs leading-relaxed text-[#141413]/72">
+                {post.content}
+              </p>
+
               {isVideo ? (
-                <div className="mb-2.5 overflow-hidden rounded-lg border border-black/10 bg-muted">
+                <div className="mt-3.5 w-full overflow-hidden rounded-none border border-[#141413]/15 bg-[#E7E1D5]">
                   <video
                     src={post.mediaUrl}
                     autoPlay
@@ -80,29 +70,21 @@ export function StudioFeed({
                     playsInline
                     preload="metadata"
                     aria-label={post.title}
-                    className="aspect-[16/10] w-full rounded-lg object-cover"
+                    className="aspect-[16/10] w-full rounded-none object-cover block"
                   />
                 </div>
               ) : null}
 
               {isImage ? (
-                <div className="mb-2.5 overflow-hidden rounded-lg border border-black/10 bg-muted">
+                <div className="mt-3.5 w-full overflow-hidden rounded-none border border-[#141413]/15 bg-[#E7E1D5]">
                   <img
                     src={post.mediaUrl}
                     alt={post.title}
                     loading="lazy"
-                    className="aspect-[16/10] w-full rounded-lg object-cover"
+                    className="aspect-[16/10] w-full rounded-none object-cover block"
                   />
                 </div>
               ) : null}
-
-              <h3 className="text-sm font-medium leading-snug tracking-tight text-foreground">
-                {post.title}
-              </h3>
-
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {post.content}
-              </p>
             </article>
           );
         })}
