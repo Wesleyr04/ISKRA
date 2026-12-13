@@ -21,7 +21,7 @@ export function StudioFeed({
     <aside
       aria-label="Diário e comunicados do ateliê"
       className={cn(
-        "flex w-full flex-col rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.12)] sm:p-5 lg:max-h-[480px]",
+        "flex w-full flex-col rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.12)] sm:p-5 lg:max-h-[calc(100vh-7.5rem)]",
         className
       )}
     >
