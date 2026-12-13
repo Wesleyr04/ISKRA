@@ -11,6 +11,7 @@ import {
   type ArtPiece,
 } from "@/lib/artworks";
 import { CardHandGallery } from "@/components/ui/card-hand-gallery";
+import { StudioFeed } from "@/components/studio-feed";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,7 @@ export default function IskraGalleryPage() {
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* 1. Header minimalista */}
       <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-5 sm:px-8">
           <a
             href="#colecao"
             className="font-mono text-sm font-medium tracking-[0.38em] text-foreground uppercase transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-xs"
@@ -84,101 +85,114 @@ export default function IskraGalleryPage() {
         {/* 2. Seção Hero (#colecao) */}
         <section
           id="colecao"
-          aria-label="Coleção em destaque"
-          className="scroll-mt-16 mx-auto flex w-full max-w-6xl flex-col items-center px-5 pt-8 pb-16 sm:px-8 sm:pt-12 sm:pb-24"
+          aria-label="Coleção em destaque e diário do ateliê"
+          className="scroll-mt-16 mx-auto w-full max-w-7xl px-5 pt-8 pb-16 sm:px-8 sm:pt-10 sm:pb-24"
         >
-          {/* Chamada sutil no topo */}
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/90 bg-card/70 px-3.5 py-1.5 text-xs text-muted-foreground shadow-2xs sm:mb-8">
-            <Sparkles
-              className="size-3.5 text-foreground/75"
-              aria-hidden="true"
-            />
-            <span>Arraste ou clique em uma obra</span>
-          </div>
-
-          {/* Leque interativo centralizado */}
-          <div className="w-full max-w-5xl">
-            <CardHandGallery
-              cards={ARTWORKS}
-              activeId={activeId}
-              onSelect={(card) => setActiveId(card.id)}
-            />
-          </div>
-
-          {/* Barra de compra sincronizada */}
-          {activeArtwork && (
-            <div className="mt-8 w-full max-w-3xl sm:mt-10">
-              <div className="flex flex-col gap-4 rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.14)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={activeArtwork.id}
-                    initial={
-                      shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, y: -4 }
-                    }
-                    transition={
-                      shouldReduceMotion
-                        ? { duration: 0.08 }
-                        : { duration: 0.2, ease: "easeOut" }
-                    }
-                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 sm:justify-start"
-                  >
-                    <div className="flex flex-col">
-                      <span className="text-xs text-muted-foreground">
-                        {activeArtwork.edition}
-                      </span>
-                      <span className="font-mono text-xs text-foreground/85">
-                        {activeArtwork.dimensions}
-                      </span>
-                    </div>
-
-                    <div
-                      aria-hidden="true"
-                      className="hidden h-7 w-px bg-border sm:block"
-                    />
-
-                    <div className="flex flex-col text-right sm:text-left">
-                      <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-                        Valor
-                      </span>
-                      <span className="font-mono text-lg font-medium tracking-tight text-foreground">
-                        {formatPriceBRL(activeArtwork.price)}
-                      </span>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-
-                <div className="flex items-center gap-2.5 sm:shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setModalArtwork(activeArtwork)}
-                    className="flex-1 sm:flex-initial"
-                  >
-                    Ver detalhes
-                  </Button>
-
-                  <a
-                    href={buildArtworkCheckoutUrl(activeArtwork)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      buttonVariants({ variant: "default" }),
-                      "flex-1 sm:flex-initial"
-                    )}
-                  >
-                    <span>Comprar obra</span>
-                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* Coluna Esquerda (Desktop): Diário / Feed do Ateliê */}
+            <div className="order-2 w-full lg:order-1 lg:col-span-4">
+              <StudioFeed />
             </div>
-          )}
+
+            {/* Coluna Direita (Desktop) / Topo (Mobile): Leque + Barra de compra */}
+            <div className="order-1 flex min-w-0 flex-col items-center lg:order-2 lg:col-span-8">
+              {/* Chamada sutil no topo */}
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/90 bg-card/70 px-3.5 py-1.5 text-xs text-muted-foreground shadow-2xs sm:mb-6">
+                <Sparkles
+                  className="size-3.5 text-foreground/75"
+                  aria-hidden="true"
+                />
+                <span>Arraste ou clique em uma obra</span>
+              </div>
+
+              {/* Leque interativo com metadados agrupados à direita */}
+              <div className="w-full min-w-0 lg:pl-3">
+                <CardHandGallery
+                  cards={ARTWORKS}
+                  activeId={activeId}
+                  onSelect={(card) => setActiveId(card.id)}
+                  infoPosition="right"
+                />
+              </div>
+
+              {/* Barra de compra sincronizada */}
+              {activeArtwork && (
+                <div className="mt-6 w-full max-w-2xl sm:mt-8">
+                  <div className="flex flex-col gap-4 rounded-2xl border border-border/90 bg-card/60 p-4 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(26,25,23,0.14)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={activeArtwork.id}
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 4 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: -4 }
+                        }
+                        transition={
+                          shouldReduceMotion
+                            ? { duration: 0.08 }
+                            : { duration: 0.2, ease: "easeOut" }
+                        }
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 sm:justify-start"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-xs text-muted-foreground">
+                            {activeArtwork.edition}
+                          </span>
+                          <span className="font-mono text-xs text-foreground/85">
+                            {activeArtwork.dimensions}
+                          </span>
+                        </div>
+
+                        <div
+                          aria-hidden="true"
+                          className="hidden h-7 w-px bg-border sm:block"
+                        />
+
+                        <div className="flex flex-col text-right sm:text-left">
+                          <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+                            Valor
+                          </span>
+                          <span className="font-mono text-lg font-medium tracking-tight text-foreground">
+                            {formatPriceBRL(activeArtwork.price)}
+                          </span>
+                        </div>
+                      </motion.div>
+                    </AnimatePresence>
+
+                    <div className="flex items-center gap-2.5 sm:shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setModalArtwork(activeArtwork)}
+                        className="flex-1 sm:flex-initial"
+                      >
+                        Ver detalhes
+                      </Button>
+
+                      <a
+                        href={buildArtworkCheckoutUrl(activeArtwork)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          buttonVariants({ variant: "default" }),
+                          "flex-1 sm:flex-initial"
+                        )}
+                      >
+                        <span>Comprar obra</span>
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </section>
 
         {/* 3. Seção Catálogo Completo (#catalogo) */}
@@ -187,7 +201,7 @@ export default function IskraGalleryPage() {
           aria-labelledby="catalogo-heading"
           className="scroll-mt-16 border-t border-border/90"
         >
-          <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
+          <div className="mx-auto w-full max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
             <div className="mb-10 flex flex-wrap items-baseline justify-between gap-4 sm:mb-14">
               <div>
                 <p className="mb-1.5 font-mono text-[11px] tracking-[0.22em] text-muted-foreground uppercase">
@@ -251,7 +265,7 @@ export default function IskraGalleryPage() {
 
       {/* 5. Rodapé minimalista */}
       <footer className="border-t border-border/90 bg-background">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-3 px-5 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
           <span className="font-mono tracking-[0.22em] text-foreground/90 uppercase">
             ISKRA © 2026
           </span>

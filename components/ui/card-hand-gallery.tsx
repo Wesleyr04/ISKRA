@@ -17,6 +17,7 @@ export interface CardHandGalleryProps {
   cardWidth?: number;
   className?: string;
   defaultActiveId?: string;
+  infoPosition?: "split" | "right";
   onSelect?: (card: FanCardItem) => void;
 }
 
@@ -41,6 +42,7 @@ export function CardHandGallery({
   cardWidth = 224,
   className,
   defaultActiveId,
+  infoPosition = "split",
   onSelect,
 }: CardHandGalleryProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -135,24 +137,26 @@ export function CardHandGallery({
         className,
       )}
     >
-      <div className="w-full shrink-0 text-center sm:w-40 sm:text-right md:w-48 lg:w-56">
-        {activeCard ? (
-          <motion.div
-            animate={{ opacity: 1, y: 0 }}
-            initial={{ opacity: 0, y: textOffset }}
-            key={activeCard.id}
-            transition={textTransition}
-          >
-            <p className="font-mono text-muted-foreground text-xs tabular-nums">
-              {String(activeIndex + 1).padStart(2, "0")} /{" "}
-              {String(cards.length).padStart(2, "0")}
-            </p>
-            <h3 className="mt-2 text-balance font-semibold text-2xl text-foreground leading-tight tracking-tight lg:text-3xl">
-              {activeCard.title}
-            </h3>
-          </motion.div>
-        ) : null}
-      </div>
+      {infoPosition === "split" ? (
+        <div className="w-full shrink-0 text-center sm:w-40 sm:text-right md:w-48 lg:w-56">
+          {activeCard ? (
+            <motion.div
+              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: textOffset }}
+              key={activeCard.id}
+              transition={textTransition}
+            >
+              <p className="font-mono text-muted-foreground text-xs tabular-nums">
+                {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                {String(cards.length).padStart(2, "0")}
+              </p>
+              <h3 className="mt-2 text-balance font-semibold text-2xl text-foreground leading-tight tracking-tight lg:text-3xl">
+                {activeCard.title}
+              </h3>
+            </motion.div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div
         className="relative w-full min-w-0 flex-1"
@@ -271,22 +275,56 @@ export function CardHandGallery({
         })}
       </div>
 
-      <div
-        aria-live="polite"
-        className="w-full shrink-0 text-center sm:w-40 sm:text-left md:w-48 lg:w-56"
-      >
-        {activeCard?.description ? (
-          <motion.p
-            animate={{ opacity: 1, y: 0 }}
-            className="text-pretty text-muted-foreground text-sm leading-relaxed"
-            initial={{ opacity: 0, y: textOffset }}
-            key={activeCard.id}
-            transition={textTransition}
-          >
-            {activeCard.description}
-          </motion.p>
-        ) : null}
-      </div>
+      {infoPosition === "right" ? (
+        <div
+          aria-live="polite"
+          className="w-full shrink-0 text-center sm:w-52 sm:text-left lg:w-60"
+        >
+          {activeCard ? (
+            <motion.div
+              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: textOffset }}
+              key={activeCard.id}
+              transition={textTransition}
+            >
+              <p className="font-mono text-muted-foreground text-xs tabular-nums">
+                {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                {String(cards.length).padStart(2, "0")}
+              </p>
+              <h3 className="mt-2 text-balance font-semibold text-2xl text-foreground leading-tight tracking-tight lg:text-[1.7rem]">
+                {activeCard.title}
+              </h3>
+              {activeCard.description ? (
+                <div className="mt-4 border-t border-border/80 pt-3.5">
+                  <span className="mb-1.5 block font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">
+                    Nota Curatorial
+                  </span>
+                  <p className="text-pretty text-muted-foreground text-sm leading-relaxed">
+                    {activeCard.description}
+                  </p>
+                </div>
+              ) : null}
+            </motion.div>
+          ) : null}
+        </div>
+      ) : (
+        <div
+          aria-live="polite"
+          className="w-full shrink-0 text-center sm:w-40 sm:text-left md:w-48 lg:w-56"
+        >
+          {activeCard?.description ? (
+            <motion.p
+              animate={{ opacity: 1, y: 0 }}
+              className="text-pretty text-muted-foreground text-sm leading-relaxed"
+              initial={{ opacity: 0, y: textOffset }}
+              key={activeCard.id}
+              transition={textTransition}
+            >
+              {activeCard.description}
+            </motion.p>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
