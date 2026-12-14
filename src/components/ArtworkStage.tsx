@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { type Artwork, formatCurrencyBRL } from "@/data/iskra";
 import { cn } from "@/lib/utils";
@@ -25,9 +26,17 @@ export function ArtworkStage({
   onOpenPurchase,
   className,
 }: ArtworkStageProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const [isNoteExpanded, setIsNoteExpanded] = React.useState<boolean>(false);
   const touchStartXRef = React.useRef<number | null>(null);
+  const noteScrollRef = React.useRef<HTMLDivElement | null>(null);
 
   const artwork = artworks[currentIndex] ?? artworks[0];
+
+  React.useEffect(() => {
+    noteScrollRef.current?.scrollTo({ top: 0 });
+  }, [artwork?.id]);
+
   if (!artwork) return null;
 
   const positionLabel = `${String(currentIndex + 1).padStart(2, "0")} / ${String(
@@ -55,255 +64,234 @@ export function ArtworkStage({
     }
   };
 
+  const toggleNote = () => {
+    setIsNoteExpanded((prev) => {
+      const next = !prev;
+      if (next) {
+        requestAnimationFrame(() => {
+          noteScrollRef.current?.scrollTo({ top: 0 });
+        });
+      }
+      return next;
+    });
+  };
+
   return (
     <section
-      aria-label="Palco de obras e nota curatorial"
+      aria-label="Exibição principal de obras"
       className={cn(
-        "flex h-full w-full flex-col bg-background lg:grid lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_350px] lg:overflow-hidden",
+        "relative flex h-full w-full flex-col justify-between bg-background",
         className
       )}
     >
-      {/* SUBCOLUNA 1: VITRINE DA OBRA (ÁREA PRINCIPAL COM RESPIRO) */}
-      <div className="flex min-h-0 flex-1 flex-col justify-between lg:h-full">
-        {/* Barra superior de navegação horizontal ← OBRAS → e indicador 01 / 05 */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-5 sm:px-7">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onPrev}
-              aria-label="Obra anterior"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.2em] text-foreground uppercase transition-opacity hover:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground px-1 py-0.5"
-            >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">ANTERIOR</span>
-            </button>
-
-            <span
-              aria-hidden="true"
-              className="font-mono text-[11px] tracking-[0.24em] text-muted-foreground uppercase"
-            >
-              OBRAS
-            </span>
-
-            <button
-              type="button"
-              onClick={onNext}
-              aria-label="Próxima obra"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.2em] text-foreground uppercase transition-opacity hover:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground px-1 py-0.5"
-            >
-              <span className="sr-only sm:not-sr-only">PRÓXIMA</span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {/* Seletores discretos de índice */}
-            <div
-              role="tablist"
-              aria-label="Selecionar obra diretamente"
-              className="hidden items-center gap-1.5 sm:flex"
-            >
-              {artworks.map((item, idx) => {
-                const active = idx === currentIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-label={`Ir para obra ${idx + 1}: ${item.title}`}
-                    onClick={() => onSelectIndex(idx)}
-                    className={cn(
-                      "h-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground",
-                      active
-                        ? "w-5 bg-foreground"
-                        : "w-1.5 bg-foreground/25 hover:bg-foreground/55"
-                    )}
-                  />
-                );
-              })}
-            </div>
-
-            <span
-              aria-live="polite"
-              className="font-mono text-xs tracking-[0.2em] text-foreground tabular-nums"
-            >
-              {positionLabel}
-            </span>
-          </div>
-        </div>
-
-        {/* Área central de exposição com passe-partout fino e suporte a swipe */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          className="relative flex min-h-[420px] flex-1 items-center justify-center px-6 py-7 sm:px-10 sm:py-10 lg:min-h-0 lg:px-14 lg:py-10"
-        >
-          {/* Setas laterais sutis em telas amplas */}
-          <button
-            type="button"
-            onClick={onPrev}
-            aria-label="Ver obra anterior"
-            className="hidden xl:inline-flex absolute left-5 top-1/2 -translate-y-1/2 size-9 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:border-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-          </button>
-
-          <figure className="flex h-full w-full flex-col items-center justify-center">
-            <div className="relative aspect-[5/7] w-full max-w-[330px] sm:max-w-[370px] lg:h-full lg:max-h-[calc(100vh-10.5rem)] lg:w-auto lg:max-w-full border border-border bg-surface p-3 sm:p-4">
-              <div className="relative h-full w-full overflow-hidden border border-border/80 bg-background">
-                <Image
-                  key={artwork.id}
-                  src={artwork.imageSrc}
-                  alt={artwork.imageAlt}
-                  fill
-                  preload
-                  sizes="(max-width: 640px) 84vw, (max-width: 1024px) 55vw, 38vw"
-                  className="object-cover select-none"
-                />
-              </div>
-            </div>
-
-            <figcaption className="mt-3 flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-              <span>{artwork.title}</span>
-              <span aria-hidden="true">·</span>
-              <span>{artwork.dimensions}</span>
-            </figcaption>
-          </figure>
-
-          <button
-            type="button"
-            onClick={onNext}
-            aria-label="Ver próxima obra"
-            className="hidden xl:inline-flex absolute right-5 top-1/2 -translate-y-1/2 size-9 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:border-foreground"
-          >
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Rodapé discreto da vitrine no desktop com dica de teclado */}
-        <div className="hidden h-9 shrink-0 items-center justify-between border-t border-border px-7 font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase lg:flex">
-          <span>NAVEGAÇÃO POR TECLADO: ← / →</span>
-          <span>PROPORÇÃO 5:7 · SEM MOLDURA</span>
-        </div>
-      </div>
-
-      {/* SUBCOLUNA 2: NOTA CURATORIAL (FAIXA LATERAL DIREITA SEPARADA POR 1PX) */}
-      <aside
-        aria-label="Nota curatorial e especificações da obra"
-        className="flex flex-col justify-between border-t border-border bg-background lg:h-full lg:overflow-hidden lg:border-t-0 lg:border-l"
+      {/* CAMADA 1 (DOMINANTE): OBRA EM GRANDE ESCALA COM AMPLO ESPAÇO NEGATIVO */}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative flex min-h-[430px] flex-1 items-center justify-center px-6 pt-7 pb-3 sm:px-14 sm:pt-10 lg:min-h-0 lg:px-20 lg:pt-10 lg:pb-4 xl:px-28"
       >
-        {/* Cabeçalho fixo da faixa curatorial */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-6">
-          <span className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
-            NOTA CURATORIAL
-          </span>
-          <span className="font-mono text-[10px] tracking-[0.18em] text-foreground uppercase">
-            Nº {String(currentIndex + 1).padStart(2, "0")}
-          </span>
-        </div>
+        {/* Seta esquerda discreta no espaço negativo */}
+        <button
+          type="button"
+          onClick={onPrev}
+          aria-label="Obra anterior"
+          className="hidden sm:inline-flex absolute left-5 lg:left-8 top-1/2 -translate-y-1/2 p-2.5 text-muted-foreground/55 transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:text-foreground"
+        >
+          <ArrowLeft className="size-4 stroke-[1.4]" aria-hidden="true" />
+        </button>
 
-        {/* Conteúdo rolável interno caso a tela seja baixa */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          {/* Status da Obra */}
-          <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
-            <span
-              aria-hidden="true"
+        {/* Obra livre de cartões comerciais, respeitando proporção e espaço negativo */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={artwork.id}
+            initial={
+              shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }
+            }
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{
+              duration: shouldReduceMotion ? 0.1 : 0.32,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative flex h-full w-full items-center justify-center"
+          >
+            <Image
+              src={artwork.imageSrc}
+              alt={artwork.imageAlt}
+              width={1000}
+              height={1400}
+              preload
+              sizes="(max-width: 640px) 88vw, (max-width: 1024px) 62vw, 50vw"
               className={cn(
-                "size-1.5",
-                isAvailable
-                  ? "bg-foreground"
-                  : "border border-muted-foreground bg-transparent"
+                "h-auto w-auto max-w-full object-contain select-none shadow-[0_18px_44px_-26px_rgba(25,24,23,0.22)] transition-all duration-300",
+                isNoteExpanded
+                  ? "max-h-[52vh] lg:max-h-[calc(100vh-21rem)]"
+                  : "max-h-[62vh] lg:max-h-[calc(100vh-13rem)]"
               )}
             />
-            <span
-              className={
-                isAvailable ? "text-foreground font-medium" : "text-muted-foreground"
-              }
-            >
-              {isAvailable ? "Disponível" : "Acervo particular"}
-            </span>
-          </div>
+          </motion.div>
+        </AnimatePresence>
 
-          <h1 className="mt-2.5 font-serif text-2xl leading-[1.18] font-normal tracking-tight text-foreground xl:text-[27px]">
-            {artwork.title}
-          </h1>
+        {/* Seta direita discreta no espaço negativo */}
+        <button
+          type="button"
+          onClick={onNext}
+          aria-label="Próxima obra"
+          className="hidden sm:inline-flex absolute right-5 lg:right-8 top-1/2 -translate-y-1/2 p-2.5 text-muted-foreground/55 transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:text-foreground"
+        >
+          <ArrowRight className="size-4 stroke-[1.4]" aria-hidden="true" />
+        </button>
+      </div>
 
-          {/* Ficha técnica enxuta dividida por linhas de 1px */}
-          <dl className="mt-5 divide-y divide-border border-t border-b border-border font-mono text-[11px]">
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground uppercase tracking-[0.14em]">
-                ANO
-              </dt>
-              <dd className="text-right text-foreground">{artwork.year}</dd>
+      {/* CAMADA 2 (SECUNDÁRIA): IDENTIFICAÇÃO DISCRETA & NOTA EDITORIAL EXPANSÍVEL */}
+      <div className="shrink-0 px-6 pb-7 pt-2 sm:px-14 lg:px-20 lg:pb-7 xl:px-28">
+        <div className="mx-auto w-full max-w-3xl border-t border-border/75 pt-4">
+          {/* Linha de identificação silenciosa + controle contínuo do arquivo */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="font-serif text-[20px] sm:text-[22px] leading-snug font-normal tracking-tight text-foreground">
+                {artwork.title}
+              </h1>
+              <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground">
+                {artwork.year} · {artwork.dimensions}
+              </span>
             </div>
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground uppercase tracking-[0.14em]">
-                DIMENSÕES
-              </dt>
-              <dd className="text-right text-foreground">
-                {artwork.dimensions}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground uppercase tracking-[0.14em]">
-                TIRAGEM
-              </dt>
-              <dd className="text-right text-foreground">{artwork.edition}</dd>
-            </div>
-            <div className="py-2.5">
-              <dt className="text-muted-foreground uppercase tracking-[0.14em]">
-                TÉCNICA &amp; PAPEL
-              </dt>
-              <dd className="mt-1 leading-relaxed text-foreground/90">
-                {artwork.technique}
-              </dd>
-            </div>
-          </dl>
 
-          {/* Texto curatorial pessoal em serif */}
-          <div className="mt-5 space-y-3.5 font-serif text-[15.5px] leading-[1.72] text-foreground/88">
-            {artwork.curatorialNote.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-          </div>
-        </div>
+            {/* Navegação horizontal discreta e índice */}
+            <div className="flex items-center gap-3.5 font-mono text-[11px] tracking-[0.18em] text-muted-foreground">
+              <button
+                type="button"
+                onClick={onPrev}
+                aria-label="Ir para obra anterior"
+                className="transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:text-foreground"
+              >
+                ←
+              </button>
 
-        {/* Rodapé de aquisição (quando disponível) */}
-        <div className="shrink-0 border-t border-border bg-background px-6 py-5">
-          {isAvailable ? (
-            <div>
-              <div className="mb-3.5 flex items-baseline justify-between">
-                <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-                  TIRAGEM ASSINADA
-                </span>
-                {artwork.price !== undefined ? (
-                  <span className="font-mono text-base font-medium tracking-tight text-foreground tabular-nums">
-                    {formatCurrencyBRL(artwork.price)}
-                  </span>
-                ) : null}
+              <div
+                role="tablist"
+                aria-label="Obras no arquivo"
+                className="hidden items-center gap-1.5 md:flex"
+              >
+                {artworks.map((item, idx) => {
+                  const active = idx === currentIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-label={`Obra ${idx + 1}: ${item.title}`}
+                      onClick={() => onSelectIndex(idx)}
+                      className={cn(
+                        "h-px transition-all cursor-pointer focus-visible:outline-none",
+                        active
+                          ? "w-5 bg-foreground"
+                          : "w-2 bg-muted-foreground/35 hover:bg-muted-foreground"
+                      )}
+                    />
+                  );
+                })}
               </div>
+
+              <span aria-live="polite" className="tabular-nums text-foreground/85">
+                {positionLabel}
+              </span>
 
               <button
                 type="button"
-                onClick={() => onOpenPurchase(artwork)}
-                className="flex h-11 w-full items-center justify-center border border-foreground bg-foreground px-5 font-mono text-xs tracking-[0.2em] text-background uppercase transition-colors hover:bg-transparent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+                onClick={onNext}
+                aria-label="Ir para próxima obra"
+                className="transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:text-foreground"
               >
-                Adquirir obra
+                →
+              </button>
+            </div>
+          </div>
+
+          {/* Nota Editorial — Concisa por padrão, com expansão e rolagem independente */}
+          {!isNoteExpanded ? (
+            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <p className="max-w-2xl font-serif text-[14.5px] sm:text-[15px] leading-[1.65] text-muted-foreground">
+                {artwork.editorialSummary}
+              </p>
+
+              <button
+                type="button"
+                onClick={toggleNote}
+                aria-expanded={false}
+                className="shrink-0 self-start font-mono text-[10px] tracking-[0.18em] text-foreground/80 uppercase underline-offset-4 transition-colors hover:text-foreground hover:underline cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                Nota editorial +
               </button>
             </div>
           ) : (
-            <div className="py-1">
-              <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-                ACERVO PARTICULAR
-              </p>
-              <p className="mt-1 font-serif text-sm italic text-muted-foreground">
-                Exemplar fora de circulação comercial; mantido para registro de série.
-              </p>
+            <div className="mt-3.5">
+              {/* Área de leitura da nota com rolagem independente quando o texto exigir */}
+              <div
+                ref={noteScrollRef}
+                className="max-h-[34vh] lg:max-h-[24vh] overflow-y-auto pr-2 space-y-3 font-serif text-[15.5px] leading-[1.75] text-foreground/88"
+              >
+                {artwork.curatorialNote.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+
+                {/* Nível 4 da hierarquia: informações complementares e comerciais discretas e contextualizadas */}
+                <div className="mt-4 border-t border-border/60 pt-3 font-mono text-[10.5px] leading-relaxed tracking-[0.1em] text-muted-foreground">
+                  <p>
+                    {artwork.technique} · {artwork.edition}.
+                  </p>
+
+                  {isAvailable ? (
+                    <p className="mt-1">
+                      <span>
+                        Exemplar disponível no arquivo do ateliê
+                        {artwork.price !== undefined
+                          ? ` (${formatCurrencyBRL(artwork.price)})`
+                          : ""}
+                        .{" "}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenPurchase(artwork)}
+                        className="text-foreground underline underline-offset-4 transition-opacity hover:opacity-70 cursor-pointer focus-visible:outline-none"
+                      >
+                        Conversar sobre aquisição →
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="mt-1">
+                      Acervo particular · Mantido neste arquivo como registro de
+                      pesquisa.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={toggleNote}
+                  aria-expanded={true}
+                  className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:underline"
+                >
+                  Recolher nota −
+                </button>
+
+                {isAvailable ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPurchase(artwork)}
+                    className="font-serif text-[13.5px] italic text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:underline"
+                  >
+                    consultar disponibilidade no ateliê →
+                  </button>
+                ) : null}
+              </div>
             </div>
           )}
         </div>
-      </aside>
+      </div>
     </section>
   );
 }

@@ -17,9 +17,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Iskra — Ateliê, Obras & Caderno",
+  title: "Iskra — Caderno & Arquivo Visual",
   description:
-    "Galeria editorial e caderno de ateliê por Iskra. Obras autorais, tiragens assinadas e notas de processo.",
+    "Espaço pessoal de pesquisa pictórica, caderno de referências e arquivo de obras por Iskra.",
 };
 
 export default function RootLayout({

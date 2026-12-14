@@ -55,37 +55,34 @@ export function PurchaseDrawer({
       aria-labelledby="purchase-drawer-title"
       className="fixed inset-0 z-50 flex justify-end"
     >
-      {/* Backdrop discreto */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-foreground/25 transition-opacity"
+        className="fixed inset-0 bg-foreground/20 transition-opacity"
       />
 
-      {/* Painel lateral reto com linhas de 1px */}
       <div className="relative z-10 flex h-full w-full max-w-md flex-col justify-between border-l border-border bg-background text-foreground">
-        {/* Cabeçalho do Drawer */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-6">
-          <span className="font-mono text-[11px] font-medium tracking-[0.22em] text-foreground uppercase">
-            AQUISIÇÃO DIRETA · ZERO CADASTRO
+        {/* Cabeçalho discreto */}
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/80 px-6">
+          <span className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+            Consulta ao ateliê · Iskra
           </span>
 
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Fechar gaveta de compra"
-            className="inline-flex size-8 items-center justify-center border border-transparent text-foreground transition-colors hover:border-border hover:bg-surface cursor-pointer focus-visible:outline-none focus-visible:border-foreground"
+            aria-label="Fechar painel"
+            className="inline-flex size-8 items-center justify-center text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:text-foreground"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="size-4 stroke-[1.5]" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Corpo do Drawer */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          {/* Resumo da Obra */}
-          <div className="flex gap-4 border-b border-border pb-6">
-            <div className="relative h-28 w-20 shrink-0 overflow-hidden border border-border bg-surface">
+        {/* Conteúdo */}
+        <div className="flex-1 overflow-y-auto px-6 py-7">
+          <div className="flex gap-4 border-b border-border/80 pb-6">
+            <div className="relative h-28 w-20 shrink-0 overflow-hidden bg-surface">
               <Image
                 src={artwork.imageSrc}
                 alt={artwork.imageAlt}
@@ -96,7 +93,7 @@ export function PurchaseDrawer({
             </div>
 
             <div className="min-w-0 flex-1">
-              <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+              <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
                 {artwork.year} · {artwork.edition}
               </span>
               <h2
@@ -105,110 +102,99 @@ export function PurchaseDrawer({
               >
                 {artwork.title}
               </h2>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                {artwork.dimensions} · Sem moldura
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                {artwork.dimensions} · {artwork.shippingSummary}
               </p>
               {artwork.price !== undefined ? (
-                <p className="mt-2 font-mono text-base font-medium text-foreground tabular-nums">
-                  {formatCurrencyBRL(artwork.price)}
+                <p className="mt-2 font-mono text-xs text-foreground/85 tabular-nums">
+                  Referência: {formatCurrencyBRL(artwork.price)}
                 </p>
               ) : null}
             </div>
           </div>
 
-          {/* Escolha de Envio ou Retirada */}
-          <div className="mt-6">
-            <span className="block font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
-              MODALIDADE DE ENTREGA
-            </span>
+          <p className="mt-6 font-serif text-[15px] leading-[1.7] text-muted-foreground">
+            As obras disponíveis saem diretamente da mapoteca do ateliê, sem
+            intermediação automatizada. Escolha abaixo como prefere receber ou
+            ver o trabalho:
+          </p>
 
-            <div className="mt-2.5 grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                aria-pressed={fulfillment === "shipping"}
-                onClick={() => setFulfillment("shipping")}
-                className={cn(
-                  "flex flex-col border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground",
-                  fulfillment === "shipping"
-                    ? "border-foreground bg-surface/80"
-                    : "border-border bg-background hover:bg-surface/40"
-                )}
-              >
-                <span className="font-mono text-[11px] font-medium tracking-[0.16em] text-foreground uppercase">
-                  ENVIO NACIONAL · TUBO ARQUIVÍSTICO
-                </span>
-                <span className="mt-1 font-serif text-sm leading-relaxed text-muted-foreground">
-                  {STUDIO_META.shippingDetails}
-                </span>
-              </button>
+          <div className="mt-5 space-y-2.5">
+            <button
+              type="button"
+              aria-pressed={fulfillment === "shipping"}
+              onClick={() => setFulfillment("shipping")}
+              className={cn(
+                "flex w-full flex-col border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none",
+                fulfillment === "shipping"
+                  ? "border-foreground/60 bg-surface/65"
+                  : "border-border/80 bg-background hover:bg-surface/35"
+              )}
+            >
+              <span className="font-mono text-[10px] tracking-[0.18em] text-foreground uppercase">
+                Envio em cilindro arquivístico
+              </span>
+              <span className="mt-1 font-serif text-sm leading-relaxed text-muted-foreground">
+                {STUDIO_META.shippingDetails}
+              </span>
+            </button>
 
-              <button
-                type="button"
-                aria-pressed={fulfillment === "pickup"}
-                onClick={() => setFulfillment("pickup")}
-                className={cn(
-                  "flex flex-col border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground",
-                  fulfillment === "pickup"
-                    ? "border-foreground bg-surface/80"
-                    : "border-border bg-background hover:bg-surface/40"
-                )}
-              >
-                <span className="font-mono text-[11px] font-medium tracking-[0.16em] text-foreground uppercase">
-                  RETIRADA NO ATELIÊ · SÃO PAULO
-                </span>
-                <span className="mt-1 font-serif text-sm leading-relaxed text-muted-foreground">
-                  {STUDIO_META.pickupDetails}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-pressed={fulfillment === "pickup"}
+              onClick={() => setFulfillment("pickup")}
+              className={cn(
+                "flex w-full flex-col border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none",
+                fulfillment === "pickup"
+                  ? "border-foreground/60 bg-surface/65"
+                  : "border-border/80 bg-background hover:bg-surface/35"
+              )}
+            >
+              <span className="font-mono text-[10px] tracking-[0.18em] text-foreground uppercase">
+                Visita &amp; retirada em São Paulo
+              </span>
+              <span className="mt-1 font-serif text-sm leading-relaxed text-muted-foreground">
+                {STUDIO_META.pickupDetails}
+              </span>
+            </button>
           </div>
 
-          {/* Campo opcional para CEP/cidade ou dedicatória (sem exigir conta) */}
           <div className="mt-6">
             <label
-              htmlFor="purchase-note"
-              className="block font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase"
+              htmlFor="studio-inquiry-note"
+              className="block font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase"
             >
-              CIDADE / CEP PARA FRETE OU OBSERVAÇÃO (OPCIONAL)
+              Cidade ou recado breve (opcional)
             </label>
             <input
-              id="purchase-note"
+              id="studio-inquiry-note"
               type="text"
               maxLength={140}
               value={buyerNote}
               onChange={(event) => setBuyerNote(event.target.value)}
-              placeholder="Ex.: São Paulo, CEP 01220-000"
-              className="mt-2 h-10 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-foreground focus:outline-none"
+              placeholder="Ex.: Belo Horizonte / dúvida sobre moldura"
+              className="mt-2 h-10 w-full rounded-none border border-border bg-background px-3 font-serif text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-foreground focus:outline-none"
             />
-          </div>
-
-          {/* Nota editorial sobre o fechamento direto */}
-          <div className="mt-6 border-t border-border pt-5 font-serif text-sm leading-relaxed text-muted-foreground">
-            <p>
-              Nenhuma conta ou cadastro é solicitado. Ao avançar, você fala
-              diretamente com o ateliê com os dados desta prancha já
-              preenchidos para confirmar o frete e concluir via PIX ou cartão.
-            </p>
           </div>
         </div>
 
-        {/* Rodapé de ação direta */}
-        <div className="shrink-0 border-t border-border bg-background px-6 py-5 space-y-2.5">
+        {/* Contato direto */}
+        <div className="shrink-0 border-t border-border/80 bg-background px-6 py-5 space-y-2.5">
           <a
             href={whatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-11 w-full items-center justify-center gap-2 border border-foreground bg-foreground px-5 font-mono text-xs tracking-[0.18em] text-background uppercase transition-colors hover:bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+            className="flex h-10 w-full items-center justify-center gap-2 border border-foreground/80 bg-foreground px-5 font-mono text-[11px] tracking-[0.18em] text-background uppercase transition-colors hover:bg-transparent hover:text-foreground focus-visible:outline-none"
           >
-            <span>Concluir pelo WhatsApp</span>
+            <span>Escrever por WhatsApp</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </a>
 
           <a
             href={mailtoUrl}
-            className="flex h-10 w-full items-center justify-center gap-2 border border-border bg-transparent px-5 font-mono text-[11px] tracking-[0.16em] text-foreground uppercase transition-colors hover:border-foreground hover:bg-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+            className="flex h-10 w-full items-center justify-center border border-border bg-transparent px-5 font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none"
           >
-            <span>Reservar por e-mail ({STUDIO_META.email})</span>
+            <span>Ou enviar e-mail ({STUDIO_META.email})</span>
           </a>
         </div>
       </div>

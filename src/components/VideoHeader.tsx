@@ -6,12 +6,14 @@ import { cn } from "@/lib/utils";
 
 export interface VideoHeaderProps {
   videoSrc?: string;
+  title?: string;
   caption?: string;
   className?: string;
 }
 
 export function VideoHeader({
   videoSrc = STUDIO_META.videoSrc,
+  title = STUDIO_META.videoTitle,
   caption = STUDIO_META.videoLabel,
   className,
 }: VideoHeaderProps) {
@@ -21,34 +23,31 @@ export function VideoHeader({
   const showFallback = !videoSrc || hasError || !isLoaded;
 
   return (
-    <header
-      className={cn(
-        "shrink-0 border-b border-border bg-background",
-        className
-      )}
-    >
-      {/* Barra de cabeçalho da coluna editorial (visível no desktop; no mobile o topo global já exibe a marca) */}
-      <div className="hidden h-11 items-center justify-between border-b border-border px-5 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono text-xs font-medium tracking-[0.28em] text-foreground uppercase">
+    <header className={cn("px-6 pt-7 pb-6 sm:px-7 lg:pt-8", className)}>
+      {/* Assinatura pessoal do espaço (visível no desktop; no mobile o cabeçalho leve já apresenta o nome) */}
+      <div className="hidden lg:block pb-6 border-b border-border/80">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="font-serif text-[28px] leading-none font-normal tracking-tight text-foreground">
             {STUDIO_META.name}
           </span>
-          <span aria-hidden="true" className="font-mono text-xs text-border">
-            /
-          </span>
           <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-            CADERNO &amp; ATELIÊ
+            {STUDIO_META.location}
           </span>
         </div>
 
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          {STUDIO_META.location}
-        </span>
+        <p className="mt-2.5 font-serif text-[14.5px] italic leading-relaxed text-muted-foreground">
+          {STUDIO_META.intro}
+        </p>
       </div>
 
-      {/* Bloco de vídeo compacto com fallback visual elegante */}
-      <div className="px-5 py-3.5">
-        <div className="relative aspect-[21/9] w-full overflow-hidden border border-border bg-surface">
+      {/* Registro em vídeo em destaque na abertura do feed */}
+      <div className="lg:mt-6">
+        <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+          <span>{caption}</span>
+          <span>Caderno vivo</span>
+        </div>
+
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface">
           {videoSrc && !hasError ? (
             <video
               src={videoSrc}
@@ -60,46 +59,37 @@ export function VideoHeader({
               onLoadedData={() => setIsLoaded(true)}
               onCanPlay={() => setIsLoaded(true)}
               onError={() => setHasError(true)}
-              aria-label={caption}
+              aria-label={title}
               className={cn(
-                "h-full w-full object-cover transition-opacity duration-500",
+                "h-full w-full object-cover transition-opacity duration-700",
                 isLoaded ? "opacity-100" : "opacity-0"
               )}
             />
           ) : null}
 
-          {/* Fallback visual editorial (exibido enquanto carrega ou se a mídia não estiver disponível) */}
           {showFallback ? (
             <div
               aria-hidden={Boolean(videoSrc && !hasError)}
-              className="absolute inset-0 flex flex-col justify-between p-3.5 bg-surface"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(20,20,20,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,20,20,0.05) 1px, transparent 1px)",
-                backgroundSize: "24px 24px",
-              }}
+              className="absolute inset-0 flex flex-col justify-between bg-surface p-4"
             >
-              <div className="flex items-center justify-between font-mono text-[9px] tracking-[0.2em] text-muted-foreground uppercase">
-                <span>FILME DE BANCADA · 16MM / DIGITAL</span>
-                <span>SEM ÁUDIO</span>
-              </div>
+              <span className="font-mono text-[9px] tracking-[0.2em] text-muted-foreground uppercase">
+                Caderno de ateliê · Filme silencioso
+              </span>
 
-              <p className="font-serif text-sm italic text-foreground/80">
-                Luz natural sobre papel de algodão e pigmento em secagem.
+              <p className="font-serif text-[15px] italic leading-relaxed text-foreground/80">
+                {title}
               </p>
 
-              <div className="flex items-center justify-between font-mono text-[9px] tracking-[0.18em] text-muted-foreground uppercase">
-                <span>ISKRA ARCHIVE</span>
-                <span>00:14 LOOP</span>
-              </div>
+              <span className="font-mono text-[9px] tracking-[0.16em] text-muted-foreground uppercase">
+                Iskra · Registro contínuo
+              </span>
             </div>
           ) : null}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          <span className="truncate">{caption}</span>
-          <span className="shrink-0">LOOP · MUDO</span>
-        </div>
+        <p className="mt-2.5 font-serif text-[13.5px] italic leading-relaxed text-muted-foreground">
+          {title}
+        </p>
       </div>
     </header>
   );

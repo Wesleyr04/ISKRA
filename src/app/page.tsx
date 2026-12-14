@@ -8,13 +8,12 @@ import {
   STUDIO_META,
   type Artwork,
 } from "@/data/iskra";
-import { VideoHeader } from "@/components/VideoHeader";
 import { EditorialFeed } from "@/components/EditorialFeed";
 import { ArtworkStage } from "@/components/ArtworkStage";
 import { PurchaseDrawer } from "@/components/PurchaseDrawer";
 import { cn } from "@/lib/utils";
 
-type MobileTab = "obras" | "feed";
+type MobileSection = "obras" | "feed";
 
 export default function IskraHomePage() {
   const [currentArtworkIndex, setCurrentArtworkIndex] =
@@ -22,7 +21,8 @@ export default function IskraHomePage() {
   const [selectedPostId, setSelectedPostId] = React.useState<string | null>(
     null
   );
-  const [mobileTab, setMobileTab] = React.useState<MobileTab>("obras");
+  const [mobileSection, setMobileSection] =
+    React.useState<MobileSection>("obras");
   const [drawerArtwork, setDrawerArtwork] = React.useState<Artwork | null>(
     null
   );
@@ -43,7 +43,7 @@ export default function IskraHomePage() {
     const targetIndex = ARTWORKS.findIndex((item) => item.id === artworkId);
     if (targetIndex >= 0) {
       setCurrentArtworkIndex(targetIndex);
-      setMobileTab("obras");
+      setMobileSection("obras");
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -85,66 +85,61 @@ export default function IskraHomePage() {
   }, [goNextArtwork, goPrevArtwork, isDrawerOpen]);
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground lg:grid lg:h-screen lg:grid-cols-[34%_66%] lg:overflow-hidden">
-      {/* BARRA SUPERIOR FIXA NO MOBILE (< lg): Alternador OBRAS | FEED */}
-      <nav
-        aria-label="Alternar visualização mobile"
-        className="sticky top-0 z-30 flex h-12 w-full items-stretch justify-between border-b border-border bg-background lg:hidden"
-      >
-        <div className="flex items-center px-5">
-          <span className="font-mono text-xs font-medium tracking-[0.28em] text-foreground uppercase">
-            {STUDIO_META.name}
-          </span>
-        </div>
+    <div className="min-h-screen w-full bg-background text-foreground lg:grid lg:h-screen lg:grid-cols-[minmax(320px,30%)_1fr] xl:grid-cols-[minmax(350px,29%)_1fr] lg:overflow-hidden">
+      {/* CABEÇALHO EDITORIAL LEVE NO MOBILE (< lg) */}
+      <header className="sticky top-0 z-30 flex h-13 w-full items-center justify-between border-b border-border/80 bg-background/95 px-6 backdrop-blur-[2px] lg:hidden">
+        <span className="font-serif text-[22px] leading-none font-normal tracking-tight text-foreground">
+          {STUDIO_META.name}
+        </span>
 
-        <div role="tablist" className="grid grid-cols-2 border-l border-border">
+        <nav
+          aria-label="Seções do espaço Iskra"
+          className="flex items-center gap-6"
+        >
           <button
             type="button"
-            role="tab"
-            aria-selected={mobileTab === "obras"}
+            aria-current={mobileSection === "obras" ? "page" : undefined}
             onClick={() => {
-              setMobileTab("obras");
+              setMobileSection("obras");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className={cn(
-              "px-6 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground",
-              mobileTab === "obras"
-                ? "bg-foreground text-background font-medium"
-                : "bg-background text-muted-foreground hover:text-foreground"
+              "py-1 font-mono text-[10px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none",
+              mobileSection === "obras"
+                ? "text-foreground border-b border-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            OBRAS
+            Arquivo ({String(ARTWORKS.length).padStart(2, "0")})
           </button>
 
           <button
             type="button"
-            role="tab"
-            aria-selected={mobileTab === "feed"}
+            aria-current={mobileSection === "feed" ? "page" : undefined}
             onClick={() => {
-              setMobileTab("feed");
+              setMobileSection("feed");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className={cn(
-              "border-l border-border px-6 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground",
-              mobileTab === "feed"
-                ? "bg-foreground text-background font-medium"
-                : "bg-background text-muted-foreground hover:text-foreground"
+              "py-1 font-mono text-[10px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none",
+              mobileSection === "feed"
+                ? "text-foreground border-b border-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            FEED
+            Caderno
           </button>
-        </div>
-      </nav>
+        </nav>
+      </header>
 
-      {/* COLUNA ESQUERDA (34% no desktop): Vídeo fixo no topo + Feed com scroll independente */}
-      <div
+      {/* ÁREA 01 — FEED LATERAL (Única coluna vertical com rolagem independente) */}
+      <aside
+        aria-label="Caderno e publicações do ateliê"
         className={cn(
-          "flex-col bg-background lg:flex lg:h-screen lg:overflow-hidden lg:border-r lg:border-border",
-          mobileTab === "feed" ? "flex" : "hidden"
+          "bg-background lg:block lg:h-screen lg:overflow-hidden lg:border-r lg:border-border/80",
+          mobileSection === "feed" ? "block" : "hidden"
         )}
       >
-        <VideoHeader />
-
         <EditorialFeed
           blocks={FEED_BLOCKS}
           posts={FEED_POSTS}
@@ -153,13 +148,13 @@ export default function IskraHomePage() {
           onSelectPost={setSelectedPostId}
           onSelectArtwork={handleNavigateToArtwork}
         />
-      </div>
+      </aside>
 
-      {/* COLUNA DIREITA (66% no desktop): Palco de Obras fixo + Nota Curatorial */}
+      {/* ÁREA 02 — EXIBIÇÃO PRINCIPAL (Obra dominante + Nota editorial secundária, sem 3ª coluna) */}
       <main
         className={cn(
           "bg-background lg:block lg:h-screen lg:overflow-hidden",
-          mobileTab === "obras" ? "block" : "hidden"
+          mobileSection === "obras" ? "block" : "hidden"
         )}
       >
         <ArtworkStage
@@ -172,7 +167,7 @@ export default function IskraHomePage() {
         />
       </main>
 
-      {/* GAVETA LATERAL DE COMPRA DIRETA (ZERO CADASTRO) */}
+      {/* CAMADA CONTEXTUAL DE CONSULTA / AQUISIÇÃO (acionada apenas sob interesse explícito) */}
       <PurchaseDrawer
         key={drawerArtwork?.id ?? "closed"}
         artwork={drawerArtwork}

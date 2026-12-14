@@ -2,12 +2,12 @@
 @import "tw-animate-css";
 
 :root {
-  --background: #F7F6F2;
-  --foreground: #141414;
-  --surface: #F0EEE8;
-  --muted-foreground: #5A5A55;
-  --border: #D8D5CE;
-  --ring: #141414;
+  --background: #F6F4EE;
+  --foreground: #191817;
+  --surface: #ECE9E0;
+  --muted-foreground: #68645D;
+  --border: #DFDBD1;
+  --ring: #191817;
 }
 
 @theme inline {
@@ -23,17 +23,17 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/40;
   }
 
   html {
-    background-color: #F7F6F2;
-    color: #141414;
+    background-color: #F6F4EE;
+    color: #191817;
   }
 
   body {
-    background-color: #F7F6F2;
-    color: #141414;
+    background-color: #F6F4EE;
+    color: #191817;
     font-family: var(--font-serif);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
