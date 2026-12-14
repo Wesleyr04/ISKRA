@@ -53,7 +53,6 @@ export interface IskraNavItem {
   readonly label: string;
   readonly href: string;
   readonly description: string;
-  readonly implementedInStage2?: boolean;
 }
 
 export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
@@ -61,25 +60,21 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
     label: "Início",
     href: "/",
     description: "Feed editorial, exibição macro e notas",
-    implementedInStage2: true,
   },
   {
     label: "Explorar",
     href: "/explorar",
     description: "Busca, formatos, artistas, projetos e referências",
-    implementedInStage2: false,
   },
   {
     label: "Galeria",
     href: "/galeria",
     description: "Prints autorais, coleções e contexto das obras",
-    implementedInStage2: false,
   },
   {
     label: "Sobre",
     href: "/sobre",
     description: "Manifesto, propósito editorial e contato",
-    implementedInStage2: false,
   },
 ] as const;
 

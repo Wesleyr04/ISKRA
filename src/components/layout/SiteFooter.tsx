@@ -65,7 +65,6 @@ export function SiteFooter({ className }: SiteFooterProps) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      prefetch={item.implementedInStage2 ? undefined : false}
                       className="font-sans text-sm text-paper/80 transition-colors hover:text-paper"
                     >
                       {item.label}

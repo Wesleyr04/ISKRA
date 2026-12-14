@@ -1,179 +1,71 @@
-"use client";
+import Link from "next/link";
+import { SiteShell } from "@/components/layout";
+import { Container } from "@/components/ui";
+import { HomeFeedStream } from "@/components/editorial/HomeFeedStream";
+import { MacroShowcaseWidget } from "@/components/editorial/MacroShowcaseWidget";
+import { EditorialNotesRail } from "@/components/editorial/EditorialNotesRail";
+import { editorialService } from "@/services/editorial.service";
 
-import * as React from "react";
-import {
-  ARTWORKS,
-  FEED_BLOCKS,
-  FEED_POSTS,
-  STUDIO_META,
-  type Artwork,
-} from "@/data/iskra";
-import { EditorialFeed } from "@/components/EditorialFeed";
-import { ArtworkStage } from "@/components/ArtworkStage";
-import { PurchaseDrawer } from "@/components/PurchaseDrawer";
-import { cn } from "@/lib/utils";
-
-type MobileSection = "obras" | "feed";
-
-export default function IskraHomePage() {
-  const [currentArtworkIndex, setCurrentArtworkIndex] =
-    React.useState<number>(0);
-  const [selectedPostId, setSelectedPostId] = React.useState<string | null>(
-    null
-  );
-  const [mobileSection, setMobileSection] =
-    React.useState<MobileSection>("obras");
-  const [drawerArtwork, setDrawerArtwork] = React.useState<Artwork | null>(
-    null
-  );
-
-  const isDrawerOpen = drawerArtwork !== null;
-
-  const goPrevArtwork = React.useCallback(() => {
-    setCurrentArtworkIndex(
-      (prev) => (prev - 1 + ARTWORKS.length) % ARTWORKS.length
-    );
-  }, []);
-
-  const goNextArtwork = React.useCallback(() => {
-    setCurrentArtworkIndex((prev) => (prev + 1) % ARTWORKS.length);
-  }, []);
-
-  const handleNavigateToArtwork = React.useCallback((artworkId: string) => {
-    const targetIndex = ARTWORKS.findIndex((item) => item.id === artworkId);
-    if (targetIndex >= 0) {
-      setCurrentArtworkIndex(targetIndex);
-      setMobileSection("obras");
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    }
-  }, []);
-
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (isDrawerOpen) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          setDrawerArtwork(null);
-        }
-        return;
-      }
-
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        goPrevArtwork();
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        goNextArtwork();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goNextArtwork, goPrevArtwork, isDrawerOpen]);
+export default function HomePage() {
+  const { feedPosts, macroHighlights, editorialNotes } =
+    editorialService.getHomepageData();
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground lg:grid lg:h-screen lg:grid-cols-[minmax(320px,30%)_1fr] xl:grid-cols-[minmax(350px,29%)_1fr] lg:overflow-hidden">
-      {/* CABEÇALHO EDITORIAL LEVE NO MOBILE (< lg) */}
-      <header className="sticky top-0 z-30 flex h-13 w-full items-center justify-between border-b border-border/80 bg-background/95 px-6 backdrop-blur-[2px] lg:hidden">
-        <span className="font-serif text-[22px] leading-none font-normal tracking-tight text-foreground">
-          {STUDIO_META.name}
-        </span>
+    <SiteShell>
+      {/* Abertura editorial contida — situa o universo da ISKRA sem roubar protagonismo do feed */}
+      <section className="border-b border-stone/45 py-8 sm:py-10">
+        <Container className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl space-y-2">
+            <p className="type-meta text-oxide">
+              Espaço cultural independente · Conteúdo demonstrativo
+            </p>
+            <p className="font-serif text-3xl leading-[1.15] text-charcoal sm:text-4xl">
+              Arte, descobertas, referências, processos e prints autorais — em
+              ritmo de observação.
+            </p>
+          </div>
 
-        <nav
-          aria-label="Seções do espaço Iskra"
-          className="flex items-center gap-6"
-        >
-          <button
-            type="button"
-            aria-current={mobileSection === "obras" ? "page" : undefined}
-            onClick={() => {
-              setMobileSection("obras");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className={cn(
-              "py-1 font-mono text-[10px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none",
-              mobileSection === "obras"
-                ? "text-foreground border-b border-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
+          <div className="flex flex-wrap items-center gap-5 font-tech text-[11px] tracking-[0.14em] uppercase">
+            <Link
+              href="/sobre"
+              className="text-muted-foreground transition-colors hover:text-charcoal"
+            >
+              Ler manifesto
+            </Link>
+            <Link
+              href="/galeria"
+              className="text-oxide underline decoration-oxide/40 underline-offset-4 transition-colors hover:text-charcoal"
+            >
+              Visitar galeria →
+            </Link>
+          </div>
+        </Container>
+      </section>
+
+      {/*
+        Hierarquia obrigatória da Homepage (Seção 4.2):
+        1. Feed editorial — área protagonista em UMA ÚNICA COLUNA PRINCIPAL (8/12 no desktop)
+        2. Exibição macro — área complementar subordinada (topo do trilho lateral)
+        3. Notas editoriais (`editorial_notes`) — área complementar menor (base do trilho lateral)
+        Sem grade de 3 colunas equivalentes.
+      */}
+      <Container className="py-10 sm:py-14 lg:py-16">
+        <div className="grid gap-14 lg:grid-cols-12 lg:items-start lg:gap-12">
+          {/* ÁREA A — FEED EDITORIAL PROTAGONISTA (Coluna única principal) */}
+          <div className="lg:col-span-8">
+            <HomeFeedStream posts={feedPosts} />
+          </div>
+
+          {/* ÁREAS COMPLEMENTARES B & C — SUBORDINADAS AO FEED */}
+          <aside
+            aria-label="Exibição macro e notas editoriais"
+            className="space-y-12 lg:sticky lg:top-24 lg:col-span-4 lg:border-l lg:border-stone/45 lg:pl-8 xl:pl-10"
           >
-            Arquivo ({String(ARTWORKS.length).padStart(2, "0")})
-          </button>
-
-          <button
-            type="button"
-            aria-current={mobileSection === "feed" ? "page" : undefined}
-            onClick={() => {
-              setMobileSection("feed");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className={cn(
-              "py-1 font-mono text-[10px] tracking-[0.2em] uppercase transition-colors cursor-pointer focus-visible:outline-none",
-              mobileSection === "feed"
-                ? "text-foreground border-b border-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Caderno
-          </button>
-        </nav>
-      </header>
-
-      {/* ÁREA 01 — FEED LATERAL (Única coluna vertical com rolagem independente) */}
-      <aside
-        aria-label="Caderno e publicações do ateliê"
-        className={cn(
-          "bg-background lg:block lg:h-screen lg:overflow-hidden lg:border-r lg:border-border/80",
-          mobileSection === "feed" ? "block" : "hidden"
-        )}
-      >
-        <EditorialFeed
-          blocks={FEED_BLOCKS}
-          posts={FEED_POSTS}
-          artworks={ARTWORKS}
-          selectedPostId={selectedPostId}
-          onSelectPost={setSelectedPostId}
-          onSelectArtwork={handleNavigateToArtwork}
-        />
-      </aside>
-
-      {/* ÁREA 02 — EXIBIÇÃO PRINCIPAL (Obra dominante + Nota editorial secundária, sem 3ª coluna) */}
-      <main
-        className={cn(
-          "bg-background lg:block lg:h-screen lg:overflow-hidden",
-          mobileSection === "obras" ? "block" : "hidden"
-        )}
-      >
-        <ArtworkStage
-          artworks={ARTWORKS}
-          currentIndex={currentArtworkIndex}
-          onPrev={goPrevArtwork}
-          onNext={goNextArtwork}
-          onSelectIndex={setCurrentArtworkIndex}
-          onOpenPurchase={(artwork) => setDrawerArtwork(artwork)}
-        />
-      </main>
-
-      {/* CAMADA CONTEXTUAL DE CONSULTA / AQUISIÇÃO (acionada apenas sob interesse explícito) */}
-      <PurchaseDrawer
-        key={drawerArtwork?.id ?? "closed"}
-        artwork={drawerArtwork}
-        isOpen={isDrawerOpen}
-        onClose={() => setDrawerArtwork(null)}
-      />
-    </div>
+            <MacroShowcaseWidget items={macroHighlights} />
+            <EditorialNotesRail notes={editorialNotes} />
+          </aside>
+        </div>
+      </Container>
+    </SiteShell>
   );
 }

@@ -77,7 +77,6 @@ export function SiteHeader({ className }: SiteHeaderProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={item.implementedInStage2 ? undefined : false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "type-nav relative py-1 transition-colors",
@@ -134,7 +133,6 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  prefetch={item.implementedInStage2 ? undefined : false}
                   aria-current={active ? "page" : undefined}
                   onClick={() => setOpenForPathname(null)}
                   className="group flex items-baseline justify-between gap-4 py-5"
