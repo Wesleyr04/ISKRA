@@ -1,0 +1,30 @@
+import * as React from "react";
+import { SiteHeader } from "./SiteHeader";
+import { SiteFooter } from "./SiteFooter";
+import { cn } from "@/lib/utils";
+
+export interface SiteShellProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function SiteShell({ children, className }: SiteShellProps) {
+  return (
+    <div className="flex min-h-screen flex-col bg-paper text-charcoal">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-charcoal focus:px-4 focus:py-2 focus:font-tech focus:text-xs focus:tracking-[0.14em] focus:text-paper focus:uppercase"
+      >
+        Ir para o conteúdo principal
+      </a>
+
+      <SiteHeader />
+
+      <main id="main-content" className={cn("flex-1", className)}>
+        {children}
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}

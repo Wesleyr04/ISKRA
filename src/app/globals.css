@@ -2,41 +2,154 @@
 @import "tw-animate-css";
 
 :root {
-  --background: #F6F4EE;
-  --foreground: #191817;
-  --surface: #ECE9E0;
-  --muted-foreground: #68645D;
-  --border: #DFDBD1;
-  --ring: #191817;
+  /* Paleta oficial ISKRA */
+  --iskra-charcoal: #171717;
+  --iskra-paper: #F1EEE7;
+  --iskra-stone: #AAA69C;
+  --iskra-oxide: #A64D36;
+  --iskra-spark: #D0BD65;
+
+  /* Derivados editoriais e semânticos (contraste WCAG AA garantido) */
+  --background: #F1EEE7;
+  --foreground: #171717;
+  --surface: #E7E3DA;
+  --surface-elevated: #F7F5F0;
+  --muted-foreground: #59564F;
+  --border: #AAA69C;
+  --border-subtle: rgba(170, 166, 156, 0.45);
+  --ring: #171717;
+  --accent-oxide: #A64D36;
+  --accent-spark: #D0BD65;
+
+  /* Ritmo de espaçamento e medidas de leitura */
+  --iskra-reading-measure: 66ch;
+  --iskra-header-height: 4.5rem;
 }
 
 @theme inline {
+  /* Cores oficiais ISKRA */
+  --color-charcoal: var(--iskra-charcoal);
+  --color-paper: var(--iskra-paper);
+  --color-stone: var(--iskra-stone);
+  --color-oxide: var(--iskra-oxide);
+  --color-spark: var(--iskra-spark);
+
+  /* Tokens semânticos */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
   --color-ring: var(--ring);
-  --font-serif: var(--font-newsreader), Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Tipografia oficial ISKRA */
+  --font-serif: var(--font-instrument-serif), Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-tech: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif;
+  /* Alias mantido para compatibilidade com os componentes existentes da etapa anterior */
+  --font-mono: var(--font-space-grotesk), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/40;
+    @apply border-border outline-ring/50;
   }
 
   html {
-    background-color: #F6F4EE;
-    color: #191817;
+    background-color: var(--iskra-paper);
+    color: var(--iskra-charcoal);
+    scroll-behavior: smooth;
   }
 
   body {
-    background-color: #F6F4EE;
-    color: #191817;
-    font-family: var(--font-serif);
+    background-color: var(--iskra-paper);
+    color: var(--iskra-charcoal);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--iskra-charcoal);
+    outline-offset: 2px;
+  }
+}
+
+/* Hierarquia tipográfica editorial ISKRA (7 níveis definidos) */
+@layer utilities {
+  .type-display {
+    font-family: var(--font-serif);
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    font-weight: 400;
+  }
+
+  .type-post-title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.75rem, 3vw, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    font-weight: 400;
+  }
+
+  .type-subtitle {
+    font-family: var(--font-sans);
+    font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+
+  .type-editorial-body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    font-weight: 400;
+  }
+
+  .type-caption {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--muted-foreground);
+  }
+
+  .type-meta {
+    font-family: var(--font-tech);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .type-nav {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    font-weight: 500;
+  }
+
+  /* Regra de preservação artística: zero filtros ou tonalizações sobre obras */
+  .artwork-surface {
+    filter: none !important;
+    mix-blend-mode: normal !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

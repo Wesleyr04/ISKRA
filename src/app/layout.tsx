@@ -1,25 +1,36 @@
 import type { Metadata } from "next";
-import { Newsreader, IBM_Plex_Mono } from "next/font/google";
+import { Instrument_Serif, DM_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
   subsets: ["latin"],
+  weight: ["400"],
   style: ["normal", "italic"],
   display: "swap",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: "--font-ibm-mono",
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Iskra — Caderno & Arquivo Visual",
+  title: {
+    default: "ISKRA — Um espaço para aquilo que desperta",
+    template: "%s · ISKRA",
+  },
   description:
-    "Espaço pessoal de pesquisa pictórica, caderno de referências e arquivo de obras por Iskra.",
+    "Plataforma cultural independente dedicada à arte, descobertas, referências, processos criativos e prints autorais.",
 };
 
 export default function RootLayout({
@@ -30,9 +41,9 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${newsreader.variable} ${ibmPlexMono.variable} h-full`}
+      className={`${instrumentSerif.variable} ${dmSans.variable} ${spaceGrotesk.variable} h-full`}
     >
-      <body className="min-h-full bg-background text-foreground selection:bg-foreground selection:text-background">
+      <body className="min-h-full bg-paper text-charcoal font-sans antialiased selection:bg-charcoal selection:text-paper">
         {children}
       </body>
     </html>
