@@ -11,7 +11,8 @@ export interface IskraWordmarkProps {
 
 /**
  * Logotipo tipográfico principal ISKRA em SVG.
- * Preserva proporção e filete de assinatura em qualquer escala.
+ * Limpo, sem pontuação solta, com baseline e proporção calibradas
+ * para conviver em equilíbrio óptico com o símbolo IskraMark.
  */
 export function IskraWordmark({
   tone = "light",
@@ -26,16 +27,9 @@ export function IskraWordmark({
         ? "currentColor"
         : "#171717";
 
-  const accentColor =
-    tone === "dark"
-      ? "#D0BD65"
-      : tone === "monochrome"
-        ? "currentColor"
-        : "#A64D36";
-
   return (
     <svg
-      viewBox="0 0 132 32"
+      viewBox="0 0 108 30"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role={decorative ? undefined : "img"}
@@ -43,11 +37,11 @@ export function IskraWordmark({
       aria-label={decorative ? undefined : label}
       data-brand-tone={tone}
       data-brand-part="wordmark"
-      className={cn("h-7 w-auto shrink-0", className)}
+      className={cn("h-6 w-auto shrink-0", className)}
     >
       <text
         x="0"
-        y="24"
+        y="23"
         fill={textColor}
         style={{
           fontFamily: "var(--font-instrument-serif), Georgia, serif",
@@ -58,8 +52,6 @@ export function IskraWordmark({
       >
         ISKRA
       </text>
-      {/* Ponto de assinatura editorial ao final do wordmark */}
-      <circle cx="126" cy="21" r="2.2" fill={accentColor} />
     </svg>
   );
 }

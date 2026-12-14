@@ -120,13 +120,12 @@ export function ArtworkDetailClient({
       {/* Ficha técnica, variantes e disponibilidade */}
       <div className="space-y-6 lg:col-span-5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <Badge variant="oxide">Dimensão A · A Obra</Badge>
+          <Badge variant="oxide">A Obra</Badge>
           {collection ? (
             <span className="type-meta text-muted-foreground">
               Coleção {collection.title}
             </span>
           ) : null}
-          {artwork.is_demo ? <Badge variant="default">Demo</Badge> : null}
         </div>
 
         <div className="space-y-2">

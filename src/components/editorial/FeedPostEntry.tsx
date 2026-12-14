@@ -1,12 +1,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { ArtworkFrame, Badge } from "@/components/ui";
+import { ArtworkFrame } from "@/components/ui";
 import { EditorialMeta } from "@/components/editorial/EditorialMeta";
-import {
-  POST_FORMAT_LABELS,
-  type Post,
-} from "@/domain/types/iskra";
+import { POST_FORMAT_LABELS, type Post } from "@/domain/types/iskra";
 import { formatEditorialDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +13,8 @@ export interface FeedPostEntryProps {
 }
 
 /**
- * Renderiza cada publicação do feed editorial respeitando a natureza de seu formato.
- * Evita homogeneização em cartões idênticos.
+ * Renderiza cada publicação do feed editorial respeitando a natureza de seu formato,
+ * com contraste nítido da paleta ISKRA e sem ruído de micro-labels repetitivas.
  */
 export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
   const formatLabel = POST_FORMAT_LABELS[post.format];
@@ -30,43 +27,34 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
     return (
       <article
         data-post-format="note"
-        className="border-l-2 border-charcoal bg-surface-elevated px-6 py-7 sm:px-8 sm:py-8"
+        className="border-l-[3px] border-oxide bg-surface px-6 py-7 sm:px-8 sm:py-9"
       >
         <EditorialMeta
           format={formatLabel}
-          category={post.category.name}
           date={formattedDate}
           readingTime={readingLabel}
         />
 
-        <h2 className="mt-4 font-serif text-3xl leading-[1.15] text-charcoal sm:text-[2.1rem]">
+        <h2 className="mt-4 font-serif text-3xl leading-[1.12] text-charcoal sm:text-[2.2rem]">
           <Link
             href={postHref}
-            className="decoration-stone underline-offset-4 hover:underline"
+            className="decoration-oxide/50 underline-offset-4 hover:text-oxide hover:underline"
           >
             {post.title}
           </Link>
         </h2>
 
-        <p className="mt-4 max-w-2xl font-sans text-base leading-[1.72] text-charcoal/85">
+        <p className="mt-4 max-w-2xl font-sans text-base leading-[1.72] text-charcoal/88">
           {post.excerpt}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={postHref}
-            className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.15em] text-charcoal uppercase transition-colors hover:text-oxide"
-          >
-            <span>Abrir nota completa</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
-
-          {post.is_demo ? (
-            <span className="font-tech text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-              Demonstração
-            </span>
-          ) : null}
-        </div>
+        <Link
+          href={postHref}
+          className="mt-5 inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.14em] text-oxide uppercase transition-colors hover:text-charcoal"
+        >
+          <span>Abrir nota</span>
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </Link>
       </article>
     );
   }
@@ -75,38 +63,29 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
   if (post.format === "visual_essay") {
     return (
       <article data-post-format="visual_essay" className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <EditorialMeta
-            format={formatLabel}
-            category={post.category.name}
-            date={formattedDate}
-            readingTime={readingLabel}
-          />
-          {post.is_demo ? (
-            <span className="font-tech text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-              Demonstração
-            </span>
-          ) : null}
-        </div>
+        <EditorialMeta
+          format={formatLabel}
+          category={post.category.name}
+          date={formattedDate}
+        />
 
         {post.cover_media ? (
-          <Link href={postHref} className="block group">
+          <Link href={postHref} className="block">
             <ArtworkFrame
               src={post.cover_media.src}
               alt={post.cover_media.alt}
               aspect="wide"
               fit="cover"
               caption={post.cover_media.caption}
-              credit={post.cover_media.credit}
             />
           </Link>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-12 sm:items-baseline">
-          <h2 className="font-serif text-3xl leading-[1.12] text-charcoal sm:col-span-7 sm:text-4xl">
+        <div className="grid gap-4 pt-1 sm:grid-cols-12 sm:items-baseline">
+          <h2 className="font-serif text-3xl leading-[1.1] text-charcoal sm:col-span-7 sm:text-4xl">
             <Link
               href={postHref}
-              className="decoration-stone underline-offset-4 hover:underline"
+              className="decoration-oxide/50 underline-offset-4 hover:text-oxide hover:underline"
             >
               {post.title}
             </Link>
@@ -117,9 +96,9 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
             </p>
             <Link
               href={postHref}
-              className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.15em] text-oxide uppercase transition-colors hover:text-charcoal"
+              className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.14em] text-oxide uppercase transition-colors hover:text-charcoal"
             >
-              <span>Ver ensaio completo</span>
+              <span>Ver ensaio</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -128,60 +107,55 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
     );
   }
 
-  /* Formato: ENTREVISTA (destaca voz/trecho dialógico) */
+  /* Formato: ENTREVISTA (destaca voz/trecho dialógico sobre superfície Carvão) */
   if (post.format === "interview") {
     const firstQuote = post.blocks.find((b) => b.block_type === "quote");
 
     return (
       <article
         data-post-format="interview"
-        className="border-y border-stone/50 py-8 space-y-5"
+        className="bg-charcoal px-6 py-8 text-paper sm:px-9 sm:py-10 space-y-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <EditorialMeta
-            format={formatLabel}
-            category={post.category.name}
-            author={post.author.name}
-            date={formattedDate}
-          />
-          {post.is_demo ? (
-            <span className="font-tech text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-              Roteiro demonstrativo
-            </span>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-3 font-tech text-[11px] font-medium tracking-[0.14em] uppercase">
+          <span className="bg-spark px-2.5 py-1 text-charcoal">
+            {formatLabel}
+          </span>
+          <span className="text-paper/70">
+            {post.category.name} · {formattedDate}
+          </span>
         </div>
 
-        <h2 className="font-serif text-3xl leading-[1.12] text-charcoal sm:text-4xl">
+        <h2 className="font-serif text-3xl leading-[1.1] text-paper sm:text-4xl">
           <Link
             href={postHref}
-            className="decoration-stone underline-offset-4 hover:underline"
+            className="decoration-spark underline-offset-4 hover:text-spark hover:underline"
           >
             {post.title}
           </Link>
         </h2>
 
         {firstQuote?.content_text ? (
-          <blockquote className="border-l-2 border-oxide pl-5 font-serif text-2xl italic leading-snug text-charcoal/90">
+          <blockquote className="border-l-2 border-spark pl-5 font-serif text-2xl italic leading-snug text-paper/95">
             “{firstQuote.content_text}”
           </blockquote>
         ) : null}
 
-        <p className="max-w-2xl font-sans text-base leading-relaxed text-muted-foreground">
+        <p className="max-w-2xl font-sans text-sm leading-relaxed text-paper/75">
           {post.excerpt}
         </p>
 
         <Link
           href={postHref}
-          className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.15em] text-charcoal uppercase transition-colors hover:text-oxide"
+          className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.14em] text-spark uppercase transition-colors hover:text-paper"
         >
-          <span>Ler conversa na íntegra</span>
+          <span>Ler conversa</span>
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </article>
     );
   }
 
-  /* Formato: PROCESSO ou PUBLICAÇÃO COMERCIAL (composição assimétrica imagem + contexto lado a lado) */
+  /* Formato: PROCESSO ou PUBLICAÇÃO COMERCIAL (composição assimétrica imagem + contexto) */
   if (post.format === "process" || post.format === "commercial") {
     return (
       <article
@@ -207,19 +181,16 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
             post.cover_media ? "sm:col-span-7" : "sm:col-span-12"
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <EditorialMeta
-              format={formatLabel}
-              category={post.category.name}
-              date={formattedDate}
-              readingTime={readingLabel}
-            />
-          </div>
+          <EditorialMeta
+            format={formatLabel}
+            category={post.category.name}
+            date={formattedDate}
+          />
 
-          <h2 className="font-serif text-3xl leading-[1.12] text-charcoal sm:text-[2.25rem]">
+          <h2 className="font-serif text-3xl leading-[1.1] text-charcoal sm:text-[2.3rem]">
             <Link
               href={postHref}
-              className="decoration-stone underline-offset-4 hover:underline"
+              className="decoration-oxide/50 underline-offset-4 hover:text-oxide hover:underline"
             >
               {post.title}
             </Link>
@@ -229,14 +200,14 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
             {post.excerpt}
           </p>
 
-          <div className="flex flex-wrap items-center gap-5 pt-1">
+          <div className="flex flex-wrap items-center gap-6 pt-1">
             <Link
               href={postHref}
-              className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.15em] text-charcoal uppercase transition-colors hover:text-oxide"
+              className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.14em] text-charcoal uppercase transition-colors hover:text-oxide"
             >
               <span>
                 {post.format === "commercial"
-                  ? "Ler contexto da edição"
+                  ? "Ler sobre a edição"
                   : "Acompanhar processo"}
               </span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -245,7 +216,7 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
             {post.related_artwork_slugs[0] ? (
               <Link
                 href={`/galeria/${post.related_artwork_slugs[0]}`}
-                className="font-serif text-base italic text-oxide underline-offset-4 hover:underline"
+                className="font-serif text-lg italic text-oxide underline-offset-4 hover:underline"
               >
                 Ver obra na galeria →
               </Link>
@@ -259,28 +230,22 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
   /* Formatos: ARTIGO (destaque principal), DESCOBERTA e REFERÊNCIA */
   return (
     <article data-post-format={post.format} className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <EditorialMeta
-          format={formatLabel}
-          category={post.category.name}
-          author={post.author.name}
-          date={formattedDate}
-          readingTime={readingLabel}
-        />
-        {post.is_demo ? (
-          <Badge variant="subtle">Demo</Badge>
-        ) : null}
-      </div>
+      <EditorialMeta
+        format={formatLabel}
+        category={post.category.name}
+        date={formattedDate}
+        readingTime={readingLabel}
+      />
 
       <h2
         className={cn(
-          "font-serif text-charcoal leading-[1.08]",
+          "font-serif text-charcoal leading-[1.06]",
           isLead ? "type-display" : "type-post-title"
         )}
       >
         <Link
           href={postHref}
-          className="decoration-stone underline-offset-4 hover:underline"
+          className="decoration-oxide/50 underline-offset-4 hover:text-oxide hover:underline"
         >
           {post.title}
         </Link>
@@ -301,30 +266,29 @@ export function FeedPostEntry({ post, isLead = false }: FeedPostEntryProps) {
             fit="contain"
             priority={isLead}
             caption={post.cover_media.caption}
-            credit={post.cover_media.credit}
           />
         </Link>
       ) : null}
 
-      <p className="max-w-2xl font-sans text-base leading-[1.75] text-charcoal/88">
+      <p className="max-w-2xl font-sans text-base leading-[1.75] text-charcoal/90">
         {post.excerpt}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
         <Link
           href={postHref}
-          className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.15em] text-charcoal uppercase transition-colors hover:text-oxide"
+          className="inline-flex items-center gap-1.5 font-tech text-[11px] font-medium tracking-[0.14em] text-oxide uppercase transition-colors hover:text-charcoal"
         >
           <span>Continuar leitura</span>
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           {post.tags.slice(0, 3).map((tag) => (
             <Link
               key={tag.id}
               href={`/explorar?tag=${tag.slug}`}
-              className="font-tech text-[10px] tracking-[0.14em] text-muted-foreground uppercase transition-colors hover:text-charcoal"
+              className="font-tech text-[10px] tracking-[0.13em] text-muted-foreground uppercase transition-colors hover:text-charcoal"
             >
               #{tag.name}
             </Link>

@@ -9,14 +9,14 @@
   --iskra-oxide: #A64D36;
   --iskra-spark: #D0BD65;
 
-  /* Derivados editoriais e semânticos (contraste WCAG AA garantido) */
+  /* Derivados editoriais calibrados (sem visual lavado) */
   --background: #F1EEE7;
   --foreground: #171717;
-  --surface: #E7E3DA;
-  --surface-elevated: #F7F5F0;
-  --muted-foreground: #59564F;
+  --surface: #E5E0D5;
+  --surface-elevated: #ECE8DF;
+  --muted-foreground: #524F48;
   --border: #AAA69C;
-  --border-subtle: rgba(170, 166, 156, 0.45);
+  --border-subtle: rgba(170, 166, 156, 0.7);
   --ring: #171717;
   --accent-oxide: #A64D36;
   --accent-spark: #D0BD65;
@@ -48,7 +48,7 @@
   --font-serif: var(--font-instrument-serif), Georgia, Cambria, "Times New Roman", serif;
   --font-sans: var(--font-dm-sans), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-tech: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif;
-  /* Alias mantido para compatibilidade com os componentes existentes da etapa anterior */
+  /* Alias mantido para compatibilidade com componentes preservados */
   --font-mono: var(--font-space-grotesk), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -73,7 +73,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--iskra-charcoal);
+    outline: 2px solid var(--iskra-oxide);
     outline-offset: 2px;
   }
 }
@@ -82,23 +82,23 @@
 @layer utilities {
   .type-display {
     font-family: var(--font-serif);
-    font-size: clamp(2.5rem, 5vw, 4.5rem);
-    line-height: 1.04;
+    font-size: clamp(2.5rem, 5vw, 4.4rem);
+    line-height: 1.03;
     letter-spacing: -0.02em;
     font-weight: 400;
   }
 
   .type-post-title {
     font-family: var(--font-serif);
-    font-size: clamp(1.75rem, 3vw, 2.75rem);
-    line-height: 1.12;
+    font-size: clamp(1.85rem, 3vw, 2.75rem);
+    line-height: 1.1;
     letter-spacing: -0.015em;
     font-weight: 400;
   }
 
   .type-subtitle {
     font-family: var(--font-sans);
-    font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+    font-size: clamp(1.0625rem, 1.35vw, 1.2rem);
     line-height: 1.55;
     font-weight: 400;
   }
@@ -119,8 +119,8 @@
 
   .type-meta {
     font-family: var(--font-tech);
-    font-size: 0.75rem;
-    line-height: 1.4;
+    font-size: 0.72rem;
+    line-height: 1.35;
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }

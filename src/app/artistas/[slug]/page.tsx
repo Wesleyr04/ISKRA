@@ -68,9 +68,6 @@ export default async function ArtistProfilePage({ params }: ArtistPageProps) {
                 <span className="type-meta text-muted-foreground">
                   {artist.location}
                 </span>
-                {artist.is_demo ? (
-                  <Badge variant="default">Perfil demonstrativo</Badge>
-                ) : null}
               </div>
 
               <h1 className="type-display text-charcoal">{artist.name}</h1>

@@ -7,11 +7,11 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border border-stone/70 bg-surface/65 px-2.5 py-1 text-charcoal",
+        default: "border border-stone bg-surface px-2.5 py-1 text-charcoal",
         subtle: "bg-transparent px-0 py-0.5 text-muted-foreground",
-        oxide: "border border-oxide/35 bg-oxide/10 px-2.5 py-1 text-oxide",
-        spark: "border border-spark/60 bg-spark/20 px-2.5 py-1 text-charcoal",
-        dark: "border border-paper/25 bg-charcoal px-2.5 py-1 text-paper",
+        oxide: "border border-oxide bg-oxide px-2.5 py-1 text-paper",
+        spark: "border border-charcoal/25 bg-spark px-2.5 py-1 text-charcoal",
+        dark: "border border-charcoal bg-charcoal px-2.5 py-1 text-paper",
       },
     },
     defaultVariants: {

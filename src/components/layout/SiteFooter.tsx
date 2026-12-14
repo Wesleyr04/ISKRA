@@ -145,9 +145,9 @@ export function SiteFooter({ className }: SiteFooterProps) {
 
         <Divider tone="dark" className="my-10" />
 
-        <div className="flex flex-col gap-3 font-tech text-[11px] tracking-[0.14em] text-paper/55 uppercase sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 font-tech text-[11px] tracking-[0.14em] text-paper/60 uppercase sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 ISKRA · Plataforma cultural independente</p>
-          <p>Primeiro a experiência e a descoberta. Depois a comercialização.</p>
+          <p>Acervo inicial em demonstração editorial</p>
         </div>
       </Container>
     </footer>

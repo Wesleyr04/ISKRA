@@ -267,71 +267,71 @@ export default function DesignSystemPage() {
             </div>
           </div>
 
-          {/* Preview estrutural da hierarquia: 1 coluna protagonista + trilho complementar */}
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
-            {/* Área protagonista (Feed — 1 coluna principal) */}
-            <div className="space-y-8 lg:col-span-8">
-              <Divider label="Área Protagonista · Feed Editorial (1 Coluna)" />
+          {/* Preview estrutural da hierarquia: Feed 1 coluna + Notas na lateral + Exibição Macro panorâmica */}
+          <div className="space-y-12">
+            <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
+              {/* Área protagonista (Feed — 1 coluna principal) */}
+              <div className="space-y-8 lg:col-span-8">
+                <Divider label="Área Protagonista · Feed Editorial (1 Coluna)" />
 
-              <article className="space-y-6">
-                <EditorialMeta
-                  format="Processo"
-                  category="Artes Visuais"
-                  author="Redação ISKRA"
-                  date="14 DEZ 2026"
-                  readingTime="3 min"
-                />
+                <article className="space-y-6">
+                  <EditorialMeta
+                    format="Processo"
+                    category="Artes Visuais"
+                    author="Caderno ISKRA"
+                    date="14 DEZ 2026"
+                    readingTime="3 min"
+                  />
 
-                <EditorialHeading
-                  as="h3"
-                  scale="post"
-                  title="Preservação cromática: a obra intacta diante da interface"
-                  subtitle="Nenhum filtro, overlay ou cor da marca é aplicado sobre imagens artísticas."
-                />
+                  <EditorialHeading
+                    as="h3"
+                    scale="post"
+                    title="Preservação cromática: a obra intacta diante da interface"
+                    subtitle="Nenhum filtro, overlay ou cor da marca é aplicado sobre imagens artísticas."
+                  />
 
-                <ArtworkFrame
-                  src="/artworks/obra-01.jpg"
-                  alt="Estudo floral sobre fundo noturno com tulipas listradas, íris azul e papoulas vermelhas (mídia provisória de demonstração)."
-                  aspect="landscape"
-                  fit="contain"
-                  caption="Moldura editorial sem tonalização ou filtros sobre a obra."
-                  credit="Acervo local · Demonstração"
-                />
+                  <ArtworkFrame
+                    src="/artworks/obra-01.jpg"
+                    alt="Estudo floral sobre fundo noturno com tulipas listradas, íris azul e papoulas vermelhas."
+                    aspect="landscape"
+                    fit="contain"
+                    caption="Moldura editorial sem tonalização ou filtros sobre a obra."
+                  />
 
-                <EditorialQuote
-                  quote="Não pretendemos definir o que é arte, mas criar um espaço para observá-la, compartilhá-la, questioná-la e fazê-la circular."
-                  attribution="Manifesto ISKRA"
-                />
-              </article>
-            </div>
+                  <EditorialQuote
+                    quote="Não pretendemos definir o que é arte, mas criar um espaço para observá-la, compartilhá-la, questioná-la e fazê-la circular."
+                    attribution="Manifesto ISKRA"
+                  />
+                </article>
+              </div>
 
-            {/* Área complementar subordinada (Exibição Macro + Notas Editoriais) */}
-            <aside className="space-y-8 lg:col-span-4 lg:border-l lg:border-stone/45 lg:pl-8">
-              <MacroShowcaseFrame
-                kicker="Exibição Macro"
-                meta="Janela visual"
-                title="Fulgor Mineral"
-                summary="Espaço panorâmico complementar subordinado ao fluxo principal do feed."
-                imageSrc="/artworks/obra-02.jpg"
-                imageAlt="Abstração vertical com planos em amarelo indiano, laranja queimado e verde-esmeralda (mídia provisória de demonstração)."
-                aspect="portrait"
-              />
-
-              <div>
-                <Divider label="Notas Editoriais" className="mb-4" />
+              {/* Notas Editoriais respirando livremente na lateral */}
+              <aside className="space-y-6 lg:col-span-4 lg:border-l lg:border-stone/80 lg:pl-8">
+                <Divider label="Notas Editoriais" />
                 <EditorialNoteItem
                   kind="Observação"
                   date="14 DEZ"
                   body="Releitura das pranchas botânicas seiscentistas: o vazio da folha opera como tempo de respiro."
-                  referenceLabel="Caderno de pesquisa · Demo"
+                  referenceLabel="Caderno de pesquisa"
                 />
                 <EditorialNoteItem
                   kind="Referência"
                   date="11 DEZ"
                   body="Anotação breve de exemplo para a estrutura separada de editorial_notes, sem estética promocional."
                 />
-              </div>
-            </aside>
+              </aside>
+            </div>
+
+            {/* Exibição Macro em escala panorâmica real (Carvão + Faísca) */}
+            <MacroShowcaseFrame
+              kicker="Exibição Macro · Escala Panorâmica"
+              meta="Janela visual"
+              title="Fulgor Mineral"
+              summary="Espaço panorâmico complementar com presença real em Carvão e Faísca, preservando 100% da cor original da obra."
+              imageSrc="/artworks/obra-02.jpg"
+              imageAlt="Abstração vertical com planos em amarelo indiano, laranja queimado e verde-esmeralda."
+              aspect="landscape"
+            />
           </div>
         </Container>
       </section>

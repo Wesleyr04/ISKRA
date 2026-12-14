@@ -14,12 +14,13 @@ export interface IskraMarkProps {
 /**
  * Símbolo geométrico autoral da ISKRA — "A Fenda e o Ponto".
  *
- * Dois planos deslocados abrem uma fenda diagonal de encontro onde um ponto
- * preciso surge como faísca de ideia, evitando clichês literais (estrelas ou chamas).
+ * Dois planos arquitetônicos sólidos em contraponto abrem uma fenda diagonal
+ * nítida onde surge o ponto da faísca. Sem bordas frágeis, garantindo leitura
+ * cristalina em tamanhos reduzidos (16px, 24px, 32px) e escalas editoriais.
  */
 export function IskraMark({
   tone = "light",
-  size = 32,
+  size = 28,
   className,
   decorative = false,
   label = "Símbolo ISKRA",
@@ -38,13 +39,6 @@ export function IskraMark({
         ? "currentColor"
         : "#A64D36";
 
-  const frameColor =
-    tone === "dark"
-      ? "rgba(241, 238, 231, 0.35)"
-      : tone === "monochrome"
-        ? "currentColor"
-        : "rgba(23, 23, 23, 0.28)";
-
   return (
     <svg
       width={size}
@@ -59,21 +53,12 @@ export function IskraMark({
       data-brand-part="mark"
       className={cn("shrink-0", className)}
     >
-      {/* Enquadramento editorial sutil que ancora a composição em tamanhos reduzidos */}
-      <rect
-        x="1.5"
-        y="1.5"
-        width="29"
-        height="29"
-        stroke={frameColor}
-        strokeWidth="1"
-      />
       {/* Plano superior esquerdo — folha/referência 01 */}
-      <path d="M5 5H21.5L13.5 13H5V5Z" fill={primaryColor} />
+      <path d="M2 2H22.5L13 11.5H2V2Z" fill={primaryColor} />
       {/* Plano inferior direito — folha/referência 02 */}
-      <path d="M27 27H10.5L18.5 19H27V27Z" fill={primaryColor} />
-      {/* Ponto de tensão na fenda diagonal — a faísca */}
-      <circle cx="16" cy="16" r="2.6" fill={accentColor} />
+      <path d="M30 30H9.5L19 20.5H30V30Z" fill={primaryColor} />
+      {/* Ponto de tensão na diagonal — a faísca */}
+      <circle cx="16" cy="16" r="3.4" fill={accentColor} />
     </svg>
   );
 }

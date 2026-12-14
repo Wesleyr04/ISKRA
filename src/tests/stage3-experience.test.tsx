@@ -42,6 +42,12 @@ describe("Stage 3 editorial frontend experience", () => {
     expect(
       screen.getByRole("heading", { name: /Feed Editorial/i })
     ).toBeInTheDocument();
+
+    const filterTablist = screen.getByRole("tablist", {
+      name: /Filtrar publicações por formato/i,
+    });
+    expect(filterTablist).toHaveClass("flex-wrap");
+    expect(filterTablist).not.toHaveClass("overflow-x-auto");
   });
 
   it("renders About page with the complete ISKRA institutional manifesto", () => {

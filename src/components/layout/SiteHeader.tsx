@@ -47,16 +47,16 @@ export function SiteHeader({ className }: SiteHeaderProps) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-stone/55 bg-paper/95 backdrop-blur-sm",
+        "sticky top-0 z-40 border-t-[3px] border-t-charcoal border-b border-b-charcoal/20 bg-paper",
         className
       )}
     >
       <Container className="flex h-16 items-center justify-between lg:h-[4.5rem]">
-        {/* Identidade adaptada ao viewport */}
+        {/* Identidade limpa e equilibrada */}
         <Link
           href="/"
           aria-label="ISKRA — Ir para a página inicial"
-          className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-charcoal"
+          className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-oxide"
         >
           <span className="hidden sm:inline-flex">
             <IskraLogo variant="horizontal" tone="light" size="sm" />
@@ -66,7 +66,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           </span>
         </Link>
 
-        {/* Navegação principal desktop — enxuta por diretriz */}
+        {/* Navegação principal enxuta */}
         <nav
           aria-label="Navegação principal"
           className="hidden items-center gap-9 md:flex"
@@ -79,17 +79,17 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "type-nav relative py-1 transition-colors",
+                  "type-nav relative py-1.5 transition-colors",
                   active
                     ? "text-charcoal"
-                    : "text-muted-foreground hover:text-charcoal"
+                    : "text-muted-foreground hover:text-oxide"
                 )}
               >
                 <span>{item.label}</span>
                 {active ? (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-1 h-[1.5px] bg-oxide"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-oxide"
                   />
                 ) : null}
               </Link>
@@ -105,8 +105,10 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           }
           aria-expanded={mobileOpen}
           aria-controls="iskra-mobile-navigation"
-          aria-label={mobileOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
-          className="inline-flex items-center gap-2 border border-stone/70 px-3 py-2 font-tech text-[11px] font-medium tracking-[0.16em] text-charcoal uppercase transition-colors hover:border-charcoal md:hidden cursor-pointer"
+          aria-label={
+            mobileOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"
+          }
+          className="inline-flex items-center gap-2 border border-charcoal px-3 py-2 font-tech text-[11px] font-medium tracking-[0.16em] text-charcoal uppercase transition-colors hover:bg-charcoal hover:text-paper md:hidden cursor-pointer"
         >
           <span>{mobileOpen ? "Fechar" : "Menu"}</span>
           {mobileOpen ? (
@@ -124,9 +126,12 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Menu principal ISKRA"
-          className="fixed inset-x-0 top-16 bottom-0 z-50 flex flex-col justify-between overflow-y-auto bg-paper px-6 py-8 md:hidden"
+          className="fixed inset-x-0 top-[calc(4rem+3px)] bottom-0 z-50 flex flex-col justify-between overflow-y-auto bg-paper px-6 py-8 md:hidden"
         >
-          <nav aria-label="Navegação principal mobile" className="divide-y divide-stone/45">
+          <nav
+            aria-label="Navegação principal mobile"
+            className="divide-y divide-stone/80"
+          >
             {ISKRA_NAV_ITEMS.map((item, index) => {
               const active = isRouteActive(pathname, item.href);
               return (
@@ -138,7 +143,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                   className="group flex items-baseline justify-between gap-4 py-5"
                 >
                   <div>
-                    <span className="block font-tech text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+                    <span className="block font-tech text-[10px] tracking-[0.18em] text-oxide uppercase">
                       0{index + 1}
                     </span>
                     <span
@@ -158,7 +163,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             })}
           </nav>
 
-          <div className="mt-8 border-t border-stone/50 pt-5">
+          <div className="mt-8 border-t border-charcoal/25 pt-5">
             <p className="font-serif text-lg italic text-charcoal">
               {ISKRA_BRAND_RATIONALE.tagline}
             </p>

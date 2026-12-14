@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { SiteShell } from "@/components/layout";
-import { ArtworkFrame, Badge, Container, Divider } from "@/components/ui";
+import { ArtworkFrame, Container, Divider } from "@/components/ui";
 import { EditorialMeta } from "@/components/editorial/EditorialMeta";
 import { PostBlocksRenderer } from "@/components/editorial/PostBlocksRenderer";
 import { ShareButton } from "@/components/editorial/ShareButton";
@@ -85,18 +85,13 @@ export default async function PublicationPage({ params }: PublicationPageProps) 
                 : "space-y-5"
             }
           >
-            <div className="flex flex-wrap items-center gap-3">
-              <EditorialMeta
-                format={POST_FORMAT_LABELS[post.format]}
-                category={post.category.name}
-                author={post.author.name}
-                date={formatEditorialDate(post.published_at)}
-                readingTime={`${post.reading_time_minutes} min`}
-              />
-              {post.is_demo ? (
-                <Badge variant="default">Conteúdo demonstrativo</Badge>
-              ) : null}
-            </div>
+            <EditorialMeta
+              format={POST_FORMAT_LABELS[post.format]}
+              category={post.category.name}
+              author={post.author.name}
+              date={formatEditorialDate(post.published_at)}
+              readingTime={`${post.reading_time_minutes} min`}
+            />
 
             <h1 className="type-display mt-3 text-charcoal">{post.title}</h1>
 

@@ -53,8 +53,11 @@ describe("ISKRA design tokens and SVG brand system", () => {
       ).toBeInTheDocument();
     }
 
-    expect(
-      container.querySelector('[data-brand-part="wordmark"][data-brand-tone="dark"]')
-    ).toBeInTheDocument();
+    const darkWordmark = container.querySelector(
+      '[data-brand-part="wordmark"][data-brand-tone="dark"]'
+    );
+    expect(darkWordmark).toBeInTheDocument();
+    // Garante ausência de ponto solto decorativo ao lado de ISKRA
+    expect(darkWordmark?.querySelector("circle")).toBeNull();
   });
 });

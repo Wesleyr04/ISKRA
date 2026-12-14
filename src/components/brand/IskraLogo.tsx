@@ -18,15 +18,15 @@ export interface IskraLogoProps {
 }
 
 const MARK_SIZE_BY_SCALE = {
-  sm: 24,
-  md: 30,
-  lg: 42,
+  sm: 22,
+  md: 28,
+  lg: 38,
 } as const;
 
 const WORDMARK_HEIGHT_BY_SCALE = {
-  sm: "h-5",
-  md: "h-7",
-  lg: "h-9",
+  sm: "h-[22px]",
+  md: "h-[27px]",
+  lg: "h-[36px]",
 } as const;
 
 export function IskraLogo({
@@ -70,10 +70,10 @@ export function IskraLogo({
         className={cn("inline-flex items-center gap-2", className)}
         aria-label="ISKRA"
       >
-        <IskraMark tone={tone} size={22} decorative />
+        <IskraMark tone={tone} size={20} decorative />
         <span
           className={cn(
-            "font-tech text-[11px] font-medium tracking-[0.24em] uppercase leading-none",
+            "font-tech text-[12px] font-medium tracking-[0.22em] uppercase leading-none",
             tone === "dark" ? "text-paper" : "text-charcoal"
           )}
         >
@@ -101,7 +101,7 @@ export function IskraLogo({
     <span
       data-brand-variant="horizontal"
       data-brand-tone={tone}
-      className={cn("inline-flex items-center gap-3", className)}
+      className={cn("inline-flex items-center gap-2.5", className)}
       aria-label="ISKRA"
     >
       <IskraMark tone={tone} size={markSize} decorative />
