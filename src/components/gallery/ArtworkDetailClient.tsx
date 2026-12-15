@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Maximize2, X } from "lucide-react";
+import Link from "next/link";
+import { Maximize2, ShoppingBag, X } from "lucide-react";
 import { ArtworkFrame, Badge, Button } from "@/components/ui";
 import type { Artwork, Collection } from "@/domain/types/iskra";
+import { addToCartAction } from "@/actions/commerce.actions";
 import { formatPriceBRLFromCents } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +29,11 @@ export function ArtworkDetailClient({
   );
   const [selectedMediaIndex, setSelectedMediaIndex] = React.useState(0);
   const [isZoomOpen, setIsZoomOpen] = React.useState(false);
-  const [commerceNoticeVisible, setCommerceNoticeVisible] =
-    React.useState(false);
+  const [adding, setAdding] = React.useState(false);
+  const [cartFeedback, setCartFeedback] = React.useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const mediaList =
     artwork.gallery_media.length > 0
@@ -246,7 +251,7 @@ export function ArtworkDetailClient({
           </div>
         ) : null}
 
-        {/* Ação comercial honesta (sem checkout/pagamentos prematuros antes da Etapa 5) */}
+        {/* Ação comercial integrada ao carrinho persistente server-side (sem exigir conta) */}
         <div className="space-y-3 pt-2">
           {artwork.is_available &&
           selectedVariant &&
@@ -256,26 +261,55 @@ export function ArtworkDetailClient({
                 variant="primary"
                 size="lg"
                 className="w-full"
-                onClick={() => setCommerceNoticeVisible(true)}
+                disabled={adding}
+                onClick={async () => {
+                  setAdding(true);
+                  setCartFeedback(null);
+                  try {
+                    const res = await addToCartAction({
+                      artworkSlug: artwork.slug,
+                      variantId: selectedVariant.id,
+                      quantity: 1,
+                    });
+                    setCartFeedback({ ok: res.ok, message: res.message });
+                  } finally {
+                    setAdding(false);
+                  }
+                }}
               >
-                Adquirir print · {formatPriceBRLFromCents(selectedVariant.price_cents)}
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                <span>
+                  {adding
+                    ? "Adicionando..."
+                    : `Adicionar à sacola · ${formatPriceBRLFromCents(
+                        selectedVariant.price_cents
+                      )}`}
+                </span>
               </Button>
 
-              {commerceNoticeVisible ? (
+              {cartFeedback ? (
                 <div
                   role="status"
                   aria-live="polite"
-                  className="border border-stone/65 bg-surface-elevated p-4 text-xs leading-relaxed text-muted-foreground"
+                  className="border border-charcoal bg-surface-elevated p-4 text-xs leading-relaxed text-charcoal space-y-2"
                 >
-                  <p className="font-tech text-[10px] font-medium tracking-[0.14em] text-oxide uppercase">
-                    Fluxo comercial previsto para a Etapa 5
-                  </p>
-                  <p className="mt-1.5 font-sans text-charcoal/85">
-                    O carrinho persistente, a validação atômica de estoque no
-                    servidor e a integração de pagamento com o{" "}
-                    <strong>Paguezy</strong> serão implementados na Etapa 5.
-                    Nenhum pagamento ou pedido é simulado nesta etapa.
-                  </p>
+                  <p className="font-sans">{cartFeedback.message}</p>
+                  {cartFeedback.ok ? (
+                    <div className="flex flex-wrap gap-4 pt-1 font-tech text-[11px] font-medium tracking-[0.14em] uppercase">
+                      <Link
+                        href="/carrinho"
+                        className="text-oxide underline underline-offset-4 hover:text-charcoal"
+                      >
+                        Abrir sacola →
+                      </Link>
+                      <Link
+                        href="/checkout"
+                        className="text-charcoal underline underline-offset-4 hover:text-oxide"
+                      >
+                        Ir para checkout
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </>

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Package,
   Palette,
   StickyNote,
   Users,
@@ -35,6 +36,8 @@ const ADMIN_NAV: readonly AdminNavLink[] = [
   { href: "/admin/notas", label: "Notas Editoriais", module: "notes", icon: StickyNote },
   { href: "/admin/artistas", label: "Artistas & Projetos", module: "artists", icon: Users },
   { href: "/admin/moderacao", label: "Moderação", module: "moderation", icon: MessageSquare },
+  { href: "/admin/galeria", label: "Galeria & Estoque", module: "gallery", icon: Palette },
+  { href: "/admin/pedidos", label: "Pedidos & Expedição", module: "orders", icon: Package },
 ];
 
 export interface AdminShellProps {
@@ -87,18 +90,6 @@ export function AdminShell({ user, children }: AdminShellProps) {
                 </Link>
               );
             })}
-
-            {canAccessAdminModule(user.role, "gallery") ? (
-              <div className="pt-4">
-                <p className="px-3 pb-1.5 font-tech text-[10px] tracking-[0.16em] text-paper/45 uppercase">
-                  Etapa 5 · Comercial
-                </p>
-                <span className="flex items-center gap-3 px-3 py-2 font-sans text-sm text-paper/45">
-                  <Palette className="size-4 shrink-0" aria-hidden="true" />
-                  <span>Galeria &amp; Pedidos (Etapa 5)</span>
-                </span>
-              </div>
-            ) : null}
           </nav>
         </div>
 
