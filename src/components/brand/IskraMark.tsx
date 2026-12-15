@@ -11,30 +11,23 @@ export interface IskraMarkProps {
   label?: string;
 }
 
-/**
- * Símbolo geométrico autoral da ISKRA — "A Fenda e o Ponto".
- *
- * Dois planos arquitetônicos sólidos em contraponto abrem uma fenda diagonal
- * nítida onde surge o ponto da faísca. Sem bordas frágeis, garantindo leitura
- * cristalina em tamanhos reduzidos (16px, 24px, 32px) e escalas editoriais.
- */
 export function IskraMark({
-  tone = "light",
-  size = 28,
+  tone = "dark",
+  size = 26,
   className,
   decorative = false,
   label = "Símbolo ISKRA",
 }: IskraMarkProps) {
   const primaryColor =
     tone === "dark"
-      ? "#F1EEE7"
+      ? "#F5F5F7"
       : tone === "monochrome"
         ? "currentColor"
         : "#171717";
 
   const accentColor =
     tone === "dark"
-      ? "#D0BD65"
+      ? "#FFFFFF"
       : tone === "monochrome"
         ? "currentColor"
         : "#A64D36";
@@ -53,11 +46,8 @@ export function IskraMark({
       data-brand-part="mark"
       className={cn("shrink-0", className)}
     >
-      {/* Plano superior esquerdo — folha/referência 01 */}
       <path d="M2 2H22.5L13 11.5H2V2Z" fill={primaryColor} />
-      {/* Plano inferior direito — folha/referência 02 */}
       <path d="M30 30H9.5L19 20.5H30V30Z" fill={primaryColor} />
-      {/* Ponto de tensão na diagonal — a faísca */}
       <circle cx="16" cy="16" r="3.4" fill={accentColor} />
     </svg>
   );

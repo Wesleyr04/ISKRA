@@ -10,15 +10,21 @@ export interface SiteShellProps {
 
 export function SiteShell({ children, className }: SiteShellProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-charcoal">
+    <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F5F5F7]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-charcoal focus:px-4 focus:py-2 focus:font-tech focus:text-xs focus:tracking-[0.14em] focus:text-paper focus:uppercase"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:tracking-[0.14em] focus:text-[#09090B] focus:uppercase"
       >
         Ir para o conteúdo principal
       </a>
 
-      <SiteHeader />
+      <React.Suspense
+        fallback={
+          <header className="h-16 border-b border-white/[0.08] bg-[#09090B]" />
+        }
+      >
+        <SiteHeader />
+      </React.Suspense>
 
       <main id="main-content" className={cn("flex-1", className)}>
         {children}

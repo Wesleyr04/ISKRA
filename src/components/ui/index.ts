@@ -8,3 +8,9 @@ export {
   type ArtworkFrameProps,
   type ArtworkAspect,
 } from "./ArtworkFrame";
+export {
+  default as GlassFolder,
+  type GlassFolderProps,
+  type FolderFile,
+  type ArtPreset,
+} from "./glass-folder-cards";

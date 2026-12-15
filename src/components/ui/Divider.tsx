@@ -8,17 +8,17 @@ export interface DividerProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Divider({
   label,
-  tone = "light",
+  tone = "dark",
   className,
   ...props
 }: DividerProps) {
-  const lineClass =
-    tone === "dark" ? "bg-paper/20" : "bg-stone/65";
+  const lineClass = "bg-white/[0.08]";
 
   if (!label) {
     return (
       <div
         role="separator"
+        data-tone={tone}
         className={cn("h-px w-full", lineClass, className)}
         {...props}
       />
@@ -29,15 +29,11 @@ export function Divider({
     <div
       role="separator"
       aria-label={label}
+      data-tone={tone}
       className={cn("flex items-center gap-4", className)}
       {...props}
     >
-      <span
-        className={cn(
-          "font-tech text-[11px] font-medium tracking-[0.16em] uppercase shrink-0",
-          tone === "dark" ? "text-paper/75" : "text-muted-foreground"
-        )}
-      >
+      <span className="font-mono text-[11px] font-medium tracking-[0.16em] text-[#8E8E93] uppercase shrink-0">
         {label}
       </span>
       <span aria-hidden="true" className={cn("h-px flex-1", lineClass)} />

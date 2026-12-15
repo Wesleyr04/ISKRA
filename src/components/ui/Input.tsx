@@ -11,7 +11,7 @@ export interface InputProps
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   function Input(
-    { id, label, hint, error, tone = "light", className, ...props },
+    { id, label, hint, error, tone = "dark", className, ...props },
     ref
   ) {
     const generatedId = React.useId();
@@ -26,10 +26,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label ? (
           <label
             htmlFor={inputId}
-            className={cn(
-              "font-tech text-[11px] font-medium tracking-[0.14em] uppercase",
-              tone === "dark" ? "text-paper/80" : "text-muted-foreground"
-            )}
+            className="font-mono text-[11px] font-medium tracking-[0.14em] text-[#8E8E93] uppercase"
           >
             {label}
           </label>
@@ -40,38 +37,23 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
+          data-tone={tone}
           className={cn(
-            "h-11 w-full rounded-none border px-3.5 font-sans text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-            tone === "dark"
-              ? "border-paper/30 bg-charcoal text-paper placeholder:text-paper/45 focus:border-paper focus-visible:outline-spark"
-              : "border-stone bg-paper text-charcoal placeholder:text-muted-foreground/70 focus:border-charcoal focus-visible:outline-charcoal",
-            error && "border-oxide focus:border-oxide",
+            "h-11 w-full rounded-xl border border-white/[0.12] bg-[#111113] px-3.5 font-sans text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/70 transition-colors focus:border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            error && "border-red-400/70 focus:border-red-400",
             className
           )}
           {...props}
         />
 
         {error ? (
-          <p
-            id={errorId}
-            role="alert"
-            className={cn(
-              "font-sans text-xs",
-              tone === "dark" ? "text-spark" : "text-oxide"
-            )}
-          >
+          <p id={errorId} role="alert" className="font-sans text-xs text-red-400">
             {error}
           </p>
         ) : null}
 
         {hint && !error ? (
-          <p
-            id={hintId}
-            className={cn(
-              "font-sans text-xs",
-              tone === "dark" ? "text-paper/65" : "text-muted-foreground"
-            )}
-          >
+          <p id={hintId} className="font-sans text-xs text-[#8E8E93]">
             {hint}
           </p>
         ) : null}

@@ -58,7 +58,7 @@ export function AdminLoginForm({ supabaseConfigured }: AdminLoginFormProps) {
     <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-5 py-12">
       <div className="w-full max-w-md border border-charcoal bg-surface-elevated p-8 sm:p-10 space-y-8">
         <div className="space-y-4 border-b border-stone pb-6">
-          <IskraLogo variant="horizontal" tone="light" size="md" />
+          <IskraLogo variant="horizontal" tone="dark" size="md" />
           <div>
             <p className="type-meta text-oxide">Painel Administrativo · RBAC</p>
             <h1 className="mt-1 font-serif text-3xl text-charcoal">

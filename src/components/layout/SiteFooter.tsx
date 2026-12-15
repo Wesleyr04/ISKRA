@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { IskraLogo } from "@/components/brand";
-import { Button, Container, Divider, Input } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { ISKRA_BRAND_RATIONALE, ISKRA_NAV_ITEMS } from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
@@ -36,36 +36,34 @@ export function SiteFooter({ className }: SiteFooterProps) {
   return (
     <footer
       className={cn(
-        "border-t border-charcoal bg-charcoal text-paper",
+        "border-t border-white/[0.08] bg-black text-[#F5F5F7]",
         className
       )}
     >
-      <Container className="py-14 lg:py-20">
+      <div className="mx-auto w-full max-w-5xl px-5 py-14 sm:px-8 lg:py-16">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
-          {/* Assinatura e manifesto curto */}
           <div className="lg:col-span-5">
             <IskraLogo variant="horizontal" tone="dark" size="md" />
-            <p className="mt-5 max-w-md font-serif text-2xl leading-snug text-paper/95">
+            <p className="mt-5 max-w-md font-serif text-2xl leading-snug text-[#F5F5F7]">
               {ISKRA_BRAND_RATIONALE.tagline}
             </p>
-            <p className="mt-4 max-w-md font-sans text-sm leading-relaxed text-paper/70">
-              Espaço digital independente dedicado à arte, descobertas,
-              referências, processos criativos e prints autorais.
+            <p className="mt-3 max-w-md font-sans text-sm leading-relaxed text-[#8E8E93]">
+              Galeria contemporânea independente — obras em arquivo fechado,
+              áudio, vídeo, fotografia e caderno de texto.
             </p>
           </div>
 
-          {/* Navegação e Contato */}
           <div className="grid gap-8 sm:grid-cols-2 lg:col-span-3">
             <div>
-              <h2 className="font-tech text-[11px] font-medium tracking-[0.18em] text-spark uppercase">
-                Exploração
+              <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
+                Navegação
               </h2>
               <ul className="mt-4 space-y-2.5">
                 {ISKRA_NAV_ITEMS.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className="font-sans text-sm text-paper/80 transition-colors hover:text-paper"
+                      className="font-sans text-sm text-[#F5F5F7]/75 transition-colors hover:text-white"
                     >
                       {item.label}
                     </Link>
@@ -75,34 +73,30 @@ export function SiteFooter({ className }: SiteFooterProps) {
             </div>
 
             <div>
-              <h2 className="font-tech text-[11px] font-medium tracking-[0.18em] text-spark uppercase">
+              <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
                 Contato
               </h2>
-              <ul className="mt-4 space-y-2.5 font-sans text-sm text-paper/80">
+              <ul className="mt-4 space-y-2.5 font-sans text-sm text-[#F5F5F7]/75">
                 <li>
                   <a
                     href="mailto:atelie@iskra.art.br"
-                    className="underline decoration-paper/30 underline-offset-4 transition-colors hover:text-paper hover:decoration-spark"
+                    className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white"
                   >
                     atelie@iskra.art.br
                   </a>
                 </li>
-                <li className="text-paper/65">São Paulo · Brasil</li>
-                <li className="text-paper/65">
-                  Indicações de artistas, colaborações e conversas editoriais.
-                </li>
+                <li className="text-[#8E8E93]">São Paulo · Brasil</li>
               </ul>
             </div>
           </div>
 
-          {/* Newsletter */}
           <div className="lg:col-span-4">
-            <h2 className="font-tech text-[11px] font-medium tracking-[0.18em] text-spark uppercase">
+            <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
               Newsletter
             </h2>
-            <p className="mt-4 font-sans text-sm leading-relaxed text-paper/75">
-              Receba cartas esporádicas com novas publicações, descobertas e
-              aberturas de séries da galeria. Sem ritmo industrial.
+            <p className="mt-4 font-sans text-sm leading-relaxed text-[#8E8E93]">
+              Cartas esporádicas com novas pastas de obras, gravações de estúdio
+              e notas.
             </p>
 
             <form
@@ -125,7 +119,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
               <Button
                 type="submit"
                 variant="secondary"
-                className="w-full border-paper/45 text-paper hover:border-spark hover:bg-spark hover:text-charcoal"
+                className="w-full rounded-xl border-white/20 text-[#F5F5F7] hover:border-white hover:bg-white hover:text-[#09090B]"
               >
                 Inscrever-se na carta editorial
               </Button>
@@ -134,7 +128,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
                 <p
                   role="status"
                   aria-live="polite"
-                  className="font-sans text-xs leading-relaxed text-spark"
+                  className="font-sans text-xs leading-relaxed text-[#F5F5F7]"
                 >
                   {statusMessage}
                 </p>
@@ -143,13 +137,13 @@ export function SiteFooter({ className }: SiteFooterProps) {
           </div>
         </div>
 
-        <Divider tone="dark" className="my-10" />
+        <div className="my-10 h-px w-full bg-white/[0.08]" />
 
-        <div className="flex flex-col gap-3 font-tech text-[11px] tracking-[0.14em] text-paper/60 uppercase sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 ISKRA · Plataforma cultural independente</p>
-          <p>Acervo inicial em demonstração editorial</p>
+        <div className="flex flex-col gap-3 font-mono text-[11px] tracking-[0.12em] text-[#8E8E93] uppercase sm:flex-row sm:items-center sm:justify-between">
+          <p>© 2026 ISKRA · Galeria &amp; Arquivo Contemporâneo</p>
+          <p>Acervo inicial em demonstração</p>
         </div>
-      </Container>
+      </div>
     </footer>
   );
 }

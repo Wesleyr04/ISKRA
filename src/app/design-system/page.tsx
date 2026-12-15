@@ -63,33 +63,33 @@ export default function DesignSystemPage() {
                 amplas.
               </p>
               <div className="flex items-end gap-5 pt-2">
-                <IskraMark size={16} tone="light" label="Símbolo ISKRA 16px" />
-                <IskraMark size={24} tone="light" label="Símbolo ISKRA 24px" />
-                <IskraMark size={32} tone="light" label="Símbolo ISKRA 32px" />
-                <IskraMark size={48} tone="light" label="Símbolo ISKRA 48px" />
+                <IskraMark size={16} tone="dark" label="Símbolo ISKRA 16px" />
+                <IskraMark size={24} tone="dark" label="Símbolo ISKRA 24px" />
+                <IskraMark size={32} tone="dark" label="Símbolo ISKRA 32px" />
+                <IskraMark size={48} tone="dark" label="Símbolo ISKRA 48px" />
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-              {/* Fundo claro */}
-              <div className="flex flex-col justify-between gap-6 border border-stone/60 bg-paper p-6">
-                <span className="type-meta text-muted-foreground">
-                  Horizontal · Fundo claro
+              {/* Superfície elevada dark */}
+              <div className="flex flex-col justify-between gap-6 rounded-2xl border border-white/[0.08] bg-[#111113] p-6 text-[#F5F5F7]">
+                <span className="type-meta text-[#8E8E93]">
+                  Horizontal · Superfície #111113
                 </span>
-                <IskraLogo variant="horizontal" tone="light" size="md" />
-                <div className="flex items-center justify-between border-t border-stone/40 pt-4">
-                  <IskraLogo variant="compact" tone="light" size="sm" />
-                  <IskraLogo variant="wordmark" tone="light" size="sm" />
+                <IskraLogo variant="horizontal" tone="dark" size="md" />
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
+                  <IskraLogo variant="compact" tone="dark" size="sm" />
+                  <IskraLogo variant="wordmark" tone="dark" size="sm" />
                 </div>
               </div>
 
-              {/* Fundo escuro */}
-              <div className="flex flex-col justify-between gap-6 border border-charcoal bg-charcoal p-6 text-paper">
-                <span className="type-meta text-spark">
-                  Horizontal · Fundo escuro
+              {/* Fundo preto absoluto */}
+              <div className="flex flex-col justify-between gap-6 rounded-2xl border border-white/[0.12] bg-black p-6 text-[#F5F5F7]">
+                <span className="type-meta text-white">
+                  Horizontal · Canvas #000000
                 </span>
                 <IskraLogo variant="horizontal" tone="dark" size="md" />
-                <div className="flex items-center justify-between border-t border-paper/15 pt-4">
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
                   <IskraLogo variant="compact" tone="dark" size="sm" />
                   <IskraLogo variant="wordmark" tone="dark" size="sm" />
                 </div>

@@ -9,20 +9,15 @@ export interface IskraWordmarkProps {
   label?: string;
 }
 
-/**
- * Logotipo tipográfico principal ISKRA em SVG.
- * Limpo, sem pontuação solta, com baseline e proporção calibradas
- * para conviver em equilíbrio óptico com o símbolo IskraMark.
- */
 export function IskraWordmark({
-  tone = "light",
+  tone = "dark",
   className,
   decorative = false,
   label = "ISKRA",
 }: IskraWordmarkProps) {
   const textColor =
     tone === "dark"
-      ? "#F1EEE7"
+      ? "#F5F5F7"
       : tone === "monochrome"
         ? "currentColor"
         : "#171717";

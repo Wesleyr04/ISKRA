@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, DM_Sans, Space_Grotesk } from "next/font/google";
+import { Instrument_Serif, DM_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -17,20 +17,20 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "ISKRA — Um espaço para aquilo que desperta",
+    default: "ISKRA — Galeria Contemporânea & Arquivo de Mídia",
     template: "%s · ISKRA",
   },
   description:
-    "Plataforma cultural independente dedicada à arte, descobertas, referências, processos criativos e prints autorais.",
+    "Espaço cultural independente em estética dark minimalista: séries de obras em pastas interativas, áudios de ateliê, vídeo, fotografia e notas.",
 };
 
 export default function RootLayout({
@@ -41,9 +41,9 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${instrumentSerif.variable} ${dmSans.variable} ${spaceGrotesk.variable} h-full`}
+      className={`${instrumentSerif.variable} ${dmSans.variable} ${ibmPlexMono.variable} dark h-full`}
     >
-      <body className="min-h-full bg-paper text-charcoal font-sans antialiased selection:bg-charcoal selection:text-paper">
+      <body className="min-h-full bg-[#09090B] text-[#F5F5F7] font-sans antialiased selection:bg-white selection:text-[#09090B]">
         {children}
       </body>
     </html>

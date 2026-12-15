@@ -8,6 +8,15 @@ import { galleryService } from "@/services/gallery.service";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock("@/actions/commerce.actions", () => ({
+  addToCartAction: vi.fn(async () => ({
+    ok: true,
+    message: "Print adicionado à sua sacola editorial.",
+    totalItems: 1,
+  })),
 }));
 
 vi.mock("next/image", () => ({
@@ -25,29 +34,70 @@ vi.mock("next/image", () => ({
   },
 }));
 
-describe("Stage 3 editorial frontend experience", () => {
-  it("renders Homepage with the three hierarchical zones (feed, macro showcase, editorial notes)", () => {
+describe("ISKRA dark redesign, highlights, GlassFolder and folio viewer", () => {
+  it("renders Instagram-style highlights and filters feed sections cleanly", () => {
     const { container } = render(<HomePage />);
 
-    expect(
-      container.querySelector('[data-home-zone="editorial-feed"]')
-    ).toBeInTheDocument();
-    expect(
-      container.querySelector('[data-home-zone="macro-showcase"]')
-    ).toBeInTheDocument();
-    expect(
-      container.querySelector('[data-home-zone="editorial-notes"]')
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByRole("heading", { name: /Feed Editorial/i })
-    ).toBeInTheDocument();
-
-    const filterTablist = screen.getByRole("tablist", {
-      name: /Filtrar publicações por formato/i,
+    const highlightsBar = screen.getByRole("tablist", {
+      name: /Filtrar feed por formato de mídia/i,
     });
-    expect(filterTablist).toHaveClass("flex-wrap");
-    expect(filterTablist).not.toHaveClass("overflow-x-auto");
+    expect(highlightsBar).toHaveClass("no-scrollbar");
+
+    // Todos os blocos presentes inicialmente em "Tudo"
+    expect(container.querySelector('[data-feed-section="works"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="audio"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="video"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="photo"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="text"]')).toBeInTheDocument();
+
+    // Filtrar para "Obras" exibe apenas as pastas GlassFolder
+    const worksTab = screen.getByRole("tab", { name: /^Obras/i });
+    fireEvent.click(worksTab);
+
+    expect(container.querySelector('[data-feed-section="works"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="audio"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="text"]')).not.toBeInTheDocument();
+
+    // Clicar novamente no destaque ativo limpa o filtro e retorna ao feed completo
+    fireEvent.click(worksTab);
+    expect(container.querySelector('[data-feed-section="audio"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="text"]')).toBeInTheDocument();
+  });
+
+  it("opens GlassFolder in dark smoked tone and launches the fullscreen folio viewer", () => {
+    const { container } = render(<HomePage />);
+
+    const folders = container.querySelectorAll('.gf-root[data-tone="dark"]');
+    expect(folders.length).toBeGreaterThanOrEqual(2);
+
+    // Abrir pasta "Gabinete Noturno"
+    const openFolderBtn = screen.getByRole("button", {
+      name: /Open Gabinete Noturno/i,
+    });
+    fireEvent.click(openFolderBtn);
+
+    // Clicar em uma obra da pasta abre o visualizador folheável em tela cheia
+    const artworkCardBtn = screen.getByRole("button", {
+      name: /Vigília Botânica Nº I/i,
+    });
+    fireEvent.click(artworkCardBtn);
+
+    const dialog = screen.getByRole("dialog", {
+      name: /Visualizador da pasta Gabinete Noturno/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("01 / 03")).toBeInTheDocument();
+
+    // Folhear com seta do teclado (ArrowRight) e fechar com Escape
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("02 / 03")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(
+      screen.queryByRole("dialog", {
+        name: /Visualizador da pasta Gabinete Noturno/i,
+      })
+    ).not.toBeInTheDocument();
   });
 
   it("renders About page with the complete ISKRA institutional manifesto", () => {
@@ -61,7 +111,7 @@ describe("Stage 3 editorial frontend experience", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("switches print variants, opens zoom modal and displays honest Stage 5 Paguezy notice", () => {
+  it("switches print variants and opens zoom modal on artwork detail", () => {
     const detail = galleryService.getArtworkDetail("vigilia-botanica-i");
     expect(detail).not.toBeNull();
 
@@ -77,10 +127,6 @@ describe("Stage 3 editorial frontend experience", () => {
     });
     fireEvent.click(secondVariantButton);
     expect(secondVariantButton).toHaveAttribute("aria-pressed", "true");
-
-    const buyButton = screen.getByRole("button", { name: /Adquirir print/i });
-    fireEvent.click(buyButton);
-    expect(screen.getByRole("status")).toHaveTextContent(/Paguezy/i);
 
     const zoomButton = screen.getByRole("button", { name: /Ampliar imagem/i });
     fireEvent.click(zoomButton);

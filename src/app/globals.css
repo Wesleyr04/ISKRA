@@ -2,39 +2,39 @@
 @import "tw-animate-css";
 
 :root {
-  /* Paleta oficial ISKRA */
-  --iskra-charcoal: #171717;
-  --iskra-paper: #F1EEE7;
-  --iskra-stone: #AAA69C;
-  --iskra-oxide: #A64D36;
-  --iskra-spark: #D0BD65;
+  /* Paleta Dark Mode Absoluto — Galeria Contemporânea ISKRA */
+  --iskra-canvas: #09090B;
+  --iskra-black: #000000;
+  --iskra-surface: #111113;
+  --iskra-surface-elevated: #16161A;
+  --iskra-ink: #F5F5F7;
+  --iskra-muted: #8E8E93;
+  --iskra-border: rgba(255, 255, 255, 0.08);
+  --iskra-border-strong: rgba(255, 255, 255, 0.18);
+  --iskra-accent: #FFFFFF;
 
-  /* Derivados editoriais calibrados (sem visual lavado) */
-  --background: #F1EEE7;
-  --foreground: #171717;
-  --surface: #E5E0D5;
-  --surface-elevated: #ECE8DF;
-  --muted-foreground: #524F48;
-  --border: #AAA69C;
-  --border-subtle: rgba(170, 166, 156, 0.7);
-  --ring: #171717;
-  --accent-oxide: #A64D36;
-  --accent-spark: #D0BD65;
+  /* Mapeamento semântico unificado (zero resquícios de bege/off-white) */
+  --iskra-charcoal: #F5F5F7;
+  --iskra-paper: #09090B;
+  --iskra-stone: rgba(255, 255, 255, 0.14);
+  --iskra-oxide: #FFFFFF;
+  --iskra-spark: #FFFFFF;
 
-  /* Ritmo de espaçamento e medidas de leitura */
+  --background: #09090B;
+  --foreground: #F5F5F7;
+  --surface: #111113;
+  --surface-elevated: #16161A;
+  --muted-foreground: #8E8E93;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --ring: #FFFFFF;
+
   --iskra-reading-measure: 66ch;
-  --iskra-header-height: 4.5rem;
+  --iskra-header-height: 4rem;
 }
 
 @theme inline {
-  /* Cores oficiais ISKRA */
-  --color-charcoal: var(--iskra-charcoal);
-  --color-paper: var(--iskra-paper);
-  --color-stone: var(--iskra-stone);
-  --color-oxide: var(--iskra-oxide);
-  --color-spark: var(--iskra-spark);
-
-  /* Tokens semânticos */
+  --color-canvas: var(--iskra-canvas);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -44,12 +44,17 @@
   --color-border-subtle: var(--border-subtle);
   --color-ring: var(--ring);
 
-  /* Tipografia oficial ISKRA */
+  /* Aliases semânticos convertidos para o Dark Mode absoluto */
+  --color-charcoal: var(--iskra-charcoal);
+  --color-paper: var(--iskra-paper);
+  --color-stone: var(--iskra-stone);
+  --color-oxide: var(--iskra-oxide);
+  --color-spark: var(--iskra-spark);
+
   --font-serif: var(--font-instrument-serif), Georgia, Cambria, "Times New Roman", serif;
   --font-sans: var(--font-dm-sans), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-tech: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif;
-  /* Alias mantido para compatibilidade com componentes preservados */
-  --font-mono: var(--font-space-grotesk), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-tech: var(--font-ibm-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -58,14 +63,15 @@
   }
 
   html {
-    background-color: var(--iskra-paper);
-    color: var(--iskra-charcoal);
+    background-color: #09090B;
+    color: #F5F5F7;
+    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: var(--iskra-paper);
-    color: var(--iskra-charcoal);
+    background-color: #09090B;
+    color: #F5F5F7;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -73,53 +79,61 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--iskra-oxide);
+    outline: 2px solid #FFFFFF;
     outline-offset: 2px;
   }
 }
 
-/* Hierarquia tipográfica editorial ISKRA (7 níveis definidos) */
 @layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .type-display {
     font-family: var(--font-serif);
-    font-size: clamp(2.5rem, 5vw, 4.4rem);
-    line-height: 1.03;
+    font-size: clamp(2.25rem, 4.5vw, 3.85rem);
+    line-height: 1.05;
     letter-spacing: -0.02em;
     font-weight: 400;
   }
 
   .type-post-title {
     font-family: var(--font-serif);
-    font-size: clamp(1.85rem, 3vw, 2.75rem);
-    line-height: 1.1;
+    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+    line-height: 1.12;
     letter-spacing: -0.015em;
     font-weight: 400;
   }
 
   .type-subtitle {
     font-family: var(--font-sans);
-    font-size: clamp(1.0625rem, 1.35vw, 1.2rem);
+    font-size: clamp(1rem, 1.3vw, 1.15rem);
     line-height: 1.55;
     font-weight: 400;
   }
 
   .type-editorial-body {
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.75;
     font-weight: 400;
   }
 
   .type-caption {
     font-family: var(--font-sans);
-    font-size: 0.875rem;
+    font-size: 0.85rem;
     line-height: 1.55;
-    color: var(--muted-foreground);
+    color: #8E8E93;
   }
 
   .type-meta {
-    font-family: var(--font-tech);
-    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
     line-height: 1.35;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -127,13 +141,13 @@
 
   .type-nav {
     font-family: var(--font-sans);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     line-height: 1.2;
     letter-spacing: 0.01em;
     font-weight: 500;
   }
 
-  /* Regra de preservação artística: zero filtros ou tonalizações sobre obras */
+  /* Preservação artística absoluta: zero filtros ou overlays sobre obras */
   .artwork-surface {
     filter: none !important;
     mix-blend-mode: normal !important;

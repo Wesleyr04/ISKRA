@@ -29,11 +29,6 @@ export interface ArtworkFrameProps {
   className?: string;
 }
 
-/**
- * Moldura editorial fiel para obras e fotografias.
- * Cumpre estritamente a regra de preservação artística: nenhum filtro,
- * overlay ou tonalização da marca é aplicado sobre a imagem.
- */
 export function ArtworkFrame({
   src,
   alt,
@@ -50,7 +45,7 @@ export function ArtworkFrame({
       <div
         data-artwork-preserved="true"
         className={cn(
-          "relative w-full overflow-hidden bg-surface",
+          "relative w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113]",
           ASPECT_CLASSES[aspect]
         )}
       >
@@ -75,7 +70,7 @@ export function ArtworkFrame({
             <span />
           )}
           {credit ? (
-            <span className="font-tech text-[11px] tracking-[0.12em] text-muted-foreground uppercase shrink-0">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase shrink-0">
               {credit}
             </span>
           ) : null}

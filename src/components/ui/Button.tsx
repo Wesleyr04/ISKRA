@@ -3,19 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 font-sans text-sm font-medium transition-colors duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal",
+  "inline-flex items-center justify-center gap-2 rounded-xl font-sans text-sm font-medium transition-colors duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
   {
     variants: {
       variant: {
-        primary:
-          "border border-charcoal bg-charcoal text-paper hover:bg-charcoal/88",
+        primary: "border border-white bg-white text-[#09090B] hover:bg-white/90",
         secondary:
-          "border border-charcoal/40 bg-transparent text-charcoal hover:border-charcoal hover:bg-surface/70",
+          "border border-white/20 bg-[#111113] text-[#F5F5F7] hover:border-white/50 hover:bg-[#18181C]",
         oxide:
-          "border border-oxide bg-oxide text-paper hover:bg-oxide/90",
+          "border border-white/30 bg-white/10 text-white hover:bg-white hover:text-[#09090B]",
         ghost:
-          "border border-transparent bg-transparent text-charcoal hover:bg-surface/80",
-        link: "h-auto border-0 bg-transparent p-0 text-charcoal underline decoration-stone underline-offset-4 hover:decoration-charcoal",
+          "border border-transparent bg-transparent text-[#F5F5F7] hover:bg-white/[0.06]",
+        link: "h-auto border-0 bg-transparent p-0 text-[#F5F5F7] underline decoration-white/30 underline-offset-4 hover:decoration-white",
       },
       size: {
         sm: "h-9 px-3.5 text-xs tracking-wide",

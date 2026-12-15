@@ -127,7 +127,7 @@ export default function AboutPage() {
         <Container className="grid gap-12 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-6">
             <Divider label="Identidade & Conceito" />
-            <IskraLogo variant="stacked" tone="light" size="md" />
+            <IskraLogo variant="stacked" tone="dark" size="md" />
             <EditorialProse>
               <p>
                 <strong>{ISKRA_BRAND_RATIONALE.symbolName}:</strong>{" "}
