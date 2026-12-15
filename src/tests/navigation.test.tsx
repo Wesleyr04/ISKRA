@@ -8,8 +8,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("ISKRA navigation and layout shell", () => {
-  it("renders lean primary navigation with the four expected links", () => {
-    render(<SiteHeader />);
+  it("renders fixed dark glass navbar with z-50 and lean primary navigation", () => {
+    const { container } = render(<SiteHeader />);
+
+    const header = container.querySelector("header");
+    expect(header).toHaveClass(
+      "fixed",
+      "top-0",
+      "inset-x-0",
+      "z-50",
+      "bg-black/80",
+      "backdrop-blur-md"
+    );
+    expect(header?.querySelector(".max-w-\\[1440px\\]")).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     expect(nav).toBeInTheDocument();

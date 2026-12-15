@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import GlassFolder, { type FolderFile } from "@/components/ui/glass-folder-cards";
 import { MediaHighlightsBar } from "@/components/feed/MediaHighlightsBar";
 import { ArtworkFolioViewer } from "@/components/feed/ArtworkFolioViewer";
@@ -35,37 +34,38 @@ function useResponsiveFolderWidth(): number {
 }
 
 export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
-  const router = useRouter();
   const folderWidth = useResponsiveFolderWidth();
 
-  const [activeHighlight, setActiveHighlight] =
-    React.useState<MediaHighlightKey>("all");
+  const [abaAtiva, setAbaAtiva] = React.useState<MediaHighlightKey>("obras");
   const [activeAudioId, setActiveAudioId] = React.useState<string | null>(null);
-  const [copiedSeriesId, setCopiedSeriesId] = React.useState<string | null>(
-    null
+  const [activeCollection, setActiveCollection] =
+    React.useState<WorkFolderSeries | null>(null);
+  const [activeIndex, setActiveIndex] = React.useState<number>(0);
+
+  const openViewer = React.useCallback(
+    (colecao: WorkFolderSeries, index = 0) => {
+      setActiveCollection(colecao);
+      setActiveIndex(index);
+    },
+    []
   );
-  const [activeFolio, setActiveFolio] = React.useState<{
-    series: WorkFolderSeries;
-    index: number;
-  } | null>(null);
+
+  const closeViewer = React.useCallback(() => {
+    setActiveCollection(null);
+    setActiveIndex(0);
+  }, []);
 
   const counts: Record<MediaHighlightKey, number> = {
-    all:
-      data.folders.length +
-      data.audios.length +
-      data.videos.length +
-      data.photos.length +
-      data.texts.length,
+    obras: data.folders.length,
     audio: data.audios.length,
     video: data.videos.length,
-    photo: data.photos.length,
-    text: data.texts.length,
-    works: data.folders.length,
+    foto: data.photos.length,
+    texto: data.texts.length,
   };
 
-  const handleSelectHighlight = (next: MediaHighlightKey) => {
-    setActiveHighlight(next);
-    if (next !== "all" && next !== "audio") {
+  const handleSelectTab = (next: MediaHighlightKey) => {
+    setAbaAtiva(next);
+    if (next !== "audio") {
       setActiveAudioId(null);
     }
   };
@@ -78,25 +78,9 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
     setActiveAudioId((prev) => (prev === id ? null : prev));
   }, []);
 
-  const handleCopySeriesLink = (series: WorkFolderSeries) => {
-    if (typeof window === "undefined" || !navigator.clipboard) return;
-    const url = `${window.location.origin}${series.catalogHref}`;
-    navigator.clipboard.writeText(url).catch(() => {});
-    setCopiedSeriesId(series.id);
-    window.setTimeout(() => {
-      setCopiedSeriesId((prev) => (prev === series.id ? null : prev));
-    }, 2200);
-  };
-
-  const showWorks = activeHighlight === "all" || activeHighlight === "works";
-  const showAudio = activeHighlight === "all" || activeHighlight === "audio";
-  const showVideo = activeHighlight === "all" || activeHighlight === "video";
-  const showPhoto = activeHighlight === "all" || activeHighlight === "photo";
-  const showText = activeHighlight === "all" || activeHighlight === "text";
-
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-      {/* Cabeçalho minimalista + Destaques estilo Instagram */}
+    <div className="mx-auto w-full max-w-[1440px] px-6 pt-10 pb-16 md:px-12 sm:pt-12 sm:pb-20">
+      {/* Cabeçalho minimalista + 5 Abas Exclusivas de Mídia */}
       <header className="space-y-8 border-b border-white/[0.08] pb-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -108,108 +92,90 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
             </h1>
           </div>
 
-          <p className="max-w-sm font-sans text-sm leading-relaxed text-[#8E8E93]">
+          <p className="max-w-md font-sans text-sm leading-relaxed text-[#8E8E93]">
             Séries fechadas em arquivo de vidro, registros de áudio, vídeo,
             fotografia de bastidores e notas de estúdio.
           </p>
         </div>
 
         <MediaHighlightsBar
-          active={activeHighlight}
-          onSelect={handleSelectHighlight}
+          active={abaAtiva}
+          onSelect={handleSelectTab}
           counts={counts}
         />
       </header>
 
-      {/* Fluxo centralizado — sem barra lateral fixa */}
-      <div className="mt-12 space-y-16">
-        {/* OBRAS — EXCLUSIVAMENTE EM PASTAS INTERATIVAS FECHADAS (GlassFolder) */}
-        {showWorks ? (
+      {/* Renderização condicional estrita: apenas a aba ativa é exibida */}
+      <div className="mt-12">
+        {abaAtiva === "obras" ? (
           <section
             aria-labelledby="works-folders-heading"
             data-feed-section="works"
-            className="space-y-8"
+            className="space-y-10"
           >
-            <div className="flex items-baseline justify-between gap-4">
-              <h2
-                id="works-folders-heading"
-                className="font-mono text-xs tracking-[0.18em] text-[#8E8E93] uppercase"
-              >
-                Obras · Pastas de Arquivo ({data.folders.length})
-              </h2>
-              {copiedSeriesId ? (
-                <span
-                  role="status"
-                  className="font-mono text-[11px] text-white"
-                >
-                  Link da série copiado
-                </span>
-              ) : null}
-            </div>
+            <h2
+              id="works-folders-heading"
+              className="font-mono text-xs tracking-[0.18em] text-[#8E8E93] uppercase"
+            >
+              Obras · Pastas de Arquivo ({data.folders.length})
+            </h2>
 
-            <div className="rounded-3xl border border-white/[0.08] bg-[#0B0B0D] px-4 py-12 sm:px-8 sm:py-14">
-              <div className="grid grid-cols-1 items-end justify-items-center gap-x-10 gap-y-12 md:grid-cols-2">
-                {data.folders.map((folder, folderIdx) => {
-                  const files: FolderFile[] = folder.items.map((item) => ({
-                    name: item.title,
-                    meta: item.meta,
-                    image: item.image,
-                  }));
+            <div className="grid grid-cols-1 items-end justify-items-center gap-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {data.folders.map((colecao, folderIdx) => {
+                const files: FolderFile[] = colecao.items.map((item) => ({
+                  name: item.title,
+                  meta: item.meta,
+                  image: item.image,
+                }));
 
-                  return (
-                    <div
-                      key={folder.id}
-                      className={
-                        data.folders.length === 3 && folderIdx === 2
-                          ? "md:col-span-2"
-                          : undefined
+                return (
+                  <div
+                    key={colecao.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Abrir coleção ${colecao.label}`}
+                    className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest(".gf-sheet")) {
+                        return;
                       }
-                    >
-                      <GlassFolder
-                        label={folder.label}
-                        meta={folder.meta}
-                        tone="dark"
-                        art={folder.art}
-                        seed={folder.seed}
-                        action={folder.action}
-                        labelPlacement={folder.labelPlacement ?? "bottom-left"}
-                        width={folderWidth}
-                        appear
-                        appearDelay={folderIdx * 110}
-                        files={files}
-                        menu={
-                          folder.action === "more"
-                            ? [
-                                {
-                                  label: "Abrir catálogo",
-                                  onSelect: () =>
-                                    router.push(folder.catalogHref),
-                                },
-                                {
-                                  label: "Copiar link",
-                                  onSelect: () => handleCopySeriesLink(folder),
-                                },
-                              ]
-                            : []
-                        }
-                        onFileSelect={(_file, index) => {
-                          setActiveFolio({ series: folder, index });
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              <p className="mt-10 text-center font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
-                Passe o cursor · Clique para abrir e folhear
-              </p>
+                      openViewer(colecao, 0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openViewer(colecao, 0);
+                      }
+                    }}
+                  >
+                    <GlassFolder
+                      label={colecao.label}
+                      meta={colecao.meta}
+                      tone="dark"
+                      art={colecao.art}
+                      seed={colecao.seed}
+                      action="none"
+                      open={false}
+                      labelPlacement={colecao.labelPlacement ?? "bottom-left"}
+                      width={folderWidth}
+                      appear
+                      appearDelay={folderIdx * 110}
+                      files={files}
+                      onOpenChange={() => openViewer(colecao, 0)}
+                      onFileSelect={(_, index) => openViewer(colecao, index)}
+                    />
+                  </div>
+                );
+              })}
             </div>
+
+            <p className="pt-2 text-center font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
+              Passe o cursor · Clique para abrir e folhear
+            </p>
           </section>
         ) : null}
 
-        {/* ÁUDIO — PLAYER DARK MINIMALISTA (UM ÁUDIO POR VEZ) */}
-        {showAudio ? (
+        {abaAtiva === "audio" ? (
           <section
             aria-labelledby="audio-feed-heading"
             data-feed-section="audio"
@@ -222,7 +188,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
               Áudio · Estúdio &amp; Escuta ({data.audios.length})
             </h2>
 
-            <div className="space-y-3.5">
+            <div className="grid gap-4 lg:grid-cols-2">
               {data.audios.map((audio) => (
                 <AudioFeedCard
                   key={audio.id}
@@ -236,8 +202,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
           </section>
         ) : null}
 
-        {/* VÍDEO — CONTAINER 16:9 DARK COM CONTROLES LIMPOS */}
-        {showVideo ? (
+        {abaAtiva === "video" ? (
           <section
             aria-labelledby="video-feed-heading"
             data-feed-section="video"
@@ -250,7 +215,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
               Vídeo · Registros em Movimento ({data.videos.length})
             </h2>
 
-            <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
               {data.videos.map((video) => (
                 <VideoFeedCard key={video.id} item={video} />
               ))}
@@ -258,8 +223,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
           </section>
         ) : null}
 
-        {/* FOTO — ENSAIOS E BASTIDORES EM TELA ESCURA (SEM EXPOR OBRAS ABERTAS) */}
-        {showPhoto ? (
+        {abaAtiva === "foto" ? (
           <section
             aria-labelledby="photo-feed-heading"
             data-feed-section="photo"
@@ -280,8 +244,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
           </section>
         ) : null}
 
-        {/* TEXTO — NOTAS EDITORIAIS INTEGRADAS, CRÔNICAS E REFERÊNCIAS */}
-        {showText ? (
+        {abaAtiva === "texto" ? (
           <section
             aria-labelledby="text-feed-heading"
             data-feed-section="text"
@@ -294,7 +257,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
               Texto · Notas &amp; Caderno ({data.texts.length})
             </h2>
 
-            <div className="space-y-4">
+            <div className="grid gap-5 lg:grid-cols-2">
               {data.texts.map((entry) => (
                 <TextFeedCard key={entry.id} item={entry} />
               ))}
@@ -304,12 +267,13 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
       </div>
 
       {/* VISUALIZADOR FOLHEÁVEL EM TELA CHEIA */}
-      {activeFolio ? (
+      {activeCollection !== null ? (
         <ArtworkFolioViewer
-          seriesTitle={activeFolio.series.label}
-          items={activeFolio.series.items}
-          initialIndex={activeFolio.index}
-          onClose={() => setActiveFolio(null)}
+          key={`${activeCollection.id}-${activeIndex}`}
+          seriesTitle={activeCollection.label}
+          items={activeCollection.items}
+          initialIndex={activeIndex}
+          onClose={closeViewer}
         />
       ) : null}
     </div>

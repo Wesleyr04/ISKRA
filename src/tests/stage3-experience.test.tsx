@@ -34,8 +34,8 @@ vi.mock("next/image", () => ({
   },
 }));
 
-describe("ISKRA dark redesign, highlights, GlassFolder and folio viewer", () => {
-  it("renders Instagram-style highlights and filters feed sections cleanly", () => {
+describe("ISKRA dark redesign, isolated tabs, fluid layout and GlassFolder click", () => {
+  it("renders exactly 5 exclusive tabs with Obras active by default and strict conditional rendering", () => {
     const { container } = render(<HomePage />);
 
     const highlightsBar = screen.getByRole("tablist", {
@@ -43,44 +43,48 @@ describe("ISKRA dark redesign, highlights, GlassFolder and folio viewer", () => 
     });
     expect(highlightsBar).toHaveClass("no-scrollbar");
 
-    // Todos os blocos presentes inicialmente em "Tudo"
-    expect(container.querySelector('[data-feed-section="works"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-feed-section="audio"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-feed-section="video"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-feed-section="photo"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-feed-section="text"]')).toBeInTheDocument();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(5);
+    expect(screen.queryByRole("tab", { name: /^Tudo/i })).not.toBeInTheDocument();
 
-    // Filtrar para "Obras" exibe apenas as pastas GlassFolder
-    const worksTab = screen.getByRole("tab", { name: /^Obras/i });
-    fireEvent.click(worksTab);
-
+    // Aba padrão: Obras (e nenhuma outra seção renderizada junto)
+    const obrasTab = screen.getByRole("tab", { name: /^Obras/i });
+    expect(obrasTab).toHaveAttribute("aria-selected", "true");
     expect(container.querySelector('[data-feed-section="works"]')).toBeInTheDocument();
     expect(container.querySelector('[data-feed-section="audio"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="video"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="photo"]')).not.toBeInTheDocument();
     expect(container.querySelector('[data-feed-section="text"]')).not.toBeInTheDocument();
 
-    // Clicar novamente no destaque ativo limpa o filtro e retorna ao feed completo
-    fireEvent.click(worksTab);
+    // Container fluido 1440px e grade responsiva sem caixa externa
+    expect(container.querySelector(".max-w-\\[1440px\\]")).toBeInTheDocument();
+    const worksGrid = container.querySelector('[data-feed-section="works"] .grid');
+    expect(worksGrid).toHaveClass("xl:grid-cols-4", "lg:grid-cols-3");
+
+    // Alternar para Áudio renderiza exclusivamente Áudio
+    fireEvent.click(screen.getByRole("tab", { name: /^Áudio/i }));
     expect(container.querySelector('[data-feed-section="audio"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="works"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="text"]')).not.toBeInTheDocument();
+
+    // Alternar para Texto renderiza exclusivamente Texto
+    fireEvent.click(screen.getByRole("tab", { name: /^Texto/i }));
     expect(container.querySelector('[data-feed-section="text"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-feed-section="audio"]')).not.toBeInTheDocument();
   });
 
-  it("opens GlassFolder in dark smoked tone and launches the fullscreen folio viewer", () => {
+  it("opens fullscreen folio viewer when clicking anywhere on the GlassFolder wrapper or glass", () => {
     const { container } = render(<HomePage />);
 
     const folders = container.querySelectorAll('.gf-root[data-tone="dark"]');
     expect(folders.length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll(".gf-key").length).toBe(0);
 
-    // Abrir pasta "Gabinete Noturno"
-    const openFolderBtn = screen.getByRole("button", {
-      name: /Open Gabinete Noturno/i,
+    // Clique no container clicável da coleção "Gabinete Noturno"
+    const wrapperBtn = screen.getByRole("button", {
+      name: /Abrir coleção Gabinete Noturno/i,
     });
-    fireEvent.click(openFolderBtn);
-
-    // Clicar em uma obra da pasta abre o visualizador folheável em tela cheia
-    const artworkCardBtn = screen.getByRole("button", {
-      name: /Vigília Botânica Nº I/i,
-    });
-    fireEvent.click(artworkCardBtn);
+    fireEvent.click(wrapperBtn);
 
     const dialog = screen.getByRole("dialog", {
       name: /Visualizador da pasta Gabinete Noturno/i,
@@ -88,7 +92,6 @@ describe("ISKRA dark redesign, highlights, GlassFolder and folio viewer", () => 
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText("01 / 03")).toBeInTheDocument();
 
-    // Folhear com seta do teclado (ArrowRight) e fechar com Escape
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByText("02 / 03")).toBeInTheDocument();
 
@@ -98,6 +101,17 @@ describe("ISKRA dark redesign, highlights, GlassFolder and folio viewer", () => 
         name: /Visualizador da pasta Gabinete Noturno/i,
       })
     ).not.toBeInTheDocument();
+
+    // Também garante disparo pelo clique direto no botão interno da pasta (.gf-hit)
+    const innerHit = screen.getByRole("button", {
+      name: /Open Estudos de Campo/i,
+    });
+    fireEvent.click(innerHit);
+    expect(
+      screen.getByRole("dialog", {
+        name: /Visualizador da pasta Estudos de Campo/i,
+      })
+    ).toBeInTheDocument();
   });
 
   it("renders About page with the complete ISKRA institutional manifesto", () => {

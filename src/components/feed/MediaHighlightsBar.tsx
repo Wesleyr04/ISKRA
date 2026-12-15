@@ -7,7 +7,6 @@ import {
   Camera,
   Film,
   Layers,
-  LayoutGrid,
 } from "lucide-react";
 import type { MediaHighlightKey } from "@/data/dark-feed";
 import { cn } from "@/lib/utils";
@@ -19,12 +18,11 @@ interface HighlightItem {
 }
 
 const HIGHLIGHTS: readonly HighlightItem[] = [
-  { key: "all", label: "Tudo", icon: LayoutGrid },
+  { key: "obras", label: "Obras", icon: Layers },
   { key: "audio", label: "Áudio", icon: AudioLines },
   { key: "video", label: "Vídeo", icon: Film },
-  { key: "photo", label: "Foto", icon: Camera },
-  { key: "text", label: "Texto", icon: AlignLeft },
-  { key: "works", label: "Obras", icon: Layers },
+  { key: "foto", label: "Foto", icon: Camera },
+  { key: "texto", label: "Texto", icon: AlignLeft },
 ];
 
 export interface MediaHighlightsBarProps {
@@ -34,28 +32,19 @@ export interface MediaHighlightsBarProps {
 }
 
 /**
- * Navegação por Destaques estilo Instagram:
- * ícones circulares com anel fino e rótulo curto embaixo.
- * Clicar novamente no destaque ativo limpa o filtro e retorna a "Tudo".
+ * Navegação por Destaques estilo Instagram em 5 abas exclusivas:
+ * Obras (padrão), Áudio, Vídeo, Foto e Texto.
  */
 export function MediaHighlightsBar({
   active,
   onSelect,
   counts,
 }: MediaHighlightsBarProps) {
-  const handleToggle = (key: MediaHighlightKey) => {
-    if (key === active && key !== "all") {
-      onSelect("all");
-      return;
-    }
-    onSelect(key);
-  };
-
   return (
     <div
       role="tablist"
       aria-label="Filtrar feed por formato de mídia"
-      className="no-scrollbar flex items-center gap-5 overflow-x-auto py-2 sm:justify-start sm:gap-7"
+      className="no-scrollbar flex items-center gap-5 overflow-x-auto px-1 pt-3 pb-2 sm:justify-start sm:gap-7"
     >
       {HIGHLIGHTS.map((item) => {
         const Icon = item.icon;
@@ -68,7 +57,7 @@ export function MediaHighlightsBar({
             role="tab"
             aria-selected={isActive}
             aria-label={`${item.label} (${counts[item.key]})`}
-            onClick={() => handleToggle(item.key)}
+            onClick={() => onSelect(item.key)}
             className="group flex shrink-0 flex-col items-center gap-2.5 focus-visible:outline-none cursor-pointer"
           >
             <span

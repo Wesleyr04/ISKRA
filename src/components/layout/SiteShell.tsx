@@ -20,13 +20,13 @@ export function SiteShell({ children, className }: SiteShellProps) {
 
       <React.Suspense
         fallback={
-          <header className="h-16 border-b border-white/[0.08] bg-[#09090B]" />
+          <header className="fixed top-0 inset-x-0 z-50 h-16 border-b border-white/[0.08] bg-black/80 backdrop-blur-md" />
         }
       >
         <SiteHeader />
       </React.Suspense>
 
-      <main id="main-content" className={cn("flex-1", className)}>
+      <main id="main-content" className={cn("flex-1 pt-16", className)}>
         {children}
       </main>
 

@@ -92,7 +92,7 @@ export function ArtworkFolioViewer({
       role="dialog"
       aria-modal="true"
       aria-label={`Visualizador da pasta ${seriesTitle}`}
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-[#F5F5F7] backdrop-blur-xl"
+      className="fixed inset-0 z-[60] flex flex-col bg-black/95 text-[#F5F5F7] backdrop-blur-xl"
     >
       {/* Topo discreto */}
       <header className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4 sm:px-8">

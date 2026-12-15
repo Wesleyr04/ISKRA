@@ -6,12 +6,11 @@ import { EDITORIAL_NOTE_KIND_LABELS, POST_FORMAT_LABELS } from "@/domain/types/i
 import { formatEditorialDate } from "@/lib/formatters";
 
 export type MediaHighlightKey =
-  | "all"
+  | "obras"
   | "audio"
   | "video"
-  | "photo"
-  | "text"
-  | "works";
+  | "foto"
+  | "texto";
 
 export interface WorkFolioItem {
   readonly id: string;

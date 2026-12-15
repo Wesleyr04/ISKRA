@@ -46,11 +46,11 @@ export function SiteHeader({ className }: SiteHeaderProps) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090B]/90 backdrop-blur-md",
+        "fixed top-0 inset-x-0 z-50 border-b border-white/[0.08] bg-black/80 backdrop-blur-md",
         className
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6 md:px-12">
         <Link
           href="/"
           aria-label="ISKRA — Ir para a página inicial"
