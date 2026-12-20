@@ -62,11 +62,6 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
     description: "Obras em circulação por vulgos e territórios",
   },
   {
-    label: "Enviar",
-    href: "/enviar",
-    description: "Publicar obra com vulgo, PIN e QR Code permanente",
-  },
-  {
     label: "Domínio",
     href: "/dominio",
     description: "Mapa territorial em 2 camadas, rankings e expansão",
@@ -92,6 +87,12 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
     description: "Manifesto, propósito editorial e contato",
   },
 ] as const;
+
+export const ISKRA_PRIMARY_ACTION: IskraNavItem = {
+  label: "Enviar",
+  href: "/enviar",
+  description: "Publicar obra com vulgo, PIN e QR Code permanente",
+};
 
 export const ISKRA_BRAND_RATIONALE = {
   symbolName: "A Fenda e o Ponto",

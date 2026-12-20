@@ -409,14 +409,40 @@ export class CirculationService {
       );
     }
 
-    const neighborhood = await this.deps.repository.findNeighborhoodById(
-      parsed.data.neighborhood_id
-    );
-    if (!neighborhood || !neighborhood.active) {
+    let neighborhood: Neighborhood | null = null;
+    const rawNbId = parsed.data.neighborhood_id?.trim() ?? "";
+
+    if (rawNbId.length >= 2) {
+      neighborhood = await this.deps.repository.findNeighborhoodById(rawNbId);
+      if (!neighborhood || !neighborhood.active) {
+        throw new CirculationServiceError(
+          422,
+          "NEIGHBORHOOD_INACTIVE",
+          "O bairro selecionado está inativo ou não existe."
+        );
+      }
+    } else if (parsed.data.municipality_fallback) {
+      const resolver =
+        this.deps.repository.findOrCreateMunicipalFallbackNeighborhood;
+      if (resolver) {
+        neighborhood = await resolver.call(this.deps.repository, {
+          stateCode: parsed.data.municipality_fallback.state_code,
+          citySlug: parsed.data.municipality_fallback.city_slug,
+          cityName: parsed.data.municipality_fallback.city_name,
+        });
+      }
+      if (!neighborhood || !neighborhood.active) {
+        throw new CirculationServiceError(
+          422,
+          "MUNICIPALITY_NOT_SUPPORTED",
+          "A cidade selecionada ainda não possui cobertura territorial ativa."
+        );
+      }
+    } else {
       throw new CirculationServiceError(
         422,
-        "NEIGHBORHOOD_INACTIVE",
-        "O bairro selecionado está inativo ou não existe."
+        "TERRITORY_REQUIRED",
+        "Selecione o bairro ou a cidade de origem da obra."
       );
     }
 
@@ -854,6 +880,23 @@ export async function listPublicNeighborhoods(): Promise<{
   const repo = new SupabaseCirculationRepository(adminClient);
   const neighborhoods = await repo.listActiveNeighborhoods();
   return { source: "supabase", neighborhoods };
+}
+
+export async function listPublicMunicipalCities(): Promise<
+  Array<{ state_code: string; city_slug: string; city_name: string }>
+> {
+  const adminClient = createSupabaseAdminClient();
+  if (!adminClient) {
+    return [
+      { state_code: "SP", city_slug: "guaira", city_name: "Guaíra" },
+      { state_code: "SP", city_slug: "barretos", city_name: "Barretos" },
+      { state_code: "SP", city_slug: "colina", city_name: "Colina" },
+      { state_code: "SP", city_slug: "franca", city_name: "Franca" },
+    ];
+  }
+
+  const repo = new SupabaseCirculationRepository(adminClient);
+  return repo.listActiveMunicipalCities();
 }
 
 export async function listPublicArtworks(

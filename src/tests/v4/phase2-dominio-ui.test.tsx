@@ -206,4 +206,38 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
 
     fetchSpy.mockRestore();
   });
+
+  it("exibe temporada legível (Dez 2026), EXPANSÃO sem abreviação 'br' e atalho para SP no estado zerado", () => {
+    const emptyOverview = computeDominioOverview({
+      month: "2026-12",
+      scope: "br",
+      scans: [],
+      participants: [],
+      neighborhoods: [...SEED_NEIGHBORHOODS],
+      cityMaps: [...DEFAULT_CITY_MAPS],
+      source: "preview",
+    });
+
+    render(
+      <DominioClient
+        initialOverview={emptyOverview}
+        initialPassport={{
+          month: "2026-12",
+          unlocked_state_codes: [],
+          unlocked_neighborhood_ids: [],
+          states_unlocked_count: 0,
+          total_states: 27,
+          neighborhoods_unlocked_count: 0,
+          source: "preview",
+        }}
+        availableMonths={["2026-12"]}
+        neighborhoods={SEED_NEIGHBORHOODS}
+      />
+    );
+
+    expect(screen.getAllByText(/Dezembro de 2026/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("0 estados · 0 cidades · 0 bairros")).toBeInTheDocument();
+    expect(screen.getByText(/Como funciona a pontuação/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cobertura detalhada ativa em SP/i)).toBeInTheDocument();
+  });
 });

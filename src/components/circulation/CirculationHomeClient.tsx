@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight, MapPin, Plus, Volume2 } from "lucide-react";
+import { ArrowRight, MapPin, Plus, Volume2 } from "lucide-react";
 import type { Neighborhood, PublicArtworkDTO } from "@/domain/types/circulation";
 
 export interface CirculationHomeClientProps {
@@ -69,7 +69,7 @@ export function CirculationHomeClient({
             Circulação Artística Físico-Digital · Brasil
           </p>
           <h1 className="font-serif text-4xl leading-[1.06] tracking-tight text-[#F5F5F7] sm:text-5xl lg:text-6xl">
-            Obras em passagem, vulgos em circulação.
+            Obras em passagem, vulgos em circulação
           </h1>
           <p className="text-sm leading-relaxed text-[#8E8E93] sm:text-base">
             Publique sem cadastro tradicional, proteja seu vulgo com PIN e gere
@@ -126,7 +126,7 @@ export function CirculationHomeClient({
             setCityFilter(e.target.value);
             setNeighborhoodFilter("");
           }}
-          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
         >
           <option value="">Todas as cidades</option>
           {availableCities.map((c) => (
@@ -141,7 +141,7 @@ export function CirculationHomeClient({
           disabled={!cityFilter}
           value={neighborhoodFilter}
           onChange={(e) => setNeighborhoodFilter(e.target.value)}
-          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
         >
           <option value="">Todos os bairros</option>
           {availableNeighborhoods.map((nb) => (
@@ -170,18 +170,21 @@ export function CirculationHomeClient({
       {filteredArtworks.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-10 text-center space-y-3">
           <p className="font-serif text-2xl text-[#F5F5F7]">
-            Nenhuma obra publicada neste recorte territorial ainda.
+            Ainda não há obras publicadas por aqui
           </p>
-          <p className="text-sm text-[#8E8E93]">
-            Seja o primeiro vulgo a colocar uma obra em circulação nesta região.
+          <p className="mx-auto max-w-md text-sm text-[#8E8E93]">
+            Quando um artista publicar uma obra nesta região, ela aparecerá
+            neste espaço.
           </p>
-          <Link
-            href="/enviar"
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
-          >
-            <span>Enviar obra</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          <div className="pt-2">
+            <Link
+              href="/enviar"
+              className="inline-flex items-center gap-1.5 font-mono text-xs tracking-[0.12em] text-[#D0BD65] uppercase underline-offset-4 hover:underline"
+            >
+              <span>Publicar a primeira obra</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       ) : (
         <section

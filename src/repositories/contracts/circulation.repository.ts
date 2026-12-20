@@ -76,6 +76,14 @@ export interface CirculationRepository {
 
   listActiveNeighborhoods(): Promise<Neighborhood[]>;
   findNeighborhoodById(id: string): Promise<Neighborhood | null>;
+  findOrCreateMunicipalFallbackNeighborhood?(input: {
+    readonly stateCode: string;
+    readonly citySlug: string;
+    readonly cityName: string;
+  }): Promise<Neighborhood | null>;
+  listActiveMunicipalCities?(): Promise<
+    Array<{ state_code: string; city_slug: string; city_name: string }>
+  >;
 
   createUploadSession(input: {
     id: string;

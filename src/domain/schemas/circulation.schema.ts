@@ -102,37 +102,71 @@ export const uploadAuthorizeRequestSchema = z
     }
   });
 
-export const createArtworkRequestSchema = z.object({
-  upload_session_id: z.string().uuid("upload_session_id inválido."),
-  vulgo: vulgoInputSchema,
-  pin: pinInputSchema,
-  is_new_participant: z.boolean(),
-  accent_color: accentColorInputSchema,
-  neighborhood_id: z.string().trim().min(2, "Selecione o bairro da obra.").max(120),
-  title: z
+export const municipalityFallbackSchema = z.object({
+  state_code: z
     .string()
     .trim()
-    .min(2, "O título deve ter pelo menos 2 caracteres.")
-    .max(140, "O título deve ter no máximo 140 caracteres."),
-  description: z
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "UF inválida."),
+  city_slug: z
     .string()
     .trim()
-    .max(4000, "A descrição excede 4000 caracteres.")
-    .default(""),
-  audio_title: z
-    .string()
-    .trim()
-    .max(140, "O título do áudio excede 140 caracteres.")
-    .optional()
-    .or(z.literal("")),
-  contact_value: z
-    .string()
-    .trim()
-    .min(3, "Informe ao menos 3 caracteres no contato privado.")
-    .max(240, "O contato privado excede 240 caracteres.")
-    .optional()
-    .or(z.literal("")),
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Cidade inválida."),
+  city_name: z.string().trim().min(2).max(120),
 });
+
+export const createArtworkRequestSchema = z
+  .object({
+    upload_session_id: z.string().uuid("upload_session_id inválido."),
+    vulgo: vulgoInputSchema,
+    pin: pinInputSchema,
+    is_new_participant: z.boolean(),
+    accent_color: accentColorInputSchema,
+    neighborhood_id: z
+      .string()
+      .trim()
+      .min(2, "Selecione o bairro da obra.")
+      .max(120)
+      .optional()
+      .or(z.literal("")),
+    municipality_fallback: municipalityFallbackSchema.optional(),
+    title: z
+      .string()
+      .trim()
+      .min(2, "O título deve ter pelo menos 2 caracteres.")
+      .max(140, "O título deve ter no máximo 140 caracteres."),
+    description: z
+      .string()
+      .trim()
+      .max(4000, "A descrição excede 4000 caracteres.")
+      .default(""),
+    audio_title: z
+      .string()
+      .trim()
+      .max(140, "O título do áudio excede 140 caracteres.")
+      .optional()
+      .or(z.literal("")),
+    contact_value: z
+      .string()
+      .trim()
+      .min(3, "Informe ao menos 3 caracteres no contato privado.")
+      .max(240, "O contato privado excede 240 caracteres.")
+      .optional()
+      .or(z.literal("")),
+  })
+  .superRefine((data, ctx) => {
+    const hasNeighborhood =
+      typeof data.neighborhood_id === "string" &&
+      data.neighborhood_id.trim().length >= 2;
+    if (!hasNeighborhood && !data.municipality_fallback) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["neighborhood_id"],
+        message: "Selecione o bairro ou a cidade de origem da obra.",
+      });
+    }
+  });
 
 export const listArtworksQuerySchema = z.object({
   state: z

@@ -3,7 +3,10 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { SiteShell } from "@/components/layout";
 import { SendArtworkForm } from "@/components/circulation/SendArtworkForm";
-import { listPublicNeighborhoods } from "@/services/circulation.service";
+import {
+  listPublicMunicipalCities,
+  listPublicNeighborhoods,
+} from "@/services/circulation.service";
 
 export const metadata: Metadata = {
   title: "Enviar Obra",
@@ -13,10 +16,14 @@ export const metadata: Metadata = {
 
 async function SendArtworkContent() {
   await connection();
-  const { source, neighborhoods } = await listPublicNeighborhoods();
+  const [{ source, neighborhoods }, municipalCities] = await Promise.all([
+    listPublicNeighborhoods(),
+    listPublicMunicipalCities(),
+  ]);
   return (
     <SendArtworkForm
       neighborhoods={neighborhoods}
+      municipalCities={municipalCities}
       storageSource={source}
     />
   );

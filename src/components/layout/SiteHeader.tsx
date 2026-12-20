@@ -3,9 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, Plus, X } from "lucide-react";
 import { IskraLogo } from "@/components/brand";
-import { ISKRA_BRAND_RATIONALE, ISKRA_NAV_ITEMS } from "@/lib/design-tokens";
+import {
+  ISKRA_BRAND_RATIONALE,
+  ISKRA_NAV_ITEMS,
+  ISKRA_PRIMARY_ACTION,
+} from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
 export interface SiteHeaderProps {
@@ -66,7 +70,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
 
         <nav
           aria-label="Navegação principal"
-          className="hidden items-center gap-8 md:flex"
+          className="hidden items-center gap-7 md:flex"
         >
           {ISKRA_NAV_ITEMS.map((item) => {
             const active = isRouteActive(pathname, item.href);
@@ -94,25 +98,45 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           })}
         </nav>
 
-        <button
-          type="button"
-          onClick={() =>
-            setOpenForPathname((prev) => (prev === pathname ? null : pathname))
-          }
-          aria-expanded={mobileOpen}
-          aria-controls="iskra-mobile-navigation"
-          aria-label={
-            mobileOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"
-          }
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3.5 py-1.5 font-mono text-[11px] tracking-[0.14em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 md:hidden cursor-pointer"
-        >
-          <span>{mobileOpen ? "Fechar" : "Menu"}</span>
-          {mobileOpen ? (
-            <X className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Menu className="size-3.5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <Link
+            href={ISKRA_PRIMARY_ACTION.href}
+            aria-current={
+              isRouteActive(pathname, ISKRA_PRIMARY_ACTION.href)
+                ? "page"
+                : undefined
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] uppercase transition-colors",
+              isRouteActive(pathname, ISKRA_PRIMARY_ACTION.href)
+                ? "bg-[#D0BD65] text-[#09090B]"
+                : "border border-white/25 bg-white text-[#09090B] hover:opacity-90"
+            )}
+          >
+            <Plus className="size-3" aria-hidden="true" />
+            <span>{ISKRA_PRIMARY_ACTION.label}</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() =>
+              setOpenForPathname((prev) => (prev === pathname ? null : pathname))
+            }
+            aria-expanded={mobileOpen}
+            aria-controls="iskra-mobile-navigation"
+            aria-label={
+              mobileOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"
+            }
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3.5 py-1.5 font-mono text-[11px] tracking-[0.14em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 md:hidden cursor-pointer"
+          >
+            <span>{mobileOpen ? "Fechar" : "Menu"}</span>
+            {mobileOpen ? (
+              <X className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Menu className="size-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {mobileOpen ? (
@@ -158,7 +182,15 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             })}
           </nav>
 
-          <div className="mt-8 border-t border-white/[0.08] pt-5">
+          <div className="mt-8 space-y-5 border-t border-white/[0.08] pt-5">
+            <Link
+              href={ISKRA_PRIMARY_ACTION.href}
+              onClick={() => setOpenForPathname(null)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Enviar obra</span>
+            </Link>
             <p className="font-serif text-lg italic text-[#8E8E93]">
               {ISKRA_BRAND_RATIONALE.tagline}
             </p>

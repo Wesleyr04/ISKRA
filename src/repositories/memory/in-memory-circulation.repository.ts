@@ -424,6 +424,36 @@ export class InMemoryCirculationRepository implements CirculationRepository {
     return this.neighborhoods.get(id) ?? null;
   }
 
+  async findOrCreateMunicipalFallbackNeighborhood(input: {
+    readonly stateCode: string;
+    readonly citySlug: string;
+    readonly cityName: string;
+  }): Promise<Neighborhood | null> {
+    for (const existing of this.neighborhoods.values()) {
+      if (
+        existing.state_code === input.stateCode &&
+        existing.city_slug === input.citySlug &&
+        existing.slug === "area-municipal"
+      ) {
+        return existing;
+      }
+    }
+    const created: Neighborhood = {
+      id: `nb-${input.stateCode.toLowerCase()}-${input.citySlug}-area-municipal`,
+      state_code: input.stateCode,
+      city_name: input.cityName,
+      city_slug: input.citySlug,
+      name: "Área Municipal",
+      slug: "area-municipal",
+      svg_region_id: null,
+      active: true,
+      display_order: 999,
+      created_at: new Date().toISOString(),
+    };
+    this.neighborhoods.set(created.id, created);
+    return created;
+  }
+
   async createUploadSession(input: {
     id: string;
     vulgoSlug: string;

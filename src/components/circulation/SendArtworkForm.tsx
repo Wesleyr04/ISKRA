@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   ImagePlus,
   KeyRound,
   Music,
@@ -14,8 +16,15 @@ import {
 } from "lucide-react";
 import type { Neighborhood } from "@/domain/types/circulation";
 
+export interface MunicipalCityOption {
+  readonly state_code: string;
+  readonly city_slug: string;
+  readonly city_name: string;
+}
+
 export interface SendArtworkFormProps {
   neighborhoods: readonly Neighborhood[];
+  municipalCities?: readonly MunicipalCityOption[];
   storageSource: "supabase" | "preview";
 }
 
@@ -65,6 +74,7 @@ function generateBrowserPin(length = 8): string {
 
 export function SendArtworkForm({
   neighborhoods,
+  municipalCities = [],
   storageSource,
 }: SendArtworkFormProps) {
   const [vulgo, setVulgo] = React.useState("");
@@ -74,6 +84,7 @@ export function SendArtworkForm({
   const [checkingVulgo, setCheckingVulgo] = React.useState(false);
 
   const [pin, setPin] = React.useState("");
+  const [showPin, setShowPin] = React.useState(false);
   const [pinCopied, setPinCopied] = React.useState(false);
   const [accentColor, setAccentColor] = React.useState("#D0BD65");
 
@@ -96,11 +107,13 @@ export function SendArtworkForm({
   const [submitted, setSubmitted] =
     React.useState<SubmittedArtworkResult | null>(null);
 
-  // Listas em cascata: Estado -> Cidade -> Bairro
+  // Listas em cascata: Estado -> Cidade (com bairros + cidades municipais) -> Bairro
   const states = React.useMemo(() => {
-    const set = new Set(neighborhoods.map((n) => n.state_code));
+    const set = new Set<string>();
+    for (const n of neighborhoods) set.add(n.state_code);
+    for (const c of municipalCities) set.add(c.state_code);
     return Array.from(set).sort();
-  }, [neighborhoods]);
+  }, [neighborhoods, municipalCities]);
 
   const citiesForState = React.useMemo(() => {
     if (!selectedState) return [];
@@ -110,10 +123,15 @@ export function SendArtworkForm({
         map.set(n.city_slug, n.city_name);
       }
     }
+    for (const c of municipalCities) {
+      if (c.state_code === selectedState && !map.has(c.city_slug)) {
+        map.set(c.city_slug, c.city_name);
+      }
+    }
     return Array.from(map.entries())
       .map(([city_slug, city_name]) => ({ city_slug, city_name }))
-      .sort((a, b) => a.city_name.localeCompare(b.city_name));
-  }, [neighborhoods, selectedState]);
+      .sort((a, b) => a.city_name.localeCompare(b.city_name, "pt-BR"));
+  }, [neighborhoods, municipalCities, selectedState]);
 
   const neighborhoodsForCity = React.useMemo(() => {
     if (!selectedState || !selectedCitySlug) return [];
@@ -121,6 +139,15 @@ export function SendArtworkForm({
       (n) => n.state_code === selectedState && n.city_slug === selectedCitySlug
     );
   }, [neighborhoods, selectedState, selectedCitySlug]);
+
+  const selectedCityObj = React.useMemo(
+    () => citiesForState.find((c) => c.city_slug === selectedCitySlug) ?? null,
+    [citiesForState, selectedCitySlug]
+  );
+
+  const isCityOnlyFallback =
+    Boolean(selectedState && selectedCitySlug) &&
+    neighborhoodsForCity.length === 0;
 
   const handleCheckVulgo = async () => {
     const trimmed = vulgo.trim();
@@ -156,6 +183,7 @@ export function SendArtworkForm({
   const handleGeneratePin = () => {
     const generated = generateBrowserPin(8);
     setPin(generated);
+    setShowPin(true);
     setPinCopied(false);
   };
 
@@ -188,8 +216,13 @@ export function SendArtworkForm({
       return;
     }
 
-    if (!selectedNeighborhoodId) {
-      setErrorMessage("Selecione Estado, Cidade e Bairro de origem da obra.");
+    if (!selectedState || !selectedCitySlug) {
+      setErrorMessage("Selecione Estado e Cidade de origem da obra.");
+      return;
+    }
+
+    if (!isCityOnlyFallback && !selectedNeighborhoodId) {
+      setErrorMessage("Selecione o Bairro de origem da obra.");
       return;
     }
 
@@ -276,7 +309,16 @@ export function SendArtworkForm({
           pin,
           is_new_participant: isNewParticipant,
           accent_color: accentColor,
-          neighborhood_id: selectedNeighborhoodId,
+          neighborhood_id: isCityOnlyFallback
+            ? undefined
+            : selectedNeighborhoodId,
+          municipality_fallback: isCityOnlyFallback
+            ? {
+                state_code: selectedState,
+                city_slug: selectedCitySlug,
+                city_name: selectedCityObj?.city_name ?? selectedCitySlug,
+              }
+            : undefined,
           title: title.trim(),
           description: description.trim(),
           audio_title: audioTitle.trim() || undefined,
@@ -395,7 +437,7 @@ export function SendArtworkForm({
       {/* 1. Identidade por Vulgo e PIN */}
       <fieldset className="space-y-4 border-b border-white/[0.08] pb-6">
         <legend className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
-          01 · Vulgo &amp; PIN (sem cadastro tradicional)
+          01 · Identidade: Vulgo e PIN
         </legend>
 
         <div className="space-y-2">
@@ -425,15 +467,20 @@ export function SendArtworkForm({
               type="button"
               onClick={() => void handleCheckVulgo()}
               disabled={checkingVulgo || vulgo.trim().length < 2}
-              className="shrink-0 rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2.5 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white/40 disabled:opacity-40 cursor-pointer"
+              className="shrink-0 rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2.5 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white/40 disabled:opacity-50 cursor-pointer"
             >
               {checkingVulgo ? "..." : "Verificar"}
             </button>
           </div>
 
+          <p className="text-[11px] text-[#8E8E93]">
+            Aceita tanto novos vulgos quanto vulgos já existentes — se já
+            publicou antes, informe o mesmo vulgo e o seu PIN.
+          </p>
+
           {vulgoCheck ? (
             <p className="font-mono text-[11px] text-[#8E8E93]">
-              Identificador canônico:{" "}
+              Identificador:{" "}
               <strong className="text-[#F5F5F7]">
                 @{vulgoCheck.vulgo_slug}
               </strong>{" "}
@@ -442,11 +489,11 @@ export function SendArtworkForm({
                 <span className="text-[#FB7185]">vulgo restrito pela moderação</span>
               ) : vulgoCheck.available ? (
                 <span className="text-[#4ADE80]">
-                  disponível (criará novo vulgo protegido por PIN)
+                  disponível (criará um novo vulgo protegido por PIN)
                 </span>
               ) : (
                 <span className="text-[#D0BD65]">
-                  já registrado (informe seu PIN para publicar)
+                  vulgo já existente (informe o seu PIN para publicar)
                 </span>
               )}
             </p>
@@ -463,12 +510,12 @@ export function SendArtworkForm({
               <span>
                 {vulgoCheck && !vulgoCheck.available
                   ? "PIN do seu vulgo *"
-                  : "Defina ou gere um PIN (4 a 12 caracteres) *"}
+                  : "Defina ou gere um PIN (4 a 12 caracteres, letras e números) *"}
               </span>
             </label>
 
-            {!vulgoCheck || vulgoCheck.available ? (
-              <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
+              {!vulgoCheck || vulgoCheck.available ? (
                 <button
                   type="button"
                   onClick={handleGeneratePin}
@@ -477,35 +524,57 @@ export function SendArtworkForm({
                   <RefreshCw className="size-3" aria-hidden="true" />
                   <span>Gerar PIN forte</span>
                 </button>
-                {pin ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPin()}
-                    className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#16161A] px-2 py-1 font-mono text-[10px] text-[#8E8E93] hover:text-[#F5F5F7] cursor-pointer"
-                  >
-                    <Copy className="size-3" aria-hidden="true" />
-                    <span>{pinCopied ? "Copiado" : "Copiar"}</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+              {pin ? (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPin()}
+                  className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#16161A] px-2.5 py-1 font-mono text-[10px] text-[#F5F5F7] hover:border-white/40 cursor-pointer"
+                >
+                  <Copy className="size-3" aria-hidden="true" />
+                  <span>{pinCopied ? "PIN copiado" : "Copiar PIN"}</span>
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          <input
-            id="send-pin"
-            type="text"
-            autoComplete="off"
-            required
-            minLength={4}
-            maxLength={12}
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="Recomendado: 8+ caracteres sem espaços"
-            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 font-mono text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
-          />
-          <p className="text-[11px] text-[#8E8E93]">
-            Guarde seu PIN: ele é armazenado apenas como hash irreversível
-            (scrypt). Nunca o compartilhamos nem exibimos novamente.
+          <div className="relative">
+            <input
+              id="send-pin"
+              type={showPin ? "text" : "password"}
+              autoComplete="off"
+              required
+              minLength={4}
+              maxLength={12}
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="4 a 12 caracteres (letras e números, sem espaços)"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] py-2.5 pr-24 pl-3.5 font-mono text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPin((prev) => !prev)}
+              aria-pressed={showPin}
+              className="absolute top-1/2 right-2.5 inline-flex -translate-y-1/2 items-center gap-1 rounded px-2 py-1 font-mono text-[10px] text-[#8E8E93] uppercase hover:text-[#F5F5F7] cursor-pointer"
+            >
+              {showPin ? (
+                <>
+                  <EyeOff className="size-3.5" aria-hidden="true" />
+                  <span>Ocultar</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="size-3.5" aria-hidden="true" />
+                  <span>Mostrar</span>
+                </>
+              )}
+            </button>
+          </div>
+          <p className="text-[11px] leading-relaxed text-[#8E8E93]">
+            Anote ou copie seu PIN antes de enviar — por segurança, ele é
+            protegido de forma irreversível e não pode ser consultado depois. Em
+            caso de perda, você pode solicitar a redefinição à equipe da ISKRA
+            usando o contato privado informado abaixo.
           </p>
         </div>
       </fieldset>
@@ -516,7 +585,7 @@ export function SendArtworkForm({
           02 · Território de origem da obra
         </legend>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-[110px_1fr_1fr]">
           <label className="space-y-1.5 text-xs">
             <span className="block font-medium text-[#F5F5F7]">Estado *</span>
             <select
@@ -550,7 +619,7 @@ export function SendArtworkForm({
                 setSelectedCitySlug(e.target.value);
                 setSelectedNeighborhoodId("");
               }}
-              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
             >
               <option value="">Selecione</option>
               {citiesForState.map((c) => (
@@ -562,16 +631,20 @@ export function SendArtworkForm({
           </label>
 
           <label className="space-y-1.5 text-xs">
-            <span className="block font-medium text-[#F5F5F7]">Bairro *</span>
+            <span className="block font-medium text-[#F5F5F7]">
+              {isCityOnlyFallback ? "Bairro (opcional)" : "Bairro *"}
+            </span>
             <select
-              required
+              required={!isCityOnlyFallback}
               aria-label="Bairro da obra"
-              disabled={!selectedCitySlug}
+              disabled={!selectedCitySlug || isCityOnlyFallback}
               value={selectedNeighborhoodId}
               onChange={(e) => setSelectedNeighborhoodId(e.target.value)}
-              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
             >
-              <option value="">Selecione</option>
+              <option value="">
+                {isCityOnlyFallback ? "Área Municipal (automático)" : "Selecione"}
+              </option>
               {neighborhoodsForCity.map((nb) => (
                 <option key={nb.id} value={nb.id}>
                   {nb.name}
@@ -580,6 +653,15 @@ export function SendArtworkForm({
             </select>
           </label>
         </div>
+
+        {isCityOnlyFallback ? (
+          <p className="rounded-lg border border-[#D0BD65]/25 bg-[#D0BD65]/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#F5F5F7]/90">
+            <strong>{selectedCityObj?.city_name} ({selectedState})</strong> opera
+            em cobertura municipal — não é necessário escolher bairro. Sua obra
+            será publicada vinculada à cidade e participará normalmente do
+            DOMÍNIO municipal.
+          </p>
+        ) : null}
       </fieldset>
 
       {/* 3. Obra, Imagens (1..3) e Áudio opcional */}

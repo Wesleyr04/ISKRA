@@ -37,3 +37,50 @@ export function isValidSeasonMonth(value: string | null | undefined): value is s
   if (!value) return false;
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
+
+const MONTH_SHORT_PT = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+] as const;
+
+const MONTH_LONG_PT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+] as const;
+
+/**
+ * Converte `YYYY-MM` em formato legível (`Dez 2026` ou `Dezembro de 2026`),
+ * preservando `YYYY-MM` exclusivamente para APIs e query strings.
+ */
+export function formatSeasonMonthLabel(
+  seasonMonth: string,
+  style: "short" | "long" = "short"
+): string {
+  if (!isValidSeasonMonth(seasonMonth)) return seasonMonth;
+  const [yearStr, monthStr] = seasonMonth.split("-");
+  const idx = Number(monthStr) - 1;
+  if (idx < 0 || idx > 11) return seasonMonth;
+  return style === "long"
+    ? `${MONTH_LONG_PT[idx]} de ${yearStr}`
+    : `${MONTH_SHORT_PT[idx]} ${yearStr}`;
+}

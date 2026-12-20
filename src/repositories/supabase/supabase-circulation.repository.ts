@@ -17,6 +17,7 @@ import type {
 } from "@/domain/types/circulation";
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import { getPublicSupabaseEnv } from "@/lib/env";
+import { formatCityDisplayNameFromSlug } from "@/lib/dominio/ranking";
 import type {
   AtomicArtworkCreationParams,
   AtomicArtworkCreationResult,
@@ -294,6 +295,82 @@ export class SupabaseCirculationRepository implements CirculationRepository {
     if (!data) return null;
     const row = data as Neighborhood;
     return { ...row, state_code: row.state_code.trim() };
+  }
+
+  async findOrCreateMunicipalFallbackNeighborhood(input: {
+    readonly stateCode: string;
+    readonly citySlug: string;
+    readonly cityName: string;
+  }): Promise<Neighborhood | null> {
+    // Valida no servidor que o município possui polígono ativo em territory_boundaries
+    const { data: boundary, error: bErr } = await this.client
+      .from("territory_boundaries")
+      .select("id")
+      .eq("territory_type", "city")
+      .eq("state_code", input.stateCode)
+      .eq("city_slug", input.citySlug)
+      .eq("active", true)
+      .maybeSingle();
+
+    if (bErr) throw new Error(bErr.message);
+    if (!boundary) return null;
+
+    const displayCityName =
+      input.cityName.trim() || formatCityDisplayNameFromSlug(input.citySlug);
+
+    const { data, error } = await this.client
+      .from("neighborhoods")
+      .upsert(
+        {
+          state_code: input.stateCode,
+          city_name: displayCityName,
+          city_slug: input.citySlug,
+          name: "Área Municipal",
+          slug: "area-municipal",
+          svg_region_id: null,
+          active: true,
+          display_order: 999,
+        },
+        { onConflict: "state_code,city_slug,slug" }
+      )
+      .select(
+        "id, state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order, created_at"
+      )
+      .single();
+
+    if (error || !data) {
+      throw new Error(
+        error?.message ?? "Não foi possível resolver o território municipal."
+      );
+    }
+    const row = data as Neighborhood;
+    return { ...row, state_code: row.state_code.trim() };
+  }
+
+  async listActiveMunicipalCities(): Promise<
+    Array<{ state_code: string; city_slug: string; city_name: string }>
+  > {
+    const { data, error } = await this.client
+      .from("territory_boundaries")
+      .select("state_code, city_slug")
+      .eq("territory_type", "city")
+      .eq("active", true)
+      .not("city_slug", "is", null)
+      .order("state_code", { ascending: true })
+      .order("city_slug", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return (
+      (data ?? []) as Array<{ state_code: string; city_slug: string | null }>
+    )
+      .filter((r): r is { state_code: string; city_slug: string } =>
+        Boolean(r.city_slug)
+      )
+      .map((r) => ({
+        state_code: r.state_code.trim(),
+        city_slug: r.city_slug,
+        city_name: formatCityDisplayNameFromSlug(r.city_slug),
+      }));
   }
 
   async createUploadSession(input: {

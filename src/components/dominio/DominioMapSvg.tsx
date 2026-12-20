@@ -18,6 +18,8 @@ export interface DominioMapSvgProps {
   month?: string;
   topLeaderLabel?: string | null;
   territorialTotal?: number;
+  /** Códigos de UF que já possuem cobertura municipal detalhada ativa (ex.: SP) */
+  detailedStateCodes?: ReadonlySet<string>;
 }
 
 function getDominioFillOpacity(
@@ -49,6 +51,7 @@ export function DominioMapSvg({
   month = "",
   topLeaderLabel = null,
   territorialTotal = 0,
+  detailedStateCodes,
 }: DominioMapSvgProps) {
   const [hoveredLabel, setHoveredLabel] = React.useState<string | null>(null);
   const isDenseMap = mapDef.regions.length > 18;
@@ -132,9 +135,13 @@ export function DominioMapSvg({
             unlockedIds.has(pathDef.id) ||
             (summary !== undefined && unlockedIds.has(summary.region_key));
 
-          let fill = "#16161B";
+          const hasDetailedCoverage = Boolean(
+            detailedStateCodes?.has(pathDef.id)
+          );
+
+          let fill = "#1A1A22";
           let fillOpacity = 1;
-          let stroke = "rgba(255,255,255,0.14)";
+          let stroke = "rgba(255,255,255,0.28)";
 
           if (mode === "fog_of_war") {
             if (isUnlocked) {
@@ -142,14 +149,19 @@ export function DominioMapSvg({
               fillOpacity = 0.85;
               stroke = "#FFFFFF";
             } else {
-              fill = "#121216";
+              fill = "#14141A";
               fillOpacity = 1;
-              stroke = "rgba(255,255,255,0.08)";
+              stroke = hasDetailedCoverage
+                ? "rgba(208,189,101,0.45)"
+                : "rgba(255,255,255,0.18)";
             }
           } else if (summary?.leader) {
             fill = summary.leader.accent_color;
             fillOpacity = getDominioFillOpacity(summary.intensity_level);
-            stroke = "rgba(255,255,255,0.28)";
+            stroke = "rgba(255,255,255,0.42)";
+          } else if (hasDetailedCoverage) {
+            fill = "#22201A";
+            stroke = "rgba(208,189,101,0.65)";
           }
 
           if (isSelected) {
@@ -166,13 +178,17 @@ export function DominioMapSvg({
               aria-label={`${pathDef.label}${
                 summary?.leader
                   ? ` — líder ${summary.leader.vulgo} (${summary.dominance_pct}%)`
-                  : " — sem atividade no mês"
+                  : hasDetailedCoverage
+                    ? " — cobertura detalhada ativa"
+                    : " — sem atividade no mês"
               }`}
               onMouseEnter={() =>
                 setHoveredLabel(
                   summary?.leader
                     ? `${pathDef.label} · ${summary.leader.vulgo} (${summary.dominance_pct}%)`
-                    : pathDef.label
+                    : hasDetailedCoverage
+                      ? `${pathDef.label} · cobertura detalhada ativa (clique para explorar)`
+                      : pathDef.label
                 )
               }
               onMouseLeave={() => setHoveredLabel(null)}
@@ -190,7 +206,15 @@ export function DominioMapSvg({
                 fill={fill}
                 fillOpacity={fillOpacity}
                 stroke={stroke}
-                strokeWidth={isSelected ? 2.2 : isDenseMap ? 0.75 : 1.1}
+                strokeWidth={
+                  isSelected
+                    ? 2.2
+                    : hasDetailedCoverage
+                      ? 1.5
+                      : isDenseMap
+                        ? 0.85
+                        : 1.2
+                }
                 className="transition-all duration-200 hover:brightness-125"
               />
               {showInlineLabel ? (
@@ -199,20 +223,30 @@ export function DominioMapSvg({
                   y={pathDef.cy}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  className="pointer-events-none fill-[#F5F5F7] font-mono text-[11px] font-medium"
+                  className="pointer-events-none fill-[#F5F5F7] font-mono text-[10px] font-medium"
                   style={{
                     opacity:
                       mode === "fog_of_war"
                         ? isUnlocked
                           ? 1
-                          : 0.35
-                        : summary?.leader
+                          : 0.45
+                        : summary?.leader || hasDetailedCoverage
                           ? 1
-                          : 0.55,
+                          : 0.7,
                   }}
                 >
                   {pathDef.code.length <= 2 ? pathDef.code : pathDef.label}
                 </text>
+              ) : null}
+              {hasDetailedCoverage && !isDenseMap ? (
+                <circle
+                  cx={pathDef.cx + 15}
+                  cy={pathDef.cy - 9}
+                  r={3}
+                  fill="#D0BD65"
+                  aria-hidden="true"
+                  className="pointer-events-none"
+                />
               ) : null}
             </g>
           );

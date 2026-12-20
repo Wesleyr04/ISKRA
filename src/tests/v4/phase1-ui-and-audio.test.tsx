@@ -99,4 +99,40 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     expect(screen.queryByText("Vigília na Barra Funda")).not.toBeInTheDocument();
     expect(screen.getByText("Ecos da Lapa")).toBeInTheDocument();
   });
+
+  it("permite envio em nível municipal em /enviar quando a cidade não tem bairros (ex.: Guaíra/SP) e oferece mostrar/ocultar + copiar PIN", () => {
+    render(
+      <SendArtworkForm
+        neighborhoods={SEED_NEIGHBORHOODS}
+        municipalCities={[
+          { state_code: "SP", city_slug: "guaira", city_name: "Guaíra" },
+          { state_code: "SP", city_slug: "barretos", city_name: "Barretos" },
+        ]}
+        storageSource="preview"
+      />
+    );
+
+    // Seleciona SP -> Guaíra (sem bairros cadastrados)
+    fireEvent.change(screen.getByLabelText("Estado da obra"), {
+      target: { value: "SP" },
+    });
+    fireEvent.change(screen.getByLabelText("Cidade da obra"), {
+      target: { value: "guaira" },
+    });
+
+    const nbSelect = screen.getByLabelText("Bairro da obra") as HTMLSelectElement;
+    expect(nbSelect.required).toBe(false);
+    expect(screen.getByText(/Bairro \(opcional\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/cobertura municipal/i)).toBeInTheDocument();
+
+    // PIN começa oculto (password), revela ao clicar em Gerar PIN forte e oferece Copiar PIN + Ocultar
+    const pinInput = screen.getByLabelText(/PIN/i) as HTMLInputElement;
+    expect(pinInput.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: /gerar pin forte/i }));
+    expect(pinInput.type).toBe("text");
+    expect(pinInput.value.length).toBeGreaterThanOrEqual(8);
+    expect(screen.getByRole("button", { name: /copiar pin/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^ocultar$/i }));
+    expect(pinInput.type).toBe("password");
+  });
 });

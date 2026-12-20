@@ -24,7 +24,7 @@ export default function ExplorePage() {
             as="h1"
             scale="display"
             kicker="Ambiente de descoberta"
-            title="Explorar o universo ISKRA."
+            title="Explorar o universo ISKRA"
             subtitle="Publicações em múltiplos formatos, artistas, projetos culturais, exposições, coleções e referências reunidos por afinidade."
           />
         </Container>
