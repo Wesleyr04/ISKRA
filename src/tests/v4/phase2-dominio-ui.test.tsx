@@ -115,4 +115,95 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
       screen.getByRole("link", { name: /Abrir página da obra diretamente/i })
     ).toHaveAttribute("href", `/obra/${PREVIEW_PUBLIC_ARTWORKS[0].slug}`);
   });
+
+  it("exibe cidades em cobertura municipal (location_scope = 'city', ex.: Guaíra/SP) no seletor da Camada 2 e em modo municipal sem SVG", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const municipalOnlyOverview = computeDominioOverview({
+      month: "2026-12",
+      scope: "city",
+      state: "SP",
+      city: "guaira",
+      scans: [
+        {
+          id: "scan-guaira-1",
+          artwork_id: "art-1",
+          participant_id: "p-guaira",
+          origin_neighborhood_id: SEED_NEIGHBORHOODS[0].id,
+          detected_neighborhood_id: null,
+          detected_city_slug: "guaira",
+          detected_state_code: "SP",
+          location_scope: "city",
+          location_status: "verified",
+          accuracy_meters: 20,
+          season_month: "2026-12",
+          session_hash: "a".repeat(64),
+          counted_for_general_influence: true,
+          counted_for_dominio: true,
+          rejection_reason: null,
+          created_at: "2026-12-18T12:00:00.000Z",
+        },
+      ],
+      participants: [
+        {
+          id: "p-guaira",
+          vulgo: "Brisa do Interior",
+          vulgo_slug: "brisa-do-interior",
+          accent_color: "#D0BD65",
+          status: "active",
+          created_at: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+      neighborhoods: [...SEED_NEIGHBORHOODS],
+      cityMaps: [...DEFAULT_CITY_MAPS],
+      cityBoundaries: [
+        { state_code: "SP", city_slug: "guaira" },
+        { state_code: "SP", city_slug: "barretos" },
+        { state_code: "SP", city_slug: "colina" },
+        { state_code: "SP", city_slug: "franca" },
+      ],
+      source: "preview",
+    });
+
+    expect(municipalOnlyOverview.has_active_svg_map).toBe(false);
+    expect(municipalOnlyOverview.regions).toHaveLength(0);
+    expect(municipalOnlyOverview.rankings).toHaveLength(1);
+    expect(
+      municipalOnlyOverview.municipal_cities?.some(
+        (c) => c.city_slug === "guaira" && c.coverage === "city_only"
+      )
+    ).toBe(true);
+
+    render(
+      <DominioClient
+        initialOverview={municipalOnlyOverview}
+        initialPassport={{
+          month: "2026-12",
+          unlocked_state_codes: ["SP"],
+          unlocked_neighborhood_ids: [],
+          states_unlocked_count: 1,
+          total_states: 27,
+          neighborhoods_unlocked_count: 0,
+          source: "preview",
+        }}
+        availableMonths={["2026-12"]}
+        neighborhoods={SEED_NEIGHBORHOODS}
+      />
+    );
+
+    const citySelect = screen.getByLabelText("Selecionar cidade na Camada 2");
+    expect(citySelect).toHaveValue("SP:guaira");
+    expect(screen.getByRole("option", { name: "Guaíra (SP) · Municipal" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Barretos (SP) · Municipal" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Colina (SP) · Municipal" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Franca (SP) · Municipal" })).toBeInTheDocument();
+
+    expect(screen.getByText(/Cobertura municipal \(Guaíra \/ SP\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Modo Municipal · Sem SVG/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Brisa do Interior").length).toBeGreaterThanOrEqual(1);
+    // Não deve tentar buscar nenhum SVG inexistente
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fetchSpy.mockRestore();
+  });
 });

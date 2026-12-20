@@ -240,12 +240,16 @@ export class DominioService {
     }
 
     const month = parsed.data.month ?? getSaoPauloSeasonMonth();
-    const [scans, participants, neighborhoods, cityMaps] = await Promise.all([
-      this.deps.repository.listScansBySeasonMonth(month),
-      this.deps.repository.listAllParticipantsPublic(),
-      this.deps.repository.listAllNeighborhoods(),
-      this.deps.repository.listAllCityMaps(),
-    ]);
+    const [scans, participants, neighborhoods, cityMaps, cityBoundaries] =
+      await Promise.all([
+        this.deps.repository.listScansBySeasonMonth(month),
+        this.deps.repository.listAllParticipantsPublic(),
+        this.deps.repository.listAllNeighborhoods(),
+        this.deps.repository.listAllCityMaps(),
+        this.deps.repository.listActiveCityBoundaries
+          ? this.deps.repository.listActiveCityBoundaries()
+          : Promise.resolve([]),
+      ]);
 
     return computeDominioOverview({
       month,
@@ -256,6 +260,7 @@ export class DominioService {
       participants,
       neighborhoods,
       cityMaps,
+      cityBoundaries,
       source: this.deps.source,
     });
   }

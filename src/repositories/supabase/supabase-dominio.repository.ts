@@ -288,6 +288,27 @@ export class SupabaseDominioRepository implements DominioRepository {
     }));
   }
 
+  async listActiveCityBoundaries(): Promise<
+    Array<{ state_code: string; city_slug: string }>
+  > {
+    const { data, error } = await this.client
+      .from("territory_boundaries")
+      .select("state_code, city_slug")
+      .eq("territory_type", "city")
+      .eq("active", true)
+      .not("city_slug", "is", null)
+      .order("state_code", { ascending: true })
+      .order("city_slug", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Array<{ state_code: string; city_slug: string | null }>)
+      .filter((r): r is { state_code: string; city_slug: string } => Boolean(r.city_slug))
+      .map((r) => ({
+        state_code: r.state_code.trim(),
+        city_slug: r.city_slug,
+      }));
+  }
+
   async listUnlockedTerritoriesForSession(params: {
     sessionHash: string;
     month: string;

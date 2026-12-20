@@ -105,6 +105,13 @@ export interface DominioExpansionSummary {
   };
 }
 
+export interface DominioCityCatalogEntry {
+  readonly state_code: string;
+  readonly city_slug: string;
+  readonly city_name: string;
+  readonly coverage: "svg_map" | "neighborhoods" | "city_only";
+}
+
 export interface DominioOverviewResponse {
   readonly month: string;
   readonly scope: "br" | "city";
@@ -113,6 +120,7 @@ export interface DominioOverviewResponse {
   readonly has_active_svg_map: boolean;
   readonly city_map: CityMap | null;
   readonly active_city_maps: readonly CityMap[];
+  readonly municipal_cities?: readonly DominioCityCatalogEntry[];
   readonly rankings: readonly DominioRankingEntry[];
   readonly regions: readonly DominioRegionSummary[];
   readonly influence_summary: DominioInfluenceSummary;

@@ -50,6 +50,9 @@ export interface DominioRepository {
   listAllParticipantsPublic(): Promise<Participant[]>;
   listAllNeighborhoods(): Promise<Neighborhood[]>;
   listAllCityMaps(): Promise<CityMap[]>;
+  listActiveCityBoundaries?(): Promise<
+    Array<{ state_code: string; city_slug: string }>
+  >;
 
   listUnlockedTerritoriesForSession(params: {
     sessionHash: string;

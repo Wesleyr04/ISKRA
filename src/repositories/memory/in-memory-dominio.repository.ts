@@ -533,6 +533,20 @@ export class InMemoryDominioRepository implements DominioRepository {
     return [...this.cityMaps];
   }
 
+  async listActiveCityBoundaries(): Promise<
+    Array<{ state_code: string; city_slug: string }>
+  > {
+    return this.boundaries
+      .filter(
+        (b): b is GeoPolygonBoundary & { city_slug: string } =>
+          b.territory_type === "city" && b.active && Boolean(b.city_slug)
+      )
+      .map((b) => ({
+        state_code: b.state_code,
+        city_slug: b.city_slug,
+      }));
+  }
+
   async listUnlockedTerritoriesForSession(params: {
     sessionHash: string;
     month: string;

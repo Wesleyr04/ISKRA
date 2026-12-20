@@ -1,5 +1,6 @@
 import type { CityMap, Neighborhood, Participant } from "@/domain/types/circulation";
 import type {
+  DominioCityCatalogEntry,
   DominioExpansionSummary,
   DominioInfluenceSummary,
   DominioOverviewResponse,
@@ -90,6 +91,58 @@ function resolveIntensityLevel(
   return "contested";
 }
 
+const CITY_DISPLAY_OVERRIDES: Record<string, string> = {
+  guaira: "Guaíra",
+  "ribeirao-preto": "Ribeirão Preto",
+  "sao-paulo": "São Paulo",
+  "sao-bernardo-do-campo": "São Bernardo do Campo",
+  "sao-caetano-do-sul": "São Caetano do Sul",
+  "sao-jose-dos-campos": "São José dos Campos",
+  "sao-jose-do-rio-preto": "São José do Rio Preto",
+  "sao-sebastiao": "São Sebastião",
+  "sao-vicente": "São Vicente",
+  "sao-carlos": "São Carlos",
+  "sao-manuel": "São Manuel",
+  "santo-andre": "Santo André",
+  "braganca-paulista": "Bragança Paulista",
+  "ribeirao-pires": "Ribeirão Pires",
+  "hortolandia": "Hortolândia",
+  "paulinia": "Paulínia",
+  "guaruja": "Guarujá",
+  "guaratingueta": "Guaratinguetá",
+  "itanhaem": "Itanhaém",
+  "itarare": "Itararé",
+  "jundiai": "Jundiaí",
+  "maua": "Mauá",
+  "mongagua": "Mongaguá",
+  "sumare": "Sumaré",
+  "tambau": "Tambaú",
+  "tatui": "Tatuí",
+  "taubate": "Taubaté",
+  "cubatao": "Cubatão",
+  "marilia": "Marília",
+  "aracatuba": "Araçatuba",
+  "assis": "Assis",
+  "barretos": "Barretos",
+  "colina": "Colina",
+  "franca": "Franca",
+};
+
+const LOWER_CONNECTORS = new Set(["da", "das", "de", "do", "dos", "e"]);
+
+export function formatCityDisplayNameFromSlug(citySlug: string): string {
+  const override = CITY_DISPLAY_OVERRIDES[citySlug];
+  if (override) return override;
+  return citySlug
+    .split("-")
+    .filter(Boolean)
+    .map((word, idx) => {
+      if (idx > 0 && LOWER_CONNECTORS.has(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+}
+
 export function computeDominioOverview(params: {
   month: string;
   scope: "br" | "city";
@@ -99,10 +152,19 @@ export function computeDominioOverview(params: {
   participants: readonly Participant[];
   neighborhoods: readonly Neighborhood[];
   cityMaps: readonly CityMap[];
+  cityBoundaries?: readonly { state_code: string; city_slug: string }[];
   source: "supabase" | "preview";
 }): DominioOverviewResponse {
-  const { month, scope, scans, participants, neighborhoods, cityMaps, source } =
-    params;
+  const {
+    month,
+    scope,
+    scans,
+    participants,
+    neighborhoods,
+    cityMaps,
+    cityBoundaries = [],
+    source,
+  } = params;
   const targetState = params.state?.toUpperCase() ?? null;
   const targetCity = params.city ?? null;
 
@@ -273,6 +335,63 @@ export function computeDominioOverview(params: {
         ) ?? null
       : null;
 
+  // Catálogo unificado da Camada 2: mapas SVG ativos + cidades com bairros + cidades com limite municipal ativo ou scans `city`
+  const cityCatalogMap = new Map<string, DominioCityCatalogEntry>();
+  for (const nb of neighborhoods) {
+    const key = `${nb.state_code}:${nb.city_slug}`;
+    if (!cityCatalogMap.has(key)) {
+      cityCatalogMap.set(key, {
+        state_code: nb.state_code,
+        city_slug: nb.city_slug,
+        city_name: nb.city_name,
+        coverage: "neighborhoods",
+      });
+    }
+  }
+  for (const cm of activeCityMaps) {
+    const key = `${cm.state_code}:${cm.city_slug}`;
+    cityCatalogMap.set(key, {
+      state_code: cm.state_code,
+      city_slug: cm.city_slug,
+      city_name: cm.city_name,
+      coverage: "svg_map",
+    });
+  }
+  for (const b of cityBoundaries) {
+    const key = `${b.state_code}:${b.city_slug}`;
+    if (!cityCatalogMap.has(key)) {
+      cityCatalogMap.set(key, {
+        state_code: b.state_code,
+        city_slug: b.city_slug,
+        city_name: formatCityDisplayNameFromSlug(b.city_slug),
+        coverage: "city_only",
+      });
+    }
+  }
+  for (const s of monthValidScans) {
+    if (
+      s.counted_for_dominio &&
+      s.detected_state_code &&
+      s.detected_city_slug
+    ) {
+      const key = `${s.detected_state_code}:${s.detected_city_slug}`;
+      if (!cityCatalogMap.has(key)) {
+        cityCatalogMap.set(key, {
+          state_code: s.detected_state_code,
+          city_slug: s.detected_city_slug,
+          city_name: formatCityDisplayNameFromSlug(s.detected_city_slug),
+          coverage: "city_only",
+        });
+      }
+    }
+  }
+
+  const municipalCities = Array.from(cityCatalogMap.values()).sort((a, b) => {
+    const ufCmp = a.state_code.localeCompare(b.state_code);
+    if (ufCmp !== 0) return ufCmp;
+    return a.city_name.localeCompare(b.city_name, "pt-BR");
+  });
+
   return {
     month,
     scope,
@@ -281,6 +400,7 @@ export function computeDominioOverview(params: {
     has_active_svg_map: scope === "br" ? true : matchedCityMap !== null,
     city_map: matchedCityMap,
     active_city_maps: activeCityMaps,
+    municipal_cities: municipalCities,
     rankings,
     regions,
     influence_summary: influenceSummary,
