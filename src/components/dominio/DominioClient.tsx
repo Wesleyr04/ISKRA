@@ -11,6 +11,9 @@ import type {
 import {
   BRAZIL_NATIONAL_SVG_MAP,
   getMunicipalSvgMap,
+  isSafeMunicipalSvgAssetPath,
+  loadMunicipalSvgMapByAssetPath,
+  type VectorMapDefinition,
 } from "@/lib/dominio/svg-maps";
 import { cn } from "@/lib/utils";
 import { DominioMapSvg } from "./DominioMapSvg";
@@ -106,10 +109,56 @@ export function DominioClient({
     return s;
   }, [passport]);
 
-  const activeMunicipalSvg = React.useMemo(() => {
+  const [loadedMunicipalSvg, setLoadedMunicipalSvg] = React.useState<{
+    assetPath: string;
+    map: VectorMapDefinition;
+  } | null>(null);
+
+  const inlineMunicipalSvg = React.useMemo(() => {
     if (overview.scope !== "city" || !overview.has_active_svg_map) return null;
     return getMunicipalSvgMap(overview.state, overview.city);
   }, [overview.city, overview.has_active_svg_map, overview.scope, overview.state]);
+
+  const activeCityMapAssetPath = React.useMemo(() => {
+    if (overview.scope !== "city" || !overview.has_active_svg_map) return null;
+    const found = overview.active_city_maps.find(
+      (m) =>
+        m.state_code === overview.state &&
+        m.city_slug === overview.city &&
+        m.map_active
+    );
+    return found?.svg_asset_path ?? null;
+  }, [
+    overview.active_city_maps,
+    overview.city,
+    overview.has_active_svg_map,
+    overview.scope,
+    overview.state,
+  ]);
+
+  React.useEffect(() => {
+    let active = true;
+    const targetPath = activeCityMapAssetPath;
+    if (inlineMunicipalSvg || !isSafeMunicipalSvgAssetPath(targetPath)) {
+      return;
+    }
+    void loadMunicipalSvgMapByAssetPath(targetPath!).then((loaded) => {
+      if (active && loaded && targetPath) {
+        setLoadedMunicipalSvg({ assetPath: targetPath, map: loaded });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeCityMapAssetPath, inlineMunicipalSvg]);
+
+  const activeMunicipalSvg =
+    inlineMunicipalSvg ??
+    (loadedMunicipalSvg &&
+    loadedMunicipalSvg.assetPath === activeCityMapAssetPath
+      ? loadedMunicipalSvg.map
+      : null);
+  const topLeaderLabel = overview.rankings[0]?.vulgo ?? null;
 
   const selectedRegionSummary = React.useMemo(
     () =>
@@ -328,6 +377,9 @@ export function DominioClient({
               unlockedIds={unlockedSet}
               selectedRegionId={selectedRegionKey}
               onSelectRegion={setSelectedRegionKey}
+              month={overview.month}
+              topLeaderLabel={topLeaderLabel}
+              territorialTotal={overview.influence_summary.territorial_influence}
             />
           ) : activeMunicipalSvg ? (
             <DominioMapSvg
@@ -337,6 +389,9 @@ export function DominioClient({
               unlockedIds={unlockedSet}
               selectedRegionId={selectedRegionKey}
               onSelectRegion={setSelectedRegionKey}
+              month={overview.month}
+              topLeaderLabel={topLeaderLabel}
+              territorialTotal={overview.influence_summary.territorial_influence}
             />
           ) : (
             /* Fallback oficial em lista para cidades sem mapa SVG ativo (Seção 6.11 / Teste 31) */

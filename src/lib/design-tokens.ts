@@ -72,6 +72,11 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
     description: "Mapa territorial em 2 camadas, rankings e expansão",
   },
   {
+    label: "Prints",
+    href: "/prints",
+    description: "Obras com tiragem de print habilitada pela curadoria",
+  },
+  {
     label: "Explorar",
     href: "/explorar",
     description: "Busca, formatos, artistas, projetos e referências",

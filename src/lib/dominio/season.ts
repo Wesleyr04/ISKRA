@@ -32,3 +32,8 @@ export function listRecentSeasonMonths(count = 6, now: Date = new Date()): strin
 
   return months;
 }
+
+export function isValidSeasonMonth(value: string | null | undefined): value is string {
+  if (!value) return false;
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}

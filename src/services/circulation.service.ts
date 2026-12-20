@@ -935,3 +935,17 @@ export async function getPublicParticipantBySlug(vulgoSlug: string): Promise<{
   const profile = await repo.findParticipantProfileBySlug(vulgoSlug);
   return { source: "supabase", profile };
 }
+
+/**
+ * Catálogo público de prints (Seção 10):
+ * Retorna exclusivamente obras publicadas com `print_available = true`.
+ * Sem checkout nem gateway de pagamento nesta etapa.
+ */
+export async function getPublicPrintsCatalog(): Promise<{
+  source: "supabase" | "preview";
+  prints: PublicArtworkDTO[];
+}> {
+  const { source, artworks } = await listPublicArtworks({ limit: 100 });
+  const prints = artworks.filter((a) => a.print?.available === true);
+  return { source, prints };
+}

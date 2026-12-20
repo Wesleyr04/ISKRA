@@ -1,8 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { Download } from "lucide-react";
 import type { DominioRegionSummary } from "@/domain/types/dominio";
-import type { VectorMapDefinition } from "@/lib/dominio/svg-maps";
+import {
+  buildShareableDominioCardSvg,
+  type VectorMapDefinition,
+} from "@/lib/dominio/svg-maps";
 
 export interface DominioMapSvgProps {
   mapDef: VectorMapDefinition;
@@ -11,6 +15,9 @@ export interface DominioMapSvgProps {
   unlockedIds: ReadonlySet<string>;
   selectedRegionId: string | null;
   onSelectRegion: (regionId: string) => void;
+  month?: string;
+  topLeaderLabel?: string | null;
+  territorialTotal?: number;
 }
 
 function getDominioFillOpacity(
@@ -39,7 +46,13 @@ export function DominioMapSvg({
   unlockedIds,
   selectedRegionId,
   onSelectRegion,
+  month = "",
+  topLeaderLabel = null,
+  territorialTotal = 0,
 }: DominioMapSvgProps) {
+  const [hoveredLabel, setHoveredLabel] = React.useState<string | null>(null);
+  const isDenseMap = mapDef.regions.length > 18;
+
   const regionBySvgId = React.useMemo(() => {
     const map = new Map<string, DominioRegionSummary>();
     for (const r of regions) {
@@ -51,17 +64,56 @@ export function DominioMapSvg({
     return map;
   }, [regions]);
 
+  const handleExportCardSvg = () => {
+    const svgContent = buildShareableDominioCardSvg({
+      mapDef,
+      regions,
+      mode,
+      unlockedIds,
+      month: month || "atual",
+      topLeaderLabel,
+      territorialTotal,
+    });
+    const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeKey = mapDef.key.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase();
+    link.href = url;
+    link.download = `iskra-dominio-${safeKey}-${month || "card"}.svg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0B0E] p-4 sm:p-6">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] tracking-[0.14em] text-[#8E8E93] uppercase">
-          {mapDef.title}
-        </span>
-        <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
-          {mode === "fog_of_war"
-            ? "Modo Meu Mapa (Névoa de Guerra)"
-            : "Cor = Vulgo Líder · Opacidade = % Domínio"}
-        </span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="block truncate font-mono text-[11px] tracking-[0.14em] text-[#8E8E93] uppercase">
+            {mapDef.title}
+          </span>
+          {hoveredLabel ? (
+            <span className="font-mono text-[11px] text-[#F5F5F7]">
+              {hoveredLabel}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
+            {mode === "fog_of_war"
+              ? "Modo Meu Mapa (Névoa de Guerra)"
+              : "Cor = Vulgo Líder · Opacidade = % Domínio"}
+          </span>
+          <button
+            type="button"
+            onClick={handleExportCardSvg}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#111113] px-2.5 py-1 font-mono text-[10px] tracking-[0.12em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 cursor-pointer"
+          >
+            <Download className="size-3" aria-hidden="true" />
+            <span>Exportar Card SVG</span>
+          </button>
+        </div>
       </div>
 
       <svg
@@ -104,6 +156,8 @@ export function DominioMapSvg({
             stroke = "#FFFFFF";
           }
 
+          const showInlineLabel = !isDenseMap || isSelected;
+
           return (
             <g
               key={pathDef.id}
@@ -114,6 +168,14 @@ export function DominioMapSvg({
                   ? ` — líder ${summary.leader.vulgo} (${summary.dominance_pct}%)`
                   : " — sem atividade no mês"
               }`}
+              onMouseEnter={() =>
+                setHoveredLabel(
+                  summary?.leader
+                    ? `${pathDef.label} · ${summary.leader.vulgo} (${summary.dominance_pct}%)`
+                    : pathDef.label
+                )
+              }
+              onMouseLeave={() => setHoveredLabel(null)}
               onClick={() => onSelectRegion(summary?.region_key ?? pathDef.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -128,28 +190,30 @@ export function DominioMapSvg({
                 fill={fill}
                 fillOpacity={fillOpacity}
                 stroke={stroke}
-                strokeWidth={isSelected ? 2.4 : 1.1}
+                strokeWidth={isSelected ? 2.2 : isDenseMap ? 0.75 : 1.1}
                 className="transition-all duration-200 hover:brightness-125"
               />
-              <text
-                x={pathDef.cx}
-                y={pathDef.cy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="pointer-events-none fill-[#F5F5F7] font-mono text-[11px] font-medium"
-                style={{
-                  opacity:
-                    mode === "fog_of_war"
-                      ? isUnlocked
-                        ? 1
-                        : 0.35
-                      : summary?.leader
-                        ? 1
-                        : 0.55,
-                }}
-              >
-                {pathDef.code.length <= 2 ? pathDef.code : pathDef.label}
-              </text>
+              {showInlineLabel ? (
+                <text
+                  x={pathDef.cx}
+                  y={pathDef.cy}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className="pointer-events-none fill-[#F5F5F7] font-mono text-[11px] font-medium"
+                  style={{
+                    opacity:
+                      mode === "fog_of_war"
+                        ? isUnlocked
+                          ? 1
+                          : 0.35
+                        : summary?.leader
+                          ? 1
+                          : 0.55,
+                  }}
+                >
+                  {pathDef.code.length <= 2 ? pathDef.code : pathDef.label}
+                </text>
+              ) : null}
             </g>
           );
         })}

@@ -2,6 +2,10 @@ export type AppRole = "admin" | "editor";
 
 export type AdminModule =
   | "dashboard"
+  | "artworks_v4"
+  | "participants_v4"
+  | "territories_v4"
+  | "metrics_v4"
   | "editorial"
   | "notes"
   | "artists"
@@ -11,6 +15,10 @@ export type AdminModule =
 
 const MODULE_ROLES: Record<AdminModule, readonly AppRole[]> = {
   dashboard: ["admin", "editor"],
+  artworks_v4: ["admin", "editor"],
+  participants_v4: ["admin"],
+  territories_v4: ["admin"],
+  metrics_v4: ["admin", "editor"],
   editorial: ["admin", "editor"],
   notes: ["admin", "editor"],
   artists: ["admin", "editor"],

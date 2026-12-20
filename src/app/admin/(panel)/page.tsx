@@ -1,84 +1,77 @@
-import Link from "next/link";
-import { Badge, Divider } from "@/components/ui";
-import { adminService } from "@/services/admin.service";
+import * as React from "react";
+import { connection } from "next/server";
+import {
+  AdminV4Console,
+  type AdminV4Tab,
+} from "@/components/admin/AdminV4Console";
+import { requireStaffRole } from "@/services/auth.service";
+import { createProductionAdminV4Service } from "@/services/admin-v4.service";
+import {
+  getSaoPauloSeasonMonth,
+  listRecentSeasonMonths,
+} from "@/lib/dominio/season";
+import type { AdminV4OverviewDTO } from "@/domain/types/admin-v4";
 
-export default async function AdminDashboardPage() {
-  const { dataSource, metrics } = await adminService.getDashboardOverview();
+const VALID_TABS = new Set<AdminV4Tab>([
+  "obras",
+  "participantes",
+  "territorios",
+  "metricas",
+]);
 
-  const cards = [
-    { label: "Publicações ativas", value: metrics.publishedPosts, href: "/admin/publicacoes" },
-    { label: "Rascunhos", value: metrics.draftPosts, href: "/admin/publicacoes" },
-    { label: "Agendadas", value: metrics.scheduledPosts, href: "/admin/publicacoes" },
-    { label: "Notas editoriais", value: metrics.editorialNotes, href: "/admin/notas" },
-    { label: "Obras cadastradas", value: metrics.artworks, href: "/galeria" },
-    { label: "Artistas & Projetos", value: metrics.artists + metrics.projects, href: "/admin/artistas" },
-    { label: "Submissões pendentes", value: metrics.pendingSubmissions, href: "/admin/moderacao" },
-    { label: "Comentários pendentes", value: metrics.pendingComments, href: "/admin/moderacao" },
-  ];
+function buildEmptyOverview(): AdminV4OverviewDTO {
+  const month = getSaoPauloSeasonMonth();
+  return {
+    data_source: "memory",
+    month,
+    available_months: listRecentSeasonMonths(12),
+    metrics: {
+      month,
+      artworks_by_status: { pending: 0, published: 0, hidden: 0, deleted: 0 },
+      prints_available_count: 0,
+      participants_active: 0,
+      participants_restricted: 0,
+      active_neighborhoods: 0,
+      inactive_neighborhoods: 0,
+      active_city_maps: 0,
+      active_boundaries: 0,
+      scans_total_events: 0,
+      scans_counted_general: 0,
+      scans_counted_territorial: 0,
+      scans_non_localized_general: 0,
+      scans_rejected_or_duplicate: 0,
+      localization_rate_pct: 0,
+    },
+    artworks: [],
+    participants: [],
+    neighborhoods: [],
+    city_maps: [],
+    audit_logs: [],
+  };
+}
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; month?: string }>;
+}) {
+  await connection();
+  const staff = await requireStaffRole(["admin", "editor"]);
+  const sp = await searchParams;
+  const tabParam = sp?.tab as AdminV4Tab | undefined;
+  const initialTab: AdminV4Tab =
+    tabParam && VALID_TABS.has(tabParam) ? tabParam : "obras";
+
+  const service = createProductionAdminV4Service();
+  const initialOverview = service
+    ? await service.getOverview(sp?.month ?? null)
+    : buildEmptyOverview();
 
   return (
-    <div className="space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-charcoal/25 pb-6">
-        <div>
-          <p className="type-meta text-oxide">Painel Administrativo ISKRA</p>
-          <h1 className="mt-1 font-serif text-4xl text-charcoal">Dashboard</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Badge variant={dataSource === "supabase" ? "dark" : "oxide"}>
-            {dataSource === "supabase"
-              ? "Supabase conectado"
-              : "Aguardando Supabase exclusivo"}
-          </Badge>
-          <Link
-            href="/admin/publicacoes/nova"
-            className="border border-charcoal bg-charcoal px-4 py-2 font-tech text-[11px] font-medium tracking-[0.14em] text-spark uppercase transition-colors hover:bg-oxide hover:border-oxide hover:text-paper"
-          >
-            + Nova publicação
-          </Link>
-        </div>
-      </header>
-
-      <section aria-label="Resumo operacional" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <Link
-            key={card.label}
-            href={card.href}
-            className="border border-stone bg-surface-elevated p-5 transition-colors hover:border-charcoal"
-          >
-            <p className="font-tech text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-              {card.label}
-            </p>
-            <p className="mt-3 font-serif text-4xl text-charcoal tabular-nums">
-              {card.value}
-            </p>
-          </Link>
-        ))}
-      </section>
-
-      <section className="space-y-4">
-        <Divider label="Ações rápidas" />
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/admin/publicacoes/nova"
-            className="border border-charcoal px-4 py-2.5 font-tech text-[11px] tracking-[0.14em] text-charcoal uppercase hover:bg-charcoal hover:text-paper"
-          >
-            Criar publicação editorial
-          </Link>
-          <Link
-            href="/admin/notas"
-            className="border border-stone px-4 py-2.5 font-tech text-[11px] tracking-[0.14em] text-charcoal uppercase hover:border-charcoal"
-          >
-            Registrar nota editorial
-          </Link>
-          <Link
-            href="/admin/moderacao"
-            className="border border-stone px-4 py-2.5 font-tech text-[11px] tracking-[0.14em] text-charcoal uppercase hover:border-charcoal"
-          >
-            Abrir fila de moderação
-          </Link>
-        </div>
-      </section>
-    </div>
+    <AdminV4Console
+      initialOverview={initialOverview}
+      staff={staff}
+      initialTab={initialTab}
+    />
   );
 }
