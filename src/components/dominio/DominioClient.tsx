@@ -1,0 +1,545 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Compass, Eye, Globe2, Layers, List, MapPin, Trophy } from "lucide-react";
+import type { Neighborhood } from "@/domain/types/circulation";
+import type {
+  DominioOverviewResponse,
+  VisitorPassportResponse,
+} from "@/domain/types/dominio";
+import {
+  BRAZIL_NATIONAL_SVG_MAP,
+  getMunicipalSvgMap,
+} from "@/lib/dominio/svg-maps";
+import { cn } from "@/lib/utils";
+import { DominioMapSvg } from "./DominioMapSvg";
+
+export interface DominioClientProps {
+  initialOverview: DominioOverviewResponse;
+  initialPassport: VisitorPassportResponse;
+  availableMonths: readonly string[];
+  neighborhoods: readonly Neighborhood[];
+}
+
+export function DominioClient({
+  initialOverview,
+  initialPassport,
+  availableMonths,
+  neighborhoods,
+}: DominioClientProps) {
+  const [overview, setOverview] =
+    React.useState<DominioOverviewResponse>(initialOverview);
+  const [passport, setPassport] =
+    React.useState<VisitorPassportResponse>(initialPassport);
+  const [mapMode, setMapMode] = React.useState<"dominio" | "fog_of_war">(
+    "dominio"
+  );
+  const [selectedRegionKey, setSelectedRegionKey] = React.useState<
+    string | null
+  >(null);
+  const [loading, setLoading] = React.useState(false);
+
+  // Lista única de cidades disponíveis (com ou sem mapa SVG ativo)
+  const citiesCatalog = React.useMemo(() => {
+    const map = new Map<
+      string,
+      { state_code: string; city_slug: string; city_name: string }
+    >();
+    for (const n of neighborhoods) {
+      map.set(`${n.state_code}:${n.city_slug}`, {
+        state_code: n.state_code,
+        city_slug: n.city_slug,
+        city_name: n.city_name,
+      });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      `${a.state_code}-${a.city_name}`.localeCompare(
+        `${b.state_code}-${b.city_name}`
+      )
+    );
+  }, [neighborhoods]);
+
+  const loadDominioState = React.useCallback(
+    async (params: {
+      month: string;
+      scope: "br" | "city";
+      state?: string | null;
+      city?: string | null;
+    }) => {
+      setLoading(true);
+      try {
+        const qs = new URLSearchParams({
+          month: params.month,
+          scope: params.scope,
+        });
+        if (params.state) qs.set("state", params.state);
+        if (params.city) qs.set("city", params.city);
+
+        const [ovRes, meRes] = await Promise.all([
+          fetch(`/api/dominio?${qs.toString()}`, { cache: "no-store" }),
+          fetch(`/api/dominio/me?month=${encodeURIComponent(params.month)}`, {
+            cache: "no-store",
+          }),
+        ]);
+
+        if (ovRes.ok) {
+          const nextOv = (await ovRes.json()) as DominioOverviewResponse;
+          setOverview(nextOv);
+          setSelectedRegionKey(null);
+        }
+        if (meRes.ok) {
+          const nextMe = (await meRes.json()) as VisitorPassportResponse;
+          setPassport(nextMe);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  const unlockedSet = React.useMemo(() => {
+    const s = new Set<string>();
+    for (const st of passport.unlocked_state_codes) s.add(st);
+    for (const nbId of passport.unlocked_neighborhood_ids) s.add(nbId);
+    return s;
+  }, [passport]);
+
+  const activeMunicipalSvg = React.useMemo(() => {
+    if (overview.scope !== "city" || !overview.has_active_svg_map) return null;
+    return getMunicipalSvgMap(overview.state, overview.city);
+  }, [overview.city, overview.has_active_svg_map, overview.scope, overview.state]);
+
+  const selectedRegionSummary = React.useMemo(
+    () =>
+      overview.regions.find(
+        (r) =>
+          r.region_key === selectedRegionKey ||
+          r.svg_region_id === selectedRegionKey
+      ) ?? null,
+    [overview.regions, selectedRegionKey]
+  );
+
+  const handleSelectCityValue = (composite: string) => {
+    if (!composite) {
+      void loadDominioState({ month: overview.month, scope: "br" });
+      return;
+    }
+    const [uf, citySlug] = composite.split(":");
+    void loadDominioState({
+      month: overview.month,
+      scope: "city",
+      state: uf,
+      city: citySlug,
+    });
+  };
+
+  const currentCityValue =
+    overview.scope === "city" && overview.state && overview.city
+      ? `${overview.state}:${overview.city}`
+      : "";
+
+  const totalCityRegions =
+    overview.scope === "city" ? overview.regions.length : 0;
+
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12 space-y-8">
+      {/* Cabeçalho + Controles de Temporada, Camada e Modo Meu Mapa */}
+      <header className="flex flex-col gap-5 border-b border-white/[0.08] pb-7 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl space-y-2">
+          <p className="font-mono text-[11px] tracking-[0.2em] text-[#D0BD65] uppercase">
+            DOMÍNIO &amp; EXPANSÃO · Temporada {overview.month}
+          </p>
+          <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
+            Disputa territorial em tempo real
+          </h1>
+          <p className="text-sm leading-relaxed text-[#8E8E93]">
+            O mapa e o ranking territorial contabilizam exclusivamente acessos
+            válidos a QR Codes com localização verificada pelo servidor.
+            Interações sem GPS permanecem visíveis separadamente como influência
+            geral não localizada.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Temporada YYYY-MM */}
+          <select
+            aria-label="Selecionar temporada mensal"
+            value={overview.month}
+            onChange={(e) =>
+              void loadDominioState({
+                month: e.target.value,
+                scope: overview.scope,
+                state: overview.state,
+                city: overview.city,
+              })
+            }
+            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+          >
+            {availableMonths.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+
+          {/* Alternar Camada 1 (Brasil) / Camada 2 (Municipal) */}
+          <button
+            type="button"
+            onClick={() =>
+              void loadDominioState({ month: overview.month, scope: "br" })
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-mono text-xs uppercase transition-colors cursor-pointer",
+              overview.scope === "br"
+                ? "bg-white text-[#09090B] font-medium"
+                : "border border-white/15 bg-[#111113] text-[#F5F5F7]/80 hover:border-white/40"
+            )}
+          >
+            <Globe2 className="size-3.5" aria-hidden="true" />
+            <span>Brasil</span>
+          </button>
+
+          <select
+            aria-label="Selecionar cidade na Camada 2"
+            value={currentCityValue}
+            onChange={(e) => handleSelectCityValue(e.target.value)}
+            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+          >
+            <option value="">Camada 2: Cidade / Bairros</option>
+            {citiesCatalog.map((c) => {
+              const hasSvg = overview.active_city_maps.some(
+                (m) =>
+                  m.state_code === c.state_code && m.city_slug === c.city_slug
+              );
+              return (
+                <option
+                  key={`${c.state_code}:${c.city_slug}`}
+                  value={`${c.state_code}:${c.city_slug}`}
+                >
+                  {c.city_name} ({c.state_code}){hasSvg ? " · Mapa SVG" : " · Lista"}
+                </option>
+              );
+            })}
+          </select>
+
+          {/* Alternar DOMÍNIO vs. Meu Mapa (Névoa de Guerra) */}
+          <button
+            type="button"
+            onClick={() =>
+              setMapMode((prev) =>
+                prev === "dominio" ? "fog_of_war" : "dominio"
+              )
+            }
+            aria-pressed={mapMode === "fog_of_war"}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-mono text-xs uppercase transition-colors cursor-pointer",
+              mapMode === "fog_of_war"
+                ? "bg-[#D0BD65] text-[#09090B] font-medium"
+                : "border border-white/15 bg-[#111113] text-[#F5F5F7]/80 hover:border-white/40"
+            )}
+          >
+            <Eye className="size-3.5" aria-hidden="true" />
+            <span>Meu Mapa</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Indicadores Oficiais: Influência Geral (sem soma dupla), Não Localizada, DOMÍNIO, EXPANSÃO e Passaporte */}
+      <section
+        aria-label="Métricas de influência, expansão e circulação"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1">
+          <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+            Força Territorial (DOMÍNIO)
+          </p>
+          <p className="font-serif text-3xl text-[#F5F5F7]">
+            {overview.influence_summary.territorial_influence}
+          </p>
+          <p className="font-mono text-[11px] text-[#8E8E93]">
+            Eventos com território validado
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1">
+          <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+            Influência Geral (Total)
+          </p>
+          <p className="font-serif text-3xl text-[#F5F5F7]">
+            {overview.influence_summary.total_general_influence}
+          </p>
+          <p className="font-mono text-[11px] text-[#8E8E93]">
+            Não localizada:{" "}
+            <strong className="text-[#F5F5F7]">
+              {overview.influence_summary.non_localized_general_influence}
+            </strong>{" "}
+            (separada)
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1">
+          <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+            EXPANSÃO (Alcance Geográfico)
+          </p>
+          <p className="font-serif text-3xl text-[#F5F5F7]">
+            {overview.expansion_summary.distinct_states} UF ·{" "}
+            {overview.expansion_summary.distinct_cities} cid ·{" "}
+            {overview.expansion_summary.distinct_neighborhoods} br
+          </p>
+          <p className="font-mono text-[11px] text-[#8E8E93]">
+            Níveis: {overview.expansion_summary.by_level.neighborhood} br /{" "}
+            {overview.expansion_summary.by_level.city} cid /{" "}
+            {overview.expansion_summary.by_level.state} est
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#D0BD65]/25 bg-[#111113] p-4 space-y-1">
+          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-[#D0BD65] uppercase">
+            <Compass className="size-3" aria-hidden="true" />
+            <span>Passaporte de Circulação</span>
+          </p>
+          <p className="font-serif text-2xl text-[#F5F5F7]">
+            {overview.scope === "city" && totalCityRegions > 0
+              ? `${passport.neighborhoods_unlocked_count} de ${totalCityRegions} bairros`
+              : `${passport.states_unlocked_count} de 27 estados`}
+          </p>
+          <p className="font-mono text-[11px] text-[#8E8E93]">
+            Desbloqueados sem login nesta temporada
+          </p>
+        </div>
+      </section>
+
+      {loading ? (
+        <p role="status" className="font-mono text-xs text-[#8E8E93]">
+          Atualizando leitura territorial...
+        </p>
+      ) : null}
+
+      {/* Área Principal: Mapa SVG em 2 Camadas (ou Fallback em Lista) + Ranking Determinístico */}
+      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+        <div className="space-y-4">
+          {overview.scope === "br" ? (
+            <DominioMapSvg
+              mapDef={BRAZIL_NATIONAL_SVG_MAP}
+              regions={overview.regions}
+              mode={mapMode}
+              unlockedIds={unlockedSet}
+              selectedRegionId={selectedRegionKey}
+              onSelectRegion={setSelectedRegionKey}
+            />
+          ) : activeMunicipalSvg ? (
+            <DominioMapSvg
+              mapDef={activeMunicipalSvg}
+              regions={overview.regions}
+              mode={mapMode}
+              unlockedIds={unlockedSet}
+              selectedRegionId={selectedRegionKey}
+              onSelectRegion={setSelectedRegionKey}
+            />
+          ) : (
+            /* Fallback oficial em lista para cidades sem mapa SVG ativo (Seção 6.11 / Teste 31) */
+            <section
+              aria-label="Ranking territorial em lista da cidade"
+              className="rounded-2xl border border-white/[0.08] bg-[#111113] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                <div className="flex items-center gap-2">
+                  <List className="size-4 text-[#D0BD65]" aria-hidden="true" />
+                  <h2 className="font-serif text-2xl text-[#F5F5F7]">
+                    Bairros em lista ({overview.city} / {overview.state})
+                  </h2>
+                </div>
+                <span className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] text-[#8E8E93] uppercase">
+                  Mapa SVG ainda não ativado
+                </span>
+              </div>
+
+              <p className="text-xs text-[#8E8E93]">
+                Esta cidade participa normalmente do DOMÍNIO e da EXPANSÃO em
+                lista enquanto seu mapa vetorial SVG municipal não é ativado.
+              </p>
+
+              <ul className="divide-y divide-white/[0.06]">
+                {overview.regions.map((reg) => {
+                  const unlocked = unlockedSet.has(reg.region_key);
+                  return (
+                    <li
+                      key={reg.region_key}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <MapPin className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
+                        <span className="font-medium text-[#F5F5F7]">
+                          {reg.region_label}
+                        </span>
+                        {mapMode === "fog_of_war" && unlocked ? (
+                          <span className="rounded bg-[#D0BD65]/20 px-1.5 py-0.5 font-mono text-[10px] text-[#D0BD65]">
+                            Desbloqueado
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="font-mono text-[11px] text-[#8E8E93]">
+                        {reg.leader ? (
+                          <span>
+                            Líder:{" "}
+                            <strong
+                              style={{ color: reg.leader.accent_color }}
+                            >
+                              {reg.leader.vulgo}
+                            </strong>{" "}
+                            · {reg.leader.force}/{reg.total_force} (
+                            {reg.dominance_pct}%)
+                          </span>
+                        ) : (
+                          <span>Sem atividade no mês</span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* Detalhe da região selecionada no mapa */}
+          {selectedRegionSummary ? (
+            <div className="rounded-xl border border-white/15 bg-[#111113] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+                  Território selecionado
+                </p>
+                <p className="font-serif text-2xl text-[#F5F5F7]">
+                  {selectedRegionSummary.region_label}
+                </p>
+                <p className="font-mono text-xs text-[#8E8E93]">
+                  {selectedRegionSummary.leader ? (
+                    <>
+                      Líder:{" "}
+                      <Link
+                        href={`/vulgo/${selectedRegionSummary.leader.vulgo_slug}`}
+                        className="underline"
+                        style={{
+                          color: selectedRegionSummary.leader.accent_color,
+                        }}
+                      >
+                        {selectedRegionSummary.leader.vulgo}
+                      </Link>{" "}
+                      · {selectedRegionSummary.leader.force} de{" "}
+                      {selectedRegionSummary.total_force} pts (
+                      {selectedRegionSummary.dominance_pct}%)
+                    </>
+                  ) : (
+                    "Nenhuma interação territorial validada nesta região na temporada."
+                  )}
+                </p>
+              </div>
+
+              {overview.scope === "br" ? (
+                <div className="flex flex-wrap gap-2">
+                  {citiesCatalog
+                    .filter(
+                      (c) => c.state_code === selectedRegionSummary.region_key
+                    )
+                    .map((c) => (
+                      <button
+                        key={`${c.state_code}:${c.city_slug}`}
+                        type="button"
+                        onClick={() =>
+                          void loadDominioState({
+                            month: overview.month,
+                            scope: "city",
+                            state: c.state_code,
+                            city: c.city_slug,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] hover:border-white cursor-pointer"
+                      >
+                        <Layers className="size-3" aria-hidden="true" />
+                        <span>Explorar {c.city_name}</span>
+                      </button>
+                    ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Ranking Mensal Determinístico */}
+        <aside
+          aria-label="Classificação mensal do DOMÍNIO"
+          className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+            <h2 className="inline-flex items-center gap-2 font-serif text-2xl text-[#F5F5F7]">
+              <Trophy className="size-4 text-[#D0BD65]" aria-hidden="true" />
+              <span>Ranking · {overview.month}</span>
+            </h2>
+            <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
+              {overview.scope === "br" ? "Nacional" : overview.city}
+            </span>
+          </div>
+
+          {overview.rankings.length === 0 ? (
+            <p className="py-6 text-xs leading-relaxed text-[#8E8E93]">
+              Ainda não há força territorial registrada neste recorte em{" "}
+              {overview.month}. Distribua QR Codes físicos para iniciar a
+              disputa.
+            </p>
+          ) : (
+            <ol className="divide-y divide-white/[0.06]">
+              {overview.rankings.map((entry, idx) => (
+                <li
+                  key={entry.participant_id}
+                  className="flex items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-6 shrink-0 font-mono text-xs text-[#8E8E93]">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: entry.accent_color }}
+                    />
+                    <div className="min-w-0">
+                      <Link
+                        href={`/vulgo/${entry.vulgo_slug}`}
+                        className="block truncate font-medium text-sm text-[#F5F5F7] hover:underline"
+                      >
+                        {entry.vulgo}
+                      </Link>
+                      <span className="font-mono text-[10px] text-[#8E8E93]">
+                        {entry.distinct_artworks}{" "}
+                        {entry.distinct_artworks === 1 ? "obra" : "obras"} ·{" "}
+                        {entry.capillarity}{" "}
+                        {overview.scope === "br"
+                          ? entry.capillarity === 1
+                            ? "UF"
+                            : "UFs"
+                          : entry.capillarity === 1
+                            ? "bairro"
+                            : "bairros"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right font-mono">
+                    <p className="text-sm font-medium text-[#F5F5F7]">
+                      {entry.territorial_force} pts
+                    </p>
+                    <p className="text-[10px] text-[#8E8E93]">
+                      {entry.dominance_pct}%
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

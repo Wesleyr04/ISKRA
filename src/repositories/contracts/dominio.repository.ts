@@ -1,0 +1,61 @@
+import type {
+  CityMap,
+  Neighborhood,
+  Participant,
+  PublicArtworkDTO,
+} from "@/domain/types/circulation";
+import type {
+  LocationScope,
+  LocationStatus,
+  QrScanRecord,
+  RegisterQrScanResult,
+  ResolvedTerritory,
+} from "@/domain/types/dominio";
+import type { RateLimitCheckResult } from "@/repositories/contracts/circulation.repository";
+
+export interface RegisterQrScanInput {
+  readonly qrCode: string;
+  readonly sessionHash: string;
+  readonly maxForcePerArtwork: number;
+  readonly locationScope: LocationScope;
+  readonly locationStatus: LocationStatus;
+  readonly detectedNeighborhoodId: string | null;
+  readonly detectedCitySlug: string | null;
+  readonly detectedStateCode: string | null;
+  readonly accuracyMeters: number | null;
+  readonly preRejectionReason: string | null;
+  readonly now?: Date;
+}
+
+export interface DominioRepository {
+  findArtworkPreviewByQrCode(qrCode: string): Promise<{
+    artwork: PublicArtworkDTO;
+  } | null>;
+
+  resolveTerritoryFromCoordinates(
+    latitude: number,
+    longitude: number
+  ): Promise<ResolvedTerritory | null>;
+
+  registerQrScanAtomic(input: RegisterQrScanInput): Promise<RegisterQrScanResult>;
+
+  consumeRateLimit(
+    scope: string,
+    bucketKey: string,
+    windowSeconds: number,
+    maxRequests: number
+  ): Promise<RateLimitCheckResult>;
+
+  listScansBySeasonMonth(month: string): Promise<QrScanRecord[]>;
+  listAllParticipantsPublic(): Promise<Participant[]>;
+  listAllNeighborhoods(): Promise<Neighborhood[]>;
+  listAllCityMaps(): Promise<CityMap[]>;
+
+  listUnlockedTerritoriesForSession(params: {
+    sessionHash: string;
+    month: string;
+  }): Promise<{
+    unlockedStateCodes: string[];
+    unlockedNeighborhoodIds: string[];
+  }>;
+}

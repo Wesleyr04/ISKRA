@@ -1,0 +1,325 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  ArtworkMediaBucket,
+  ArtworkStatus,
+  CityMap,
+  Neighborhood,
+  Participant,
+  PublicArtworkDTO,
+} from "@/domain/types/circulation";
+import type {
+  LocationScope,
+  QrScanRecord,
+  RegisterQrScanResult,
+  ResolvedTerritory,
+} from "@/domain/types/dominio";
+import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
+import { getPublicSupabaseEnv } from "@/lib/env";
+import type { RateLimitCheckResult } from "@/repositories/contracts/circulation.repository";
+import type {
+  DominioRepository,
+  RegisterQrScanInput,
+} from "@/repositories/contracts/dominio.repository";
+import { SupabaseCirculationStorage } from "@/repositories/supabase/supabase-circulation.repository";
+
+interface JoinedQrArtworkRow {
+  id: string;
+  slug: string;
+  qr_code: string;
+  title: string;
+  description: string;
+  status: ArtworkStatus;
+  audio_bucket: ArtworkMediaBucket | null;
+  audio_path: string | null;
+  audio_title: string | null;
+  print_available: boolean;
+  print_price_cents: number | null;
+  print_info: string | null;
+  created_at: string;
+  participants: {
+    vulgo: string;
+    vulgo_slug: string;
+    accent_color: string | null;
+  };
+  neighborhoods: {
+    id: string;
+    state_code: string;
+    city_name: string;
+    city_slug: string;
+    name: string;
+    slug: string;
+  };
+  artwork_images: Array<{
+    id: string;
+    bucket: ArtworkMediaBucket;
+    path: string;
+    position: 0 | 1 | 2;
+    width: number;
+    height: number;
+  }>;
+}
+
+export class SupabaseDominioRepository implements DominioRepository {
+  private readonly storage: SupabaseCirculationStorage;
+  private readonly siteUrl: string;
+
+  constructor(private readonly client: SupabaseClient, siteUrl?: string) {
+    this.storage = new SupabaseCirculationStorage(client);
+    this.siteUrl = siteUrl ?? getPublicSupabaseEnv().siteUrl;
+  }
+
+  async findArtworkPreviewByQrCode(
+    qrCode: string
+  ): Promise<{ artwork: PublicArtworkDTO } | null> {
+    const { data, error } = await this.client
+      .from("artworks")
+      .select(
+        `
+        id, slug, qr_code, title, description, status,
+        audio_bucket, audio_path, audio_title,
+        print_available, print_price_cents, print_info, created_at,
+        participants!inner(vulgo, vulgo_slug, accent_color),
+        neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
+        artwork_images(id, bucket, path, position, width, height)
+      `
+      )
+      .eq("qr_code", qrCode)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+
+    const row = data as unknown as JoinedQrArtworkRow;
+    const sortedImages = [...(row.artwork_images ?? [])].sort(
+      (a, b) => a.position - b.position
+    );
+
+    return {
+      artwork: {
+        id: row.id,
+        slug: row.slug,
+        qr_code: row.qr_code,
+        qr_url: buildQrPublicUrl(row.qr_code, this.siteUrl),
+        title: row.title,
+        description: row.description,
+        status: row.status,
+        created_at: row.created_at,
+        participant: {
+          vulgo: row.participants.vulgo,
+          vulgo_slug: row.participants.vulgo_slug,
+          accent_color:
+            row.participants.accent_color ??
+            deriveParticipantAccentColor(row.participants.vulgo_slug),
+        },
+        neighborhood: {
+          id: row.neighborhoods.id,
+          state_code: row.neighborhoods.state_code.trim(),
+          city_name: row.neighborhoods.city_name,
+          city_slug: row.neighborhoods.city_slug,
+          name: row.neighborhoods.name,
+          slug: row.neighborhoods.slug,
+        },
+        images: sortedImages.map((img) => ({
+          id: img.id,
+          position: img.position,
+          url: this.storage.getPublicUrl(img.bucket, img.path),
+          width: img.width,
+          height: img.height,
+        })),
+        audio:
+          row.audio_bucket && row.audio_path
+            ? {
+                url: this.storage.getPublicUrl(row.audio_bucket, row.audio_path),
+                title: row.audio_title,
+              }
+            : null,
+        print: row.print_available
+          ? {
+              available: true,
+              price_cents: row.print_price_cents,
+              info: row.print_info,
+            }
+          : null,
+      },
+    };
+  }
+
+  async resolveTerritoryFromCoordinates(
+    latitude: number,
+    longitude: number
+  ): Promise<ResolvedTerritory | null> {
+    const { data, error } = await this.client.rpc("resolve_territory_from_point", {
+      p_lat: latitude,
+      p_lng: longitude,
+    });
+
+    if (error) {
+      throw new Error(`Erro ao resolver território PostGIS: ${error.message}`);
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return null;
+    }
+
+    const row = data[0] as {
+      location_scope: LocationScope;
+      detected_neighborhood_id: string | null;
+      detected_city_slug: string | null;
+      detected_state_code: string | null;
+    };
+
+    return {
+      location_scope: row.location_scope,
+      detected_neighborhood_id: row.detected_neighborhood_id,
+      detected_city_slug: row.detected_city_slug,
+      detected_state_code: row.detected_state_code?.trim() ?? null,
+    };
+  }
+
+  async registerQrScanAtomic(
+    input: RegisterQrScanInput
+  ): Promise<RegisterQrScanResult> {
+    const { data, error } = await this.client.rpc("register_qr_scan", {
+      p_qr_code: input.qrCode,
+      p_session_hash: input.sessionHash,
+      p_max_force_per_artwork: input.maxForcePerArtwork,
+      p_location_scope: input.locationScope,
+      p_location_status: input.locationStatus,
+      p_detected_neighborhood_id: input.detectedNeighborhoodId,
+      p_detected_city_slug: input.detectedCitySlug,
+      p_detected_state_code: input.detectedStateCode,
+      p_accuracy_meters: input.accuracyMeters,
+      p_pre_rejection_reason: input.preRejectionReason,
+    });
+
+    if (error || !Array.isArray(data) || data.length === 0) {
+      throw new Error(
+        `Falha ao executar register_qr_scan: ${error?.message ?? "resposta vazia"}`
+      );
+    }
+
+    return data[0] as RegisterQrScanResult;
+  }
+
+  async consumeRateLimit(
+    scope: string,
+    bucketKey: string,
+    windowSeconds: number,
+    maxRequests: number
+  ): Promise<RateLimitCheckResult> {
+    const { data, error } = await this.client.rpc("consume_security_rate_limit", {
+      p_scope: scope,
+      p_bucket_key: bucketKey,
+      p_window_seconds: windowSeconds,
+      p_max_requests: maxRequests,
+    });
+
+    if (error || !Array.isArray(data) || data.length === 0) {
+      throw new Error(error?.message ?? "Falha de rate limit");
+    }
+
+    const row = data[0] as {
+      allowed: boolean;
+      current_count: number;
+      retry_after_seconds: number;
+    };
+
+    return {
+      allowed: row.allowed,
+      currentCount: row.current_count,
+      retryAfterSeconds: row.retry_after_seconds,
+    };
+  }
+
+  async listScansBySeasonMonth(month: string): Promise<QrScanRecord[]> {
+    const { data, error } = await this.client
+      .from("qr_scans")
+      .select(
+        "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at"
+      )
+      .eq("season_month", month)
+      .eq("counted_for_general_influence", true)
+      .order("created_at", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as QrScanRecord[]).map((r) => ({
+      ...r,
+      detected_state_code: r.detected_state_code?.trim() ?? null,
+    }));
+  }
+
+  async listAllParticipantsPublic(): Promise<Participant[]> {
+    const { data, error } = await this.client
+      .from("participants")
+      .select("id, vulgo, vulgo_slug, accent_color, status, created_at");
+
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Participant[];
+  }
+
+  async listAllNeighborhoods(): Promise<Neighborhood[]> {
+    const { data, error } = await this.client
+      .from("neighborhoods")
+      .select(
+        "id, state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order, created_at"
+      )
+      .order("state_code", { ascending: true })
+      .order("city_name", { ascending: true })
+      .order("display_order", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Neighborhood[]).map((n) => ({
+      ...n,
+      state_code: n.state_code.trim(),
+    }));
+  }
+
+  async listAllCityMaps(): Promise<CityMap[]> {
+    const { data, error } = await this.client
+      .from("city_maps")
+      .select(
+        "id, state_code, city_slug, city_name, svg_asset_path, map_active, created_at, updated_at"
+      );
+
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as CityMap[]).map((m) => ({
+      ...m,
+      state_code: m.state_code.trim(),
+    }));
+  }
+
+  async listUnlockedTerritoriesForSession(params: {
+    sessionHash: string;
+    month: string;
+  }): Promise<{
+    unlockedStateCodes: string[];
+    unlockedNeighborhoodIds: string[];
+  }> {
+    const { data, error } = await this.client
+      .from("qr_scans")
+      .select("detected_state_code, detected_neighborhood_id")
+      .eq("session_hash", params.sessionHash)
+      .eq("season_month", params.month)
+      .eq("counted_for_dominio", true);
+
+    if (error) throw new Error(error.message);
+
+    const states = new Set<string>();
+    const neighborhoods = new Set<string>();
+
+    for (const row of (data ?? []) as Array<{
+      detected_state_code: string | null;
+      detected_neighborhood_id: string | null;
+    }>) {
+      if (row.detected_state_code) states.add(row.detected_state_code.trim());
+      if (row.detected_neighborhood_id) {
+        neighborhoods.add(row.detected_neighborhood_id);
+      }
+    }
+
+    return {
+      unlockedStateCodes: Array.from(states).sort(),
+      unlockedNeighborhoodIds: Array.from(neighborhoods).sort(),
+    };
+  }
+}

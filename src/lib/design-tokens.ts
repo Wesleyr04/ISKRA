@@ -67,6 +67,11 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
     description: "Publicar obra com vulgo, PIN e QR Code permanente",
   },
   {
+    label: "Domínio",
+    href: "/dominio",
+    description: "Mapa territorial em 2 camadas, rankings e expansão",
+  },
+  {
     label: "Explorar",
     href: "/explorar",
     description: "Busca, formatos, artistas, projetos e referências",

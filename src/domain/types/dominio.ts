@@ -1,0 +1,135 @@
+import type { CityMap } from "./circulation";
+
+export type LocationScope = "neighborhood" | "city" | "state" | "general";
+
+export type LocationStatus =
+  | "verified"
+  | "denied"
+  | "unavailable"
+  | "timeout"
+  | "inaccurate"
+  | "unsupported"
+  | "not_requested";
+
+export interface ResolvedTerritory {
+  readonly location_scope: LocationScope;
+  readonly detected_neighborhood_id: string | null;
+  readonly detected_city_slug: string | null;
+  readonly detected_state_code: string | null;
+}
+
+/**
+ * Registro persistido em `qr_scans` (Seção 9.8).
+ * NUNCA contém latitude ou longitude precisas.
+ */
+export interface QrScanRecord {
+  readonly id: string;
+  readonly artwork_id: string;
+  readonly participant_id: string;
+  readonly origin_neighborhood_id: string;
+  readonly detected_neighborhood_id: string | null;
+  readonly detected_city_slug: string | null;
+  readonly detected_state_code: string | null;
+  readonly location_scope: LocationScope;
+  readonly location_status: LocationStatus;
+  readonly accuracy_meters: number | null;
+  readonly season_month: string;
+  readonly session_hash: string;
+  readonly counted_for_general_influence: boolean;
+  readonly counted_for_dominio: boolean;
+  readonly rejection_reason: string | null;
+  readonly created_at: string;
+}
+
+export interface RegisterQrScanResult {
+  readonly operation_status:
+    | "counted"
+    | "duplicate"
+    | "cap_reached"
+    | "rejected"
+    | "not_found"
+    | "artwork_unavailable";
+  readonly artwork_slug: string | null;
+  readonly counted_for_general_influence: boolean;
+  readonly counted_for_dominio: boolean;
+  readonly rejection_reason: string | null;
+  readonly location_scope: LocationScope;
+  readonly season_month: string;
+}
+
+export interface DominioRankingEntry {
+  readonly participant_id: string;
+  readonly vulgo: string;
+  readonly vulgo_slug: string;
+  readonly accent_color: string;
+  readonly territorial_force: number;
+  readonly distinct_artworks: number;
+  readonly last_valid_scan_at: string;
+  readonly dominance_pct: number;
+  readonly capillarity: number;
+}
+
+export interface DominioRegionSummary {
+  readonly region_key: string;
+  readonly region_label: string;
+  readonly svg_region_id: string | null;
+  readonly total_force: number;
+  readonly leader: {
+    readonly participant_id: string;
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+    readonly force: number;
+  } | null;
+  readonly dominance_pct: number;
+  readonly intensity_level: "inactive" | "contested" | "leading" | "consolidated";
+}
+
+export interface DominioInfluenceSummary {
+  /** Total de interações válidas (localizadas + não localizadas, sem soma dupla) */
+  readonly total_general_influence: number;
+  /** Parcela com território identificado e validado (alimenta DOMÍNIO e EXPANSÃO) */
+  readonly territorial_influence: number;
+  /** Parcela sem localização territorial válida (exibida separadamente) */
+  readonly non_localized_general_influence: number;
+}
+
+export interface DominioExpansionSummary {
+  readonly distinct_states: number;
+  readonly distinct_cities: number;
+  readonly distinct_neighborhoods: number;
+  readonly by_level: {
+    readonly neighborhood: number;
+    readonly city: number;
+    readonly state: number;
+  };
+}
+
+export interface DominioOverviewResponse {
+  readonly month: string;
+  readonly scope: "br" | "city";
+  readonly state: string | null;
+  readonly city: string | null;
+  readonly has_active_svg_map: boolean;
+  readonly city_map: CityMap | null;
+  readonly active_city_maps: readonly CityMap[];
+  readonly rankings: readonly DominioRankingEntry[];
+  readonly regions: readonly DominioRegionSummary[];
+  readonly influence_summary: DominioInfluenceSummary;
+  readonly expansion_summary: DominioExpansionSummary;
+  readonly source: "supabase" | "preview";
+}
+
+/**
+ * Retorno de `/api/dominio/me` (Névoa de Guerra / Passaporte de Circulação).
+ * NUNCA expõe `session_hash` ou o valor do cookie `iskra_vid`.
+ */
+export interface VisitorPassportResponse {
+  readonly month: string;
+  readonly unlocked_state_codes: readonly string[];
+  readonly unlocked_neighborhood_ids: readonly string[];
+  readonly states_unlocked_count: number;
+  readonly total_states: 27;
+  readonly neighborhoods_unlocked_count: number;
+  readonly source: "supabase" | "preview";
+}

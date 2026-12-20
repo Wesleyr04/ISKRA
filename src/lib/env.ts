@@ -39,10 +39,22 @@ function nonEmpty(value: string | undefined): string | undefined {
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+function normalizeSupabaseOrigin(value: string | undefined): string | undefined {
+  const cleaned = nonEmpty(value);
+  if (!cleaned) return undefined;
+  try {
+    return new URL(cleaned).origin;
+  } catch {
+    return cleaned;
+  }
+}
+
 export function getPublicSupabaseEnv() {
   const parsed = publicEnvSchema.safeParse({
     NEXT_PUBLIC_SITE_URL: nonEmpty(process.env.NEXT_PUBLIC_SITE_URL),
-    NEXT_PUBLIC_SUPABASE_URL: nonEmpty(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    NEXT_PUBLIC_SUPABASE_URL: normalizeSupabaseOrigin(
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+    ),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: nonEmpty(
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     ),
@@ -66,7 +78,9 @@ export function getPublicSupabaseEnv() {
 export function getServerSupabaseEnv() {
   const parsed = serverEnvSchema.safeParse({
     NEXT_PUBLIC_SITE_URL: nonEmpty(process.env.NEXT_PUBLIC_SITE_URL),
-    NEXT_PUBLIC_SUPABASE_URL: nonEmpty(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    NEXT_PUBLIC_SUPABASE_URL: normalizeSupabaseOrigin(
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+    ),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: nonEmpty(
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     ),

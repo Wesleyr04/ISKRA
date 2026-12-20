@@ -1,0 +1,365 @@
+import type { CityMap, Neighborhood, Participant } from "@/domain/types/circulation";
+import type {
+  DominioExpansionSummary,
+  DominioInfluenceSummary,
+  DominioOverviewResponse,
+  DominioRankingEntry,
+  DominioRegionSummary,
+  QrScanRecord,
+} from "@/domain/types/dominio";
+import { deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
+
+export const BRAZIL_STATES: readonly { readonly code: string; readonly name: string }[] = [
+  { code: "AC", name: "Acre" },
+  { code: "AL", name: "Alagoas" },
+  { code: "AP", name: "Amapá" },
+  { code: "AM", name: "Amazonas" },
+  { code: "BA", name: "Bahia" },
+  { code: "CE", name: "Ceará" },
+  { code: "DF", name: "Distrito Federal" },
+  { code: "ES", name: "Espírito Santo" },
+  { code: "GO", name: "Goiás" },
+  { code: "MA", name: "Maranhão" },
+  { code: "MT", name: "Mato Grosso" },
+  { code: "MS", name: "Mato Grosso do Sul" },
+  { code: "MG", name: "Minas Gerais" },
+  { code: "PA", name: "Pará" },
+  { code: "PB", name: "Paraíba" },
+  { code: "PR", name: "Paraná" },
+  { code: "PE", name: "Pernambuco" },
+  { code: "PI", name: "Piauí" },
+  { code: "RJ", name: "Rio de Janeiro" },
+  { code: "RN", name: "Rio Grande do Norte" },
+  { code: "RS", name: "Rio Grande do Sul" },
+  { code: "RO", name: "Rondônia" },
+  { code: "RR", name: "Roraima" },
+  { code: "SC", name: "Santa Catarina" },
+  { code: "SP", name: "São Paulo" },
+  { code: "SE", name: "Sergipe" },
+  { code: "TO", name: "Tocantins" },
+] as const;
+
+interface ParticipantAcc {
+  participantId: string;
+  force: number;
+  artworks: Set<string>;
+  lastValidScanAt: string;
+  territories: Set<string>;
+}
+
+/**
+ * Comparador determinístico oficial da Seção 6.8:
+ * 1. Maior força acumulada (`COUNT(*) WHERE counted_for_dominio = true`);
+ * 2. Maior quantidade de obras distintas (`COUNT(DISTINCT artwork_id)`);
+ * 3. Menor `MAX(created_at)` entre os eventos válidos (quem alcançou primeiro a pontuação);
+ * 4. Identificador estável `participant_id` para timestamps idênticos.
+ */
+export function compareRankingEntries(
+  a: {
+    participant_id: string;
+    territorial_force: number;
+    distinct_artworks: number;
+    last_valid_scan_at: string;
+  },
+  b: {
+    participant_id: string;
+    territorial_force: number;
+    distinct_artworks: number;
+    last_valid_scan_at: string;
+  }
+): number {
+  if (b.territorial_force !== a.territorial_force) {
+    return b.territorial_force - a.territorial_force;
+  }
+  if (b.distinct_artworks !== a.distinct_artworks) {
+    return b.distinct_artworks - a.distinct_artworks;
+  }
+  if (a.last_valid_scan_at !== b.last_valid_scan_at) {
+    return a.last_valid_scan_at.localeCompare(b.last_valid_scan_at);
+  }
+  return a.participant_id.localeCompare(b.participant_id);
+}
+
+function resolveIntensityLevel(
+  totalForce: number,
+  dominancePct: number
+): DominioRegionSummary["intensity_level"] {
+  if (totalForce <= 0) return "inactive";
+  if (dominancePct >= 65) return "consolidated";
+  if (dominancePct >= 45) return "leading";
+  return "contested";
+}
+
+export function computeDominioOverview(params: {
+  month: string;
+  scope: "br" | "city";
+  state?: string | null;
+  city?: string | null;
+  scans: readonly QrScanRecord[];
+  participants: readonly Participant[];
+  neighborhoods: readonly Neighborhood[];
+  cityMaps: readonly CityMap[];
+  source: "supabase" | "preview";
+}): DominioOverviewResponse {
+  const { month, scope, scans, participants, neighborhoods, cityMaps, source } =
+    params;
+  const targetState = params.state?.toUpperCase() ?? null;
+  const targetCity = params.city ?? null;
+
+  const participantMap = new Map<string, Participant>();
+  for (const p of participants) {
+    participantMap.set(p.id, p);
+  }
+
+  const neighborhoodMap = new Map<string, Neighborhood>();
+  for (const n of neighborhoods) {
+    neighborhoodMap.set(n.id, n);
+  }
+
+  const monthValidScans = scans.filter(
+    (s) => s.season_month === month && s.counted_for_general_influence
+  );
+
+  // Influência Geral + Não Localizada + Territorial (sem soma dupla — Seção 6.11)
+  let territorialInfluence = 0;
+  let nonLocalizedInfluence = 0;
+
+  const expStates = new Set<string>();
+  const expCities = new Set<string>();
+  const expNeighborhoods = new Set<string>();
+  const expByLevel = { neighborhood: 0, city: 0, state: 0 };
+
+  for (const s of monthValidScans) {
+    if (s.counted_for_dominio && s.location_scope !== "general") {
+      territorialInfluence += 1;
+      if (s.detected_state_code) expStates.add(s.detected_state_code);
+      if (s.detected_state_code && s.detected_city_slug) {
+        expCities.add(`${s.detected_state_code}:${s.detected_city_slug}`);
+      }
+      if (s.detected_neighborhood_id) {
+        expNeighborhoods.add(s.detected_neighborhood_id);
+      }
+      if (s.location_scope === "neighborhood") expByLevel.neighborhood += 1;
+      else if (s.location_scope === "city") expByLevel.city += 1;
+      else if (s.location_scope === "state") expByLevel.state += 1;
+    } else {
+      nonLocalizedInfluence += 1;
+    }
+  }
+
+  const influenceSummary: DominioInfluenceSummary = {
+    total_general_influence: monthValidScans.length,
+    territorial_influence: territorialInfluence,
+    non_localized_general_influence: nonLocalizedInfluence,
+  };
+
+  const expansionSummary: DominioExpansionSummary = {
+    distinct_states: expStates.size,
+    distinct_cities: expCities.size,
+    distinct_neighborhoods: expNeighborhoods.size,
+    by_level: expByLevel,
+  };
+
+  // Filtra eventos territoriais para o escopo selecionado (DOMÍNIO usa SOMENTE counted_for_dominio)
+  const scopedDominioScans = monthValidScans.filter((s) => {
+    if (!s.counted_for_dominio || s.location_scope === "general") return false;
+    if (scope === "br") {
+      if (targetState && s.detected_state_code !== targetState) return false;
+      return Boolean(s.detected_state_code);
+    }
+    // Escopo municipal: exige cidade (e UF se fornecida)
+    if (targetState && s.detected_state_code !== targetState) return false;
+    if (targetCity && s.detected_city_slug !== targetCity) return false;
+    return Boolean(s.detected_city_slug);
+  });
+
+  // Ranking geral do recorte
+  const participantAccMap = new Map<string, ParticipantAcc>();
+  for (const s of scopedDominioScans) {
+    let acc = participantAccMap.get(s.participant_id);
+    if (!acc) {
+      acc = {
+        participantId: s.participant_id,
+        force: 0,
+        artworks: new Set<string>(),
+        lastValidScanAt: s.created_at,
+        territories: new Set<string>(),
+      };
+      participantAccMap.set(s.participant_id, acc);
+    }
+    acc.force += 1;
+    acc.artworks.add(s.artwork_id);
+    if (s.created_at > acc.lastValidScanAt) {
+      acc.lastValidScanAt = s.created_at;
+    }
+    if (scope === "br" && s.detected_state_code) {
+      acc.territories.add(s.detected_state_code);
+    } else if (scope === "city" && s.detected_neighborhood_id) {
+      acc.territories.add(s.detected_neighborhood_id);
+    }
+  }
+
+  const totalScopedForce = scopedDominioScans.length;
+  const rankings: DominioRankingEntry[] = Array.from(participantAccMap.values())
+    .map((acc) => {
+      const p = participantMap.get(acc.participantId);
+      const vulgoSlug = p?.vulgo_slug ?? acc.participantId.slice(0, 8);
+      const dominancePct =
+        totalScopedForce > 0
+          ? Math.round((acc.force / totalScopedForce) * 1000) / 10
+          : 0;
+      return {
+        participant_id: acc.participantId,
+        vulgo: p?.vulgo ?? "Participante",
+        vulgo_slug: vulgoSlug,
+        accent_color: p?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
+        territorial_force: acc.force,
+        distinct_artworks: acc.artworks.size,
+        last_valid_scan_at: acc.lastValidScanAt,
+        dominance_pct: dominancePct,
+        capillarity: acc.territories.size,
+      };
+    })
+    .sort(compareRankingEntries);
+
+  // Construção das regiões (27 UFs no escopo `br` ou bairros da cidade no escopo `city`)
+  const regions: DominioRegionSummary[] = [];
+
+  if (scope === "br") {
+    for (const uf of BRAZIL_STATES) {
+      const ufScans = monthValidScans.filter(
+        (s) => s.counted_for_dominio && s.detected_state_code === uf.code
+      );
+      regions.push(
+        buildRegionSummary({
+          regionKey: uf.code,
+          regionLabel: uf.name,
+          svgRegionId: uf.code,
+          regionScans: ufScans,
+          participantMap,
+        })
+      );
+    }
+  } else {
+    const cityNeighborhoods = neighborhoods.filter(
+      (n) =>
+        (!targetState || n.state_code === targetState) &&
+        (!targetCity || n.city_slug === targetCity)
+    );
+
+    for (const nb of cityNeighborhoods) {
+      // Ranking por bairro considera exclusivamente eventos resolvidos no nível neighborhood
+      const nbScans = monthValidScans.filter(
+        (s) =>
+          s.counted_for_dominio && s.detected_neighborhood_id === nb.id
+      );
+      regions.push(
+        buildRegionSummary({
+          regionKey: nb.id,
+          regionLabel: nb.name,
+          svgRegionId: nb.svg_region_id,
+          regionScans: nbScans,
+          participantMap,
+        })
+      );
+    }
+  }
+
+  const activeCityMaps = cityMaps.filter((m) => m.map_active);
+  const matchedCityMap =
+    scope === "city" && targetState && targetCity
+      ? activeCityMaps.find(
+          (m) => m.state_code === targetState && m.city_slug === targetCity
+        ) ?? null
+      : null;
+
+  return {
+    month,
+    scope,
+    state: targetState,
+    city: targetCity,
+    has_active_svg_map: scope === "br" ? true : matchedCityMap !== null,
+    city_map: matchedCityMap,
+    active_city_maps: activeCityMaps,
+    rankings,
+    regions,
+    influence_summary: influenceSummary,
+    expansion_summary: expansionSummary,
+    source,
+  };
+}
+
+function buildRegionSummary(params: {
+  regionKey: string;
+  regionLabel: string;
+  svgRegionId: string | null;
+  regionScans: readonly QrScanRecord[];
+  participantMap: Map<string, Participant>;
+}): DominioRegionSummary {
+  const { regionKey, regionLabel, svgRegionId, regionScans, participantMap } =
+    params;
+
+  const totalForce = regionScans.length;
+  if (totalForce === 0) {
+    return {
+      region_key: regionKey,
+      region_label: regionLabel,
+      svg_region_id: svgRegionId,
+      total_force: 0,
+      leader: null,
+      dominance_pct: 0,
+      intensity_level: "inactive",
+    };
+  }
+
+  const byParticipant = new Map<string, ParticipantAcc>();
+  for (const s of regionScans) {
+    let acc = byParticipant.get(s.participant_id);
+    if (!acc) {
+      acc = {
+        participantId: s.participant_id,
+        force: 0,
+        artworks: new Set<string>(),
+        lastValidScanAt: s.created_at,
+        territories: new Set<string>(),
+      };
+      byParticipant.set(s.participant_id, acc);
+    }
+    acc.force += 1;
+    acc.artworks.add(s.artwork_id);
+    if (s.created_at > acc.lastValidScanAt) {
+      acc.lastValidScanAt = s.created_at;
+    }
+  }
+
+  const ordered = Array.from(byParticipant.values())
+    .map((acc) => ({
+      participant_id: acc.participantId,
+      territorial_force: acc.force,
+      distinct_artworks: acc.artworks.size,
+      last_valid_scan_at: acc.lastValidScanAt,
+    }))
+    .sort(compareRankingEntries);
+
+  const top = ordered[0];
+  const p = participantMap.get(top.participant_id);
+  const vulgoSlug = p?.vulgo_slug ?? top.participant_id.slice(0, 8);
+  const dominancePct =
+    Math.round((top.territorial_force / totalForce) * 1000) / 10;
+
+  return {
+    region_key: regionKey,
+    region_label: regionLabel,
+    svg_region_id: svgRegionId,
+    total_force: totalForce,
+    leader: {
+      participant_id: top.participant_id,
+      vulgo: p?.vulgo ?? "Participante",
+      vulgo_slug: vulgoSlug,
+      accent_color: p?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
+      force: top.territorial_force,
+    },
+    dominance_pct: dominancePct,
+    intensity_level: resolveIntensityLevel(totalForce, dominancePct),
+  };
+}
