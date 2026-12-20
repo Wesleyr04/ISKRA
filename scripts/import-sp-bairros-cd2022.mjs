@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
- * ISKRA v4.4 — Importador e Otimizador de Geometrias Territoriais (IBGE CD2022)
+ * ISKRA v4.4 — Importador e Otimizador de Bairros IBGE CD2022 (Todas as 58 cidades de SP)
  *
- * Lê o Shapefile oficial `arquivos para mapas/SP_bairros_CD2022.zip` (GCS_SIRGAS_2000 / UTF-8)
- * sem dependências externas pesadas e gera:
- *   1. Arquivos vetoriais SVG/JSON ultraleves para mobile em `public/maps/sp-<city_slug>.json`
- *   2. Seed SQL idempotente em `supabase/seed/iskra_v4_sp_bairros_cd2022_seed.sql`
- *      sincronizando `public.neighborhoods`, `public.territory_boundaries` (PostGIS em `extensions`)
- *      e `public.city_maps` (`svg_asset_path` + `map_active`).
+ * Lê `arquivos para mapas/SP_bairros_CD2022.zip` (GCS_SIRGAS_2000 / UTF-8, 2.170 feições):
+ *  - Resolve colisões de nomes no mesmo município (ex.: São Sebastião `3550704` com dois
+ *    bairros distintos "Olaria" em distritos diferentes) desambiguando pelo distrito (`NM_DIST`)
+ *    para preservar 100% da área válida sem violar `UNIQUE (state_code, city_slug, slug)`.
+ *  - Preserva `SP/sao-paulo` da Fase 2 intacto.
+ *  - Gera 58 arquivos SVG/JSON ultraleves para carregamento sob demanda em `public/maps/sp-<city_slug>.json`.
+ *  - Gera lotes SQL idempotentes (~300–450 KB cada) em `supabase/seed/sp_cd2022_batches/`
+ *    usando `extensions.ST_Multi(extensions.ST_MakeValid(...))` e `ON CONFLICT`.
  *
  * Uso:
- *   node scripts/import-sp-bairros-cd2022.mjs
- *   node scripts/import-sp-bairros-cd2022.mjs --cities=santos,guarulhos,osasco
- *   node scripts/import-sp-bairros-cd2022.mjs --cities=all
+ *   node scripts/import-sp-bairros-cd2022.mjs                (padrão: todas as 58 cidades)
+ *   node scripts/import-sp-bairros-cd2022.mjs --cities=santos,ribeirao-preto
  */
 
 import fs from "node:fs";
@@ -27,28 +28,13 @@ const DEFAULT_ZIP_PATH = path.resolve(
   "SP_bairros_CD2022.zip"
 );
 const PUBLIC_MAPS_DIR = path.resolve(REPO_ROOT, "public", "maps");
-const OUTPUT_SQL_PATH = path.resolve(
+const BATCHES_DIR = path.resolve(
   REPO_ROOT,
   "supabase",
   "seed",
-  "iskra_v4_sp_bairros_cd2022_seed.sql"
+  "sp_cd2022_batches"
 );
-
-// Conjunto prioritário (Grande SP, ABC, Litoral e polos paulistas presentes no CD2022)
-// Nota: o IBGE CD2022 não publica camada de bairros para São Paulo capital (apenas distritos).
-const DEFAULT_PRIORITY_CITIES = [
-  "santo-andre",
-  "sao-bernardo-do-campo",
-  "sao-caetano-do-sul",
-  "diadema",
-  "guarulhos",
-  "osasco",
-  "barueri",
-  "maua",
-  "santos",
-  "sao-jose-dos-campos",
-  "ribeirao-preto",
-];
+const TARGET_BATCH_BYTES = 380 * 1024; // ~380 KB por lote (faixa segura 300–500 KB)
 
 function slugify(value) {
   return String(value ?? "")
@@ -63,7 +49,6 @@ function slugify(value) {
 function buildSvgRegionId(stateCode, citySlug, neighborhoodSlug) {
   const base = `${stateCode.toLowerCase()}-${citySlug}-${neighborhoodSlug}`;
   if (base.length <= 80) return base;
-  // Hash FNV-1a curto para preservar unicidade abaixo do limite de 80 chars
   let h = 2166136261;
   for (let i = 0; i < base.length; i++) {
     h = Math.imul(h ^ base.charCodeAt(i), 16777619);
@@ -110,7 +95,7 @@ function parseDbf(dbfBuf) {
 
 function parseShpPolygons(shpBuf) {
   const geometries = [];
-  let offset = 100; // Main file header is 100 bytes
+  let offset = 100;
   while (offset + 8 <= shpBuf.length) {
     const contentLengthWords = shpBuf.readInt32BE(offset + 4);
     const contentStart = offset + 8;
@@ -118,7 +103,6 @@ function parseShpPolygons(shpBuf) {
     const shapeType = shpBuf.readInt32LE(contentStart);
 
     if (shapeType === 5) {
-      // Polygon (supports multiple rings)
       const numParts = shpBuf.readInt32LE(contentStart + 36);
       const numPoints = shpBuf.readInt32LE(contentStart + 40);
       const parts = [];
@@ -219,13 +203,9 @@ function simplifyRing(ring, epsilon) {
   const open = ring.slice(0, -1);
   const mid = Math.floor(open.length / 2);
   const firstHalf = simplifyLineRdp(open.slice(0, mid + 1), epsilon);
-  const secondHalf = simplifyLineRdp(
-    [...open.slice(mid), open[0]],
-    epsilon
-  );
+  const secondHalf = simplifyLineRdp([...open.slice(mid), open[0]], epsilon);
   const merged = [...firstHalf.slice(0, -1), ...secondHalf];
   if (merged.length < 4) {
-    // fallback seguro: 4 pontos espaçados + fechamento
     const step = Math.max(1, Math.floor(open.length / 4));
     const safe = [open[0], open[step], open[step * 2], open[step * 3]].filter(Boolean);
     safe.push(safe[0]);
@@ -252,11 +232,6 @@ function pointInRing(pt, ring) {
   return inside;
 }
 
-/**
- * Organiza anéis de um Shapefile em MultiPolygon (outer rings + holes).
- * No padrão Shapefile, anéis externos têm área com sinal negativa (horário)
- * e buracos têm área positiva (anti-horário).
- */
 function ringsToMultiPolygon(rings) {
   const outers = [];
   const holes = [];
@@ -264,44 +239,35 @@ function ringsToMultiPolygon(rings) {
   for (const ring of rings) {
     const area = ringSignedArea(ring);
     if (Math.abs(area) < 1e-11) continue;
-    if (area < 0) {
-      outers.push({ outer: ring, holes: [] });
-    } else {
-      holes.push(ring);
-    }
+    if (area < 0) outers.push({ outer: ring, holes: [] });
+    else holes.push(ring);
   }
 
-  // Fallback se algum polígono veio com orientação invertida
   if (outers.length === 0 && holes.length > 0) {
-    for (const h of holes) {
-      outers.push({ outer: [...h].reverse(), holes: [] });
-    }
+    for (const h of holes) outers.push({ outer: [...h].reverse(), holes: [] });
     return outers;
   }
 
   for (const hole of holes) {
     const sample = hole[0];
     const parent = outers.find((o) => pointInRing(sample, o.outer));
-    if (parent) {
-      parent.holes.push(hole);
-    } else {
-      outers.push({ outer: [...hole].reverse(), holes: [] });
-    }
+    if (parent) parent.holes.push(hole);
+    else outers.push({ outer: [...hole].reverse(), holes: [] });
   }
   return outers;
 }
 
-function multiPolygonToWkt(polygons, decimals = 5) {
+function multiPolygonToWkt(polygons, epsilon = 0.00024, decimals = 5) {
   const fmt = (n) => Number(n.toFixed(decimals));
   const polyStrings = [];
   for (const poly of polygons) {
-    const outerSimple = simplifyRing(poly.outer, 0.00022);
+    const outerSimple = simplifyRing(poly.outer, epsilon);
     if (outerSimple.length < 4) continue;
     const ringsWkt = [
       `(${outerSimple.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join(",")})`,
     ];
     for (const hole of poly.holes) {
-      const holeSimple = simplifyRing(hole, 0.00022);
+      const holeSimple = simplifyRing(hole, epsilon);
       if (holeSimple.length >= 4) {
         ringsWkt.push(
           `(${holeSimple.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join(",")})`
@@ -314,7 +280,6 @@ function multiPolygonToWkt(polygons, decimals = 5) {
 }
 
 function buildCitySvgJson(cityMeta, neighborhoods) {
-  // Calcula bbox geográfica da cidade com correção cos(lat)
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
@@ -355,6 +320,9 @@ function buildCitySvgJson(cityMeta, neighborhoods) {
     offsetY + (maxY - lat) * scale,
   ];
 
+  // Tolerância levemente adaptativa para cidades com muitos bairros (>90) mantendo JSON < 45 KB
+  const svgEpsilon = neighborhoods.length > 90 ? 1.65 : 1.35;
+
   const regions = [];
   for (const nb of neighborhoods) {
     const pathParts = [];
@@ -364,13 +332,12 @@ function buildCitySvgJson(cityMeta, neighborhoods) {
 
     for (const poly of nb.polygons) {
       const projectedOuter = poly.outer.map(project);
-      const simplifiedOuter = simplifyRing(projectedOuter, 1.35);
+      const simplifiedOuter = simplifyRing(projectedOuter, svgEpsilon);
       if (simplifiedOuter.length < 4) continue;
 
       const area = Math.abs(ringSignedArea(simplifiedOuter));
       if (area > bestArea) {
         bestArea = area;
-        // Centroide aproximado do maior anel externo
         let sx = 0,
           sy = 0;
         const n = simplifiedOuter.length - 1;
@@ -415,16 +382,14 @@ function buildCitySvgJson(cityMeta, neighborhoods) {
 function main() {
   const args = process.argv.slice(2);
   const citiesArg = args.find((a) => a.startsWith("--cities="));
-  const requestedCities = citiesArg
-    ? citiesArg.slice("--cities=".length)
-    : DEFAULT_PRIORITY_CITIES.join(",");
+  const requestedCities = citiesArg ? citiesArg.slice("--cities=".length) : "all";
 
   if (!fs.existsSync(DEFAULT_ZIP_PATH)) {
     console.error(`Arquivo não encontrado: ${DEFAULT_ZIP_PATH}`);
     process.exit(1);
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iskra-sp-shp-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iskra-sp-cd2022-"));
   try {
     execFileSync(
       "powershell",
@@ -458,8 +423,9 @@ function main() {
               .filter(Boolean)
           );
 
-    // Agrupa por cidade e funde registros homônimos no mesmo município
-    const byCity = new Map();
+    // 1a passagem: detectar colisões de (citySlug, baseSlug) para desambiguar distritos diferentes
+    const rawItems = [];
+    const slugCollisionCount = new Map();
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -470,56 +436,92 @@ function main() {
 
       const citySlug = slugify(cityName);
       if (filterSet && !filterSet.has(citySlug)) continue;
+      // Preservar SP/sao-paulo da Fase 2
+      if (citySlug === "sao-paulo") continue;
 
-      const nbSlug = slugify(nbName);
-      if (!nbSlug) continue;
+      const baseSlug = slugify(nbName);
+      if (!baseSlug) continue;
 
       const polys = ringsToMultiPolygon(geoms[i]);
       if (polys.length === 0) continue;
 
-      let cityEntry = byCity.get(citySlug);
+      const key = `${citySlug}|${baseSlug}`;
+      const distSet = slugCollisionCount.get(key) ?? new Set();
+      distSet.add(row.CD_DIST || row.NM_DIST || "");
+      slugCollisionCount.set(key, distSet);
+
+      rawItems.push({
+        cityName,
+        citySlug,
+        cdMun: row.CD_MUN,
+        distName: row.NM_DIST || "",
+        cdDist: row.CD_DIST || "",
+        nbName,
+        baseSlug,
+        polys,
+      });
+    }
+
+    // 2a passagem: montar cidades desambiguando bairros homônimos em distritos diferentes
+    const byCity = new Map();
+    const disambiguated = [];
+
+    for (const item of rawItems) {
+      const collisionKey = `${item.citySlug}|${item.baseSlug}`;
+      const distCount = slugCollisionCount.get(collisionKey)?.size ?? 1;
+
+      let finalName = item.nbName;
+      let finalSlug = item.baseSlug;
+      if (distCount > 1 && item.distName) {
+        const distSlug = slugify(item.distName);
+        finalName = `${item.nbName} (${item.distName})`;
+        finalSlug = `${item.baseSlug}-${distSlug}`;
+        disambiguated.push({
+          city: item.cityName,
+          cdMun: item.cdMun,
+          originalName: item.nbName,
+          resolvedName: finalName,
+          resolvedSlug: finalSlug,
+          district: item.distName,
+        });
+      }
+
+      let cityEntry = byCity.get(item.citySlug);
       if (!cityEntry) {
         cityEntry = {
           stateCode: "SP",
-          cityName,
-          citySlug,
+          cityName: item.cityName,
+          citySlug: item.citySlug,
+          cdMun: item.cdMun,
           neighborhoods: new Map(),
         };
-        byCity.set(citySlug, cityEntry);
+        byCity.set(item.citySlug, cityEntry);
       }
 
-      const existingNb = cityEntry.neighborhoods.get(nbSlug);
-      if (existingNb) {
-        existingNb.polygons.push(...polys);
+      const existing = cityEntry.neighborhoods.get(finalSlug);
+      if (existing) {
+        // Mesmo distrito + mesmo nome: une geometrias em MultiPolygon
+        existing.polygons.push(...item.polys);
       } else {
-        cityEntry.neighborhoods.set(nbSlug, {
-          name: nbName,
-          slug: nbSlug,
-          svgRegionId: buildSvgRegionId("SP", citySlug, nbSlug),
-          polygons: [...polys],
+        cityEntry.neighborhoods.set(finalSlug, {
+          name: finalName,
+          slug: finalSlug,
+          svgRegionId: buildSvgRegionId("SP", item.citySlug, finalSlug),
+          polygons: [...item.polys],
         });
       }
     }
 
     fs.mkdirSync(PUBLIC_MAPS_DIR, { recursive: true });
-    fs.mkdirSync(path.dirname(OUTPUT_SQL_PATH), { recursive: true });
+    fs.rmSync(BATCHES_DIR, { recursive: true, force: true });
+    fs.mkdirSync(BATCHES_DIR, { recursive: true });
 
-    const sqlLines = [
-      "-- =============================================================================",
-      "-- ISKRA v4.4 — Fase 3 Seed de Geometrias Reais IBGE CD2022 (SP_bairros_CD2022)",
-      "-- Fonte: IBGE Censo Demográfico 2022 (GCS_SIRGAS_2000 -> WGS84 / SRID 4326)",
-      "-- PostGIS qualificado no esquema `extensions`.",
-      "-- Idempotente: seguro para re-execução no Supabase SQL Editor.",
-      "-- =============================================================================",
-      "",
-      "BEGIN;",
-      "",
-    ];
-
-    const summary = [];
     const sortedCities = [...byCity.values()].sort((a, b) =>
       a.citySlug.localeCompare(b.citySlug)
     );
+
+    const citySummaries = [];
+    const statements = [];
 
     for (const city of sortedCities) {
       const nbs = [...city.neighborhoods.values()].sort((a, b) =>
@@ -533,65 +535,111 @@ function main() {
       const jsonContent = JSON.stringify(svgJson);
       fs.writeFileSync(assetPath, jsonContent, "utf8");
 
-      sqlLines.push(
-        `-- Município: ${city.cityName} (SP) — ${nbs.length} bairros IBGE CD2022`
-      );
-      sqlLines.push(
+      const cityMapSql = [
+        `-- Município: ${city.cityName} (${city.cdMun}) — ${nbs.length} bairros IBGE CD2022`,
         `INSERT INTO public.city_maps (state_code, city_slug, city_name, svg_asset_path, map_active)`,
         `VALUES ('SP', '${escapeSql(city.citySlug)}', '${escapeSql(city.cityName)}', '${escapeSql(publicAssetUrl)}', true)`,
         `ON CONFLICT (state_code, city_slug) DO UPDATE`,
         `  SET city_name = EXCLUDED.city_name,`,
         `      svg_asset_path = EXCLUDED.svg_asset_path,`,
         `      map_active = EXCLUDED.map_active;`,
-        ""
-      );
+      ].join("\n");
+
+      statements.push(cityMapSql);
 
       nbs.forEach((nb, idx) => {
-        const wkt = multiPolygonToWkt(nb.polygons, 5);
-        sqlLines.push(
+        const wkt = multiPolygonToWkt(nb.polygons, 0.00024, 5);
+        const nbSql = [
           `INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)`,
           `VALUES ('SP', '${escapeSql(city.cityName)}', '${escapeSql(city.citySlug)}', '${escapeSql(nb.name)}', '${escapeSql(nb.slug)}', '${escapeSql(nb.svgRegionId)}', true, ${idx + 1})`,
           `ON CONFLICT (state_code, city_slug, slug) DO UPDATE`,
-          `  SET svg_region_id = EXCLUDED.svg_region_id,`,
-          `      display_order = EXCLUDED.display_order;`
-        );
-        sqlLines.push(
-          `DELETE FROM public.territory_boundaries`,
-          `WHERE territory_type = 'neighborhood'`,
-          `  AND neighborhood_id = (SELECT id FROM public.neighborhoods WHERE state_code = 'SP' AND city_slug = '${escapeSql(city.citySlug)}' AND slug = '${escapeSql(nb.slug)}' LIMIT 1);`
-        );
-        sqlLines.push(
+          `  SET name = EXCLUDED.name,`,
+          `      svg_region_id = EXCLUDED.svg_region_id,`,
+          `      display_order = EXCLUDED.display_order;`,
           `INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)`,
           `SELECT 'neighborhood', 'SP', '${escapeSql(city.citySlug)}', n.id,`,
           `  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('${wkt}', 4326))),`,
           `  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true`,
           `FROM public.neighborhoods n`,
-          `WHERE n.state_code = 'SP' AND n.city_slug = '${escapeSql(city.citySlug)}' AND n.slug = '${escapeSql(nb.slug)}';`,
-          ""
-        );
+          `WHERE n.state_code = 'SP' AND n.city_slug = '${escapeSql(city.citySlug)}' AND n.slug = '${escapeSql(nb.slug)}'`,
+          `ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE`,
+          `  SET geom = EXCLUDED.geom,`,
+          `      source_name = EXCLUDED.source_name,`,
+          `      active = true;`,
+        ].join("\n");
+        statements.push(nbSql);
       });
 
-      summary.push({
+      citySummaries.push({
         city: city.cityName,
         slug: city.citySlug,
+        cdMun: city.cdMun,
         neighborhoods: nbs.length,
         svgJsonBytes: Buffer.byteLength(jsonContent, "utf8"),
-        asset: publicAssetUrl,
       });
     }
 
-    sqlLines.push("COMMIT;", "");
-    const sqlContent = sqlLines.join("\n");
-    fs.writeFileSync(OUTPUT_SQL_PATH, sqlContent, "utf8");
+    // Divide em lotes numerados de ~380 KB (seguros para Editor SQL / Free Plan)
+    const batches = [];
+    let currentStmts = [];
+    let currentBytes = 0;
+
+    const flushBatch = () => {
+      if (currentStmts.length === 0) return;
+      const num = String(batches.length + 1).padStart(2, "0");
+      const fileName = `${num}_sp_cd2022_bairros.sql`;
+      const header = [
+        "-- =============================================================================",
+        `-- ISKRA v4.4 — Bairros IBGE CD2022 (SP) · Lote ${num}`,
+        "-- Pré-requisito: migration 202612200004_iskra_v4_territory_boundaries_uniqueness.sql",
+        "-- Idempotente (ON CONFLICT) · PostGIS qualificado em `extensions` · EPSG:4326",
+        "-- =============================================================================",
+        "",
+        "BEGIN;",
+        "",
+      ].join("\n");
+      const footer = "\nCOMMIT;\n";
+      const content = header + currentStmts.join("\n\n") + footer;
+      const outPath = path.join(BATCHES_DIR, fileName);
+      fs.writeFileSync(outPath, content, "utf8");
+      batches.push({
+        file: fileName,
+        bytes: Buffer.byteLength(content, "utf8"),
+        statements: currentStmts.length,
+      });
+      currentStmts = [];
+      currentBytes = 0;
+    };
+
+    for (const stmt of statements) {
+      const stmtBytes = Buffer.byteLength(stmt, "utf8") + 2;
+      if (currentBytes > 0 && currentBytes + stmtBytes > TARGET_BATCH_BYTES) {
+        flushBatch();
+      }
+      currentStmts.push(stmt);
+      currentBytes += stmtBytes;
+    }
+    flushBatch();
+
+    const maxSvgBytes = Math.max(...citySummaries.map((c) => c.svgJsonBytes));
+    const totalSvgBytes = citySummaries.reduce((a, c) => a + c.svgJsonBytes, 0);
 
     console.log(
       JSON.stringify(
         {
-          citiesImported: summary.length,
-          totalNeighborhoods: summary.reduce((a, c) => a + c.neighborhoods, 0),
-          sqlBytes: Buffer.byteLength(sqlContent, "utf8"),
-          sqlPath: OUTPUT_SQL_PATH,
-          cities: summary,
+          citiesImported: citySummaries.length,
+          totalNeighborhoods: citySummaries.reduce(
+            (a, c) => a + c.neighborhoods,
+            0
+          ),
+          disambiguated,
+          svgStats: {
+            files: citySummaries.length,
+            totalBytes: totalSvgBytes,
+            maxFileBytes: maxSvgBytes,
+          },
+          batchesCount: batches.length,
+          batches,
         },
         null,
         2

@@ -382,13 +382,13 @@ describe("ISKRA v4.4 Fase 3 — Administração, RBAC, Recuperação de PIN, Ter
     );
   });
 
-  it("verifies optimized SP_bairros_CD2022 mobile SVG JSON assets and PostGIS seed SQL integrity", () => {
+  it("verifies optimized SP_bairros_CD2022 mobile SVG JSON assets and batched PostGIS seed SQL integrity", () => {
     const mapsDir = path.resolve(process.cwd(), "public", "maps");
     const jsonFiles = fs
       .readdirSync(mapsDir)
       .filter((f) => f.startsWith("sp-") && f.endsWith(".json"));
 
-    expect(jsonFiles.length).toBeGreaterThanOrEqual(11);
+    expect(jsonFiles.length).toBe(58);
 
     let totalRegions = 0;
     for (const file of jsonFiles) {
@@ -411,19 +411,26 @@ describe("ISKRA v4.4 Fase 3 — Administração, RBAC, Recuperação de PIN, Ter
         expect(r.d.startsWith("M")).toBe(true);
       }
     }
-    expect(totalRegions).toBeGreaterThanOrEqual(450);
+    expect(totalRegions).toBe(2170);
 
-    const seedSql = fs.readFileSync(
-      path.resolve(
-        process.cwd(),
-        "supabase",
-        "seed",
-        "iskra_v4_sp_bairros_cd2022_seed.sql"
-      ),
-      "utf8"
+    const cd2022Dir = path.resolve(
+      process.cwd(),
+      "supabase",
+      "seed",
+      "sp_cd2022_batches"
     );
-    expect(seedSql).toContain("extensions.ST_Multi(extensions.ST_MakeValid(");
-    expect(seedSql).not.toContain("MULTIPOLYGON()");
+    const cd2022Batches = fs
+      .readdirSync(cd2022Dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    expect(cd2022Batches.length).toBeGreaterThanOrEqual(8);
+
+    for (const batchFile of cd2022Batches) {
+      const content = fs.readFileSync(path.join(cd2022Dir, batchFile), "utf8");
+      expect(content).toContain("extensions.ST_Multi(extensions.ST_MakeValid(");
+      expect(content).toContain("ON CONFLICT");
+      expect(content).not.toContain("MULTIPOLYGON()");
+    }
   });
 
   it("exports a valid, XSS-safe standalone Dominio SVG Card", () => {
