@@ -1661,24 +1661,7 @@ ON CONFLICT (state_code, city_slug) DO UPDATE
       map_active = EXCLUDED.map_active;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '1', '1', 'sp-tambau-1', true, 1)
-ON CONFLICT (state_code, city_slug, slug) DO UPDATE
-  SET name = EXCLUDED.name,
-      svg_region_id = EXCLUDED.svg_region_id,
-      display_order = EXCLUDED.display_order;
-INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
-SELECT 'neighborhood', 'SP', 'tambau', n.id,
-  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.26536 -21.69772,-47.26669 -21.69828,-47.2674 -21.69977,-47.26786 -21.70209,-47.26939 -21.70285,-47.26998 -21.70447,-47.2712 -21.70411,-47.27232 -21.70728,-47.27472 -21.7066,-47.27416 -21.70498,-47.27453 -21.70488,-47.27425 -21.70409,-47.27354 -21.70205,-47.27284 -21.701,-47.27211 -21.70121,-47.2714 -21.69921,-47.26933 -21.69911,-47.26725 -21.69736,-47.26536 -21.69772)))', 4326))),
-  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
-FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '1'
-ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
-  SET geom = EXCLUDED.geom,
-      source_name = EXCLUDED.source_name,
-      active = true;
-
-INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '10', '10', 'sp-tambau-10', true, 2)
+VALUES ('SP', 'Tambaú', 'tambau', '10', '10', 'sp-tambau-10', true, 1)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1695,7 +1678,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '11', '11', 'sp-tambau-11', true, 3)
+VALUES ('SP', 'Tambaú', 'tambau', '11', '11', 'sp-tambau-11', true, 2)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1712,7 +1695,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '12', '12', 'sp-tambau-12', true, 4)
+VALUES ('SP', 'Tambaú', 'tambau', '12', '12', 'sp-tambau-12', true, 3)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1729,7 +1712,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '13', '13', 'sp-tambau-13', true, 5)
+VALUES ('SP', 'Tambaú', 'tambau', '13', '13', 'sp-tambau-13', true, 4)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1746,7 +1729,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '14', '14', 'sp-tambau-14', true, 6)
+VALUES ('SP', 'Tambaú', 'tambau', '14', '14', 'sp-tambau-14', true, 5)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1763,7 +1746,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '15', '15', 'sp-tambau-15', true, 7)
+VALUES ('SP', 'Tambaú', 'tambau', '15', '15', 'sp-tambau-15', true, 6)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1780,7 +1763,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '16', '16', 'sp-tambau-16', true, 8)
+VALUES ('SP', 'Tambaú', 'tambau', '16', '16', 'sp-tambau-16', true, 7)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1797,7 +1780,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '17', '17', 'sp-tambau-17', true, 9)
+VALUES ('SP', 'Tambaú', 'tambau', '17', '17', 'sp-tambau-17', true, 8)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1814,7 +1797,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '18', '18', 'sp-tambau-18', true, 10)
+VALUES ('SP', 'Tambaú', 'tambau', '18', '18', 'sp-tambau-18', true, 9)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1831,7 +1814,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '19', '19', 'sp-tambau-19', true, 11)
+VALUES ('SP', 'Tambaú', 'tambau', '19', '19', 'sp-tambau-19', true, 10)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1848,24 +1831,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '2', '2', 'sp-tambau-2', true, 12)
-ON CONFLICT (state_code, city_slug, slug) DO UPDATE
-  SET name = EXCLUDED.name,
-      svg_region_id = EXCLUDED.svg_region_id,
-      display_order = EXCLUDED.display_order;
-INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
-SELECT 'neighborhood', 'SP', 'tambau', n.id,
-  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.26585 -21.70402,-47.26668 -21.70807,-47.27232 -21.70728,-47.2712 -21.70411,-47.26998 -21.70447,-47.26939 -21.70285,-47.26524 -21.7013,-47.26585 -21.70402)))', 4326))),
-  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
-FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '2'
-ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
-  SET geom = EXCLUDED.geom,
-      source_name = EXCLUDED.source_name,
-      active = true;
-
-INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '20', '20', 'sp-tambau-20', true, 13)
+VALUES ('SP', 'Tambaú', 'tambau', '20', '20', 'sp-tambau-20', true, 11)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1882,7 +1848,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '21', '21', 'sp-tambau-21', true, 14)
+VALUES ('SP', 'Tambaú', 'tambau', '21', '21', 'sp-tambau-21', true, 12)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1899,7 +1865,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '22', '22', 'sp-tambau-22', true, 15)
+VALUES ('SP', 'Tambaú', 'tambau', '22', '22', 'sp-tambau-22', true, 13)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1916,7 +1882,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '23', '23', 'sp-tambau-23', true, 16)
+VALUES ('SP', 'Tambaú', 'tambau', '23', '23', 'sp-tambau-23', true, 14)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1933,7 +1899,41 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '3', '3', 'sp-tambau-3', true, 17)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 1', 'bairro-1', 'sp-tambau-bairro-1', true, 15)
+ON CONFLICT (state_code, city_slug, slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      svg_region_id = EXCLUDED.svg_region_id,
+      display_order = EXCLUDED.display_order;
+INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
+SELECT 'neighborhood', 'SP', 'tambau', n.id,
+  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.26536 -21.69772,-47.26669 -21.69828,-47.2674 -21.69977,-47.26786 -21.70209,-47.26939 -21.70285,-47.26998 -21.70447,-47.2712 -21.70411,-47.27232 -21.70728,-47.27472 -21.7066,-47.27416 -21.70498,-47.27453 -21.70488,-47.27425 -21.70409,-47.27354 -21.70205,-47.27284 -21.701,-47.27211 -21.70121,-47.2714 -21.69921,-47.26933 -21.69911,-47.26725 -21.69736,-47.26536 -21.69772)))', 4326))),
+  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
+FROM public.neighborhoods n
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-1'
+ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
+  SET geom = EXCLUDED.geom,
+      source_name = EXCLUDED.source_name,
+      active = true;
+
+INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 2', 'bairro-2', 'sp-tambau-bairro-2', true, 16)
+ON CONFLICT (state_code, city_slug, slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      svg_region_id = EXCLUDED.svg_region_id,
+      display_order = EXCLUDED.display_order;
+INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
+SELECT 'neighborhood', 'SP', 'tambau', n.id,
+  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.26585 -21.70402,-47.26668 -21.70807,-47.27232 -21.70728,-47.2712 -21.70411,-47.26998 -21.70447,-47.26939 -21.70285,-47.26524 -21.7013,-47.26585 -21.70402)))', 4326))),
+  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
+FROM public.neighborhoods n
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-2'
+ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
+  SET geom = EXCLUDED.geom,
+      source_name = EXCLUDED.source_name,
+      active = true;
+
+INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 3', 'bairro-3', 'sp-tambau-bairro-3', true, 17)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1943,14 +1943,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.26668 -21.70807,-47.26731 -21.71186,-47.26935 -21.7118,-47.26914 -21.71041,-47.271 -21.71019,-47.27083 -21.70921,-47.27288 -21.70889,-47.27232 -21.70728,-47.26668 -21.70807)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '3'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-3'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '4', '4', 'sp-tambau-4', true, 18)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 4', 'bairro-4', 'sp-tambau-bairro-4', true, 18)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1960,14 +1960,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.27453 -21.70488,-47.27416 -21.70498,-47.27472 -21.7066,-47.27232 -21.70728,-47.27288 -21.70889,-47.27083 -21.70921,-47.27106 -21.71033,-47.27218 -21.71206,-47.27343 -21.71263,-47.27524 -21.71283,-47.27642 -21.71251,-47.27537 -21.70985,-47.27578 -21.70974,-47.2755 -21.70897,-47.27631 -21.70874,-47.27656 -21.70948,-47.27748 -21.70924,-47.27589 -21.70448,-47.27453 -21.70488)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '4'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-4'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '5', '5', 'sp-tambau-5', true, 19)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 5', 'bairro-5', 'sp-tambau-bairro-5', true, 19)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1977,14 +1977,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.28181 -21.70926,-47.28153 -21.70674,-47.27779 -21.70653,-47.27667 -21.70688,-47.27748 -21.70924,-47.27656 -21.70948,-47.27631 -21.70874,-47.2755 -21.70897,-47.27578 -21.70974,-47.27537 -21.70985,-47.27642 -21.71251,-47.27994 -21.71444,-47.28193 -21.7165,-47.28181 -21.70926)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '5'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-5'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '6', '6', 'sp-tambau-6', true, 20)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 6', 'bairro-6', 'sp-tambau-bairro-6', true, 20)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1994,14 +1994,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.27807 -21.70383,-47.27589 -21.70448,-47.27667 -21.70688,-47.27779 -21.70653,-47.28128 -21.70686,-47.28175 -21.70606,-47.28168 -21.70302,-47.28146 -21.70146,-47.27992 -21.70232,-47.27905 -21.70355,-47.27807 -21.70383)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '6'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-6'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '7', '7', 'sp-tambau-7', true, 21)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 7', 'bairro-7', 'sp-tambau-bairro-7', true, 21)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2011,14 +2011,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.27707 -21.6997,-47.27458 -21.70048,-47.27511 -21.7021,-47.27682 -21.7016,-47.27735 -21.70315,-47.2779 -21.70298,-47.27807 -21.70383,-47.27905 -21.70355,-47.27992 -21.70232,-47.28089 -21.7017,-47.28164 -21.70117,-47.28161 -21.69971,-47.27707 -21.6997)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '7'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-7'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '8', '8', 'sp-tambau-8', true, 22)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 8', 'bairro-8', 'sp-tambau-bairro-8', true, 22)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2028,14 +2028,14 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.27511 -21.7021,-47.27458 -21.70048,-47.27707 -21.6997,-47.2763 -21.69898,-47.27232 -21.69849,-47.2714 -21.69921,-47.27211 -21.70121,-47.27284 -21.701,-47.27453 -21.70488,-47.27807 -21.70383,-47.2779 -21.70298,-47.27735 -21.70315,-47.27682 -21.7016,-47.27511 -21.7021)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '8'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-8'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Tambaú', 'tambau', '9', '9', 'sp-tambau-9', true, 23)
+VALUES ('SP', 'Tambaú', 'tambau', 'Bairro 9', 'bairro-9', 'sp-tambau-bairro-9', true, 23)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2045,7 +2045,7 @@ SELECT 'neighborhood', 'SP', 'tambau', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25996 -21.6938,-47.26305 -21.69449,-47.26389 -21.69532,-47.26381 -21.69596,-47.26447 -21.69726,-47.26536 -21.69772,-47.26725 -21.69736,-47.26933 -21.69911,-47.2714 -21.69921,-47.27232 -21.69849,-47.27435 -21.69858,-47.2763 -21.69898,-47.27742 -21.69985,-47.28028 -21.69951,-47.28161 -21.69971,-47.28157 -21.69744,-47.27003 -21.69694,-47.26768 -21.69595,-47.26354 -21.69295,-47.26023 -21.69173,-47.25786 -21.69032,-47.25783 -21.69067,-47.25942 -21.69178,-47.25996 -21.6938)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = '9'
+WHERE n.state_code = 'SP' AND n.city_slug = 'tambau' AND n.slug = 'bairro-9'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,

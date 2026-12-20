@@ -1942,24 +1942,7 @@ ON CONFLICT (state_code, city_slug) DO UPDATE
       map_active = EXCLUDED.map_active;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '1', '1', 'sp-santa-cruz-das-palmeiras-1', true, 1)
-ON CONFLICT (state_code, city_slug, slug) DO UPDATE
-  SET name = EXCLUDED.name,
-      svg_region_id = EXCLUDED.svg_region_id,
-      display_order = EXCLUDED.display_order;
-INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
-SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
-  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24746 -21.8263,-47.24707 -21.82648,-47.24883 -21.82993,-47.25085 -21.82901,-47.25171 -21.82861,-47.24994 -21.82523,-47.24746 -21.8263)))', 4326))),
-  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
-FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '1'
-ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
-  SET geom = EXCLUDED.geom,
-      source_name = EXCLUDED.source_name,
-      active = true;
-
-INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '10', '10', 'sp-santa-cruz-das-palmeiras-10', true, 2)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '10', '10', 'sp-santa-cruz-das-palmeiras-10', true, 1)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1976,7 +1959,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '11', '11', 'sp-santa-cruz-das-palmeiras-11', true, 3)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '11', '11', 'sp-santa-cruz-das-palmeiras-11', true, 2)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -1993,7 +1976,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '12', '12', 'sp-santa-cruz-das-palmeiras-12', true, 4)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '12', '12', 'sp-santa-cruz-das-palmeiras-12', true, 3)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2010,7 +1993,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '13', '13', 'sp-santa-cruz-das-palmeiras-13', true, 5)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '13', '13', 'sp-santa-cruz-das-palmeiras-13', true, 4)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2027,7 +2010,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '14', '14', 'sp-santa-cruz-das-palmeiras-14', true, 6)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '14', '14', 'sp-santa-cruz-das-palmeiras-14', true, 5)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2044,7 +2027,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '15', '15', 'sp-santa-cruz-das-palmeiras-15', true, 7)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '15', '15', 'sp-santa-cruz-das-palmeiras-15', true, 6)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2061,7 +2044,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '16', '16', 'sp-santa-cruz-das-palmeiras-16', true, 8)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '16', '16', 'sp-santa-cruz-das-palmeiras-16', true, 7)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2078,7 +2061,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '17', '17', 'sp-santa-cruz-das-palmeiras-17', true, 9)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '17', '17', 'sp-santa-cruz-das-palmeiras-17', true, 8)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2095,7 +2078,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '18', '18', 'sp-santa-cruz-das-palmeiras-18', true, 10)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '18', '18', 'sp-santa-cruz-das-palmeiras-18', true, 9)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2112,7 +2095,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '19', '19', 'sp-santa-cruz-das-palmeiras-19', true, 11)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '19', '19', 'sp-santa-cruz-das-palmeiras-19', true, 10)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2129,24 +2112,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '2', '2', 'sp-santa-cruz-das-palmeiras-2', true, 12)
-ON CONFLICT (state_code, city_slug, slug) DO UPDATE
-  SET name = EXCLUDED.name,
-      svg_region_id = EXCLUDED.svg_region_id,
-      display_order = EXCLUDED.display_order;
-INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
-SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
-  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25171 -21.82861,-47.24982 -21.82949,-47.25166 -21.83285,-47.2535 -21.83199,-47.25261 -21.8303,-47.25347 -21.8299,-47.2526 -21.82822,-47.25171 -21.82861)))', 4326))),
-  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
-FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '2'
-ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
-  SET geom = EXCLUDED.geom,
-      source_name = EXCLUDED.source_name,
-      active = true;
-
-INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '20', '20', 'sp-santa-cruz-das-palmeiras-20', true, 13)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '20', '20', 'sp-santa-cruz-das-palmeiras-20', true, 11)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2163,7 +2129,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '21', '21', 'sp-santa-cruz-das-palmeiras-21', true, 14)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '21', '21', 'sp-santa-cruz-das-palmeiras-21', true, 12)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2180,7 +2146,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '22', '22', 'sp-santa-cruz-das-palmeiras-22', true, 15)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '22', '22', 'sp-santa-cruz-das-palmeiras-22', true, 13)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2197,7 +2163,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '23', '23', 'sp-santa-cruz-das-palmeiras-23', true, 16)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '23', '23', 'sp-santa-cruz-das-palmeiras-23', true, 14)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2214,7 +2180,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '24', '24', 'sp-santa-cruz-das-palmeiras-24', true, 17)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '24', '24', 'sp-santa-cruz-das-palmeiras-24', true, 15)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2231,7 +2197,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '25', '25', 'sp-santa-cruz-das-palmeiras-25', true, 18)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '25', '25', 'sp-santa-cruz-das-palmeiras-25', true, 16)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2248,7 +2214,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '26', '26', 'sp-santa-cruz-das-palmeiras-26', true, 19)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '26', '26', 'sp-santa-cruz-das-palmeiras-26', true, 17)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2265,7 +2231,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '27', '27', 'sp-santa-cruz-das-palmeiras-27', true, 20)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '27', '27', 'sp-santa-cruz-das-palmeiras-27', true, 18)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2282,7 +2248,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '28', '28', 'sp-santa-cruz-das-palmeiras-28', true, 21)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '28', '28', 'sp-santa-cruz-das-palmeiras-28', true, 19)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2299,7 +2265,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '29', '29', 'sp-santa-cruz-das-palmeiras-29', true, 22)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '29', '29', 'sp-santa-cruz-das-palmeiras-29', true, 20)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2316,24 +2282,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '3', '3', 'sp-santa-cruz-das-palmeiras-3', true, 23)
-ON CONFLICT (state_code, city_slug, slug) DO UPDATE
-  SET name = EXCLUDED.name,
-      svg_region_id = EXCLUDED.svg_region_id,
-      display_order = EXCLUDED.display_order;
-INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
-SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
-  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25437 -21.82307,-47.24937 -21.82412,-47.25039 -21.8261,-47.25128 -21.82781,-47.2561 -21.82573,-47.25465 -21.82298,-47.25437 -21.82307)))', 4326))),
-  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
-FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '3'
-ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
-  SET geom = EXCLUDED.geom,
-      source_name = EXCLUDED.source_name,
-      active = true;
-
-INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '30', '30', 'sp-santa-cruz-das-palmeiras-30', true, 24)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '30', '30', 'sp-santa-cruz-das-palmeiras-30', true, 21)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2350,7 +2299,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '31', '31', 'sp-santa-cruz-das-palmeiras-31', true, 25)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '31', '31', 'sp-santa-cruz-das-palmeiras-31', true, 22)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2367,7 +2316,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '32', '32', 'sp-santa-cruz-das-palmeiras-32', true, 26)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '32', '32', 'sp-santa-cruz-das-palmeiras-32', true, 23)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2384,7 +2333,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '33', '33', 'sp-santa-cruz-das-palmeiras-33', true, 27)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '33', '33', 'sp-santa-cruz-das-palmeiras-33', true, 24)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2401,7 +2350,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '34', '34', 'sp-santa-cruz-das-palmeiras-34', true, 28)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '34', '34', 'sp-santa-cruz-das-palmeiras-34', true, 25)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2418,7 +2367,7 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '35', '35', 'sp-santa-cruz-das-palmeiras-35', true, 29)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '35', '35', 'sp-santa-cruz-das-palmeiras-35', true, 26)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2435,7 +2384,58 @@ ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '4', '4', 'sp-santa-cruz-das-palmeiras-4', true, 30)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 1', 'bairro-1', 'sp-santa-cruz-das-palmeiras-bairro-1', true, 27)
+ON CONFLICT (state_code, city_slug, slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      svg_region_id = EXCLUDED.svg_region_id,
+      display_order = EXCLUDED.display_order;
+INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
+SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
+  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24746 -21.8263,-47.24707 -21.82648,-47.24883 -21.82993,-47.25085 -21.82901,-47.25171 -21.82861,-47.24994 -21.82523,-47.24746 -21.8263)))', 4326))),
+  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
+FROM public.neighborhoods n
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-1'
+ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
+  SET geom = EXCLUDED.geom,
+      source_name = EXCLUDED.source_name,
+      active = true;
+
+INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 2', 'bairro-2', 'sp-santa-cruz-das-palmeiras-bairro-2', true, 28)
+ON CONFLICT (state_code, city_slug, slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      svg_region_id = EXCLUDED.svg_region_id,
+      display_order = EXCLUDED.display_order;
+INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
+SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
+  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25171 -21.82861,-47.24982 -21.82949,-47.25166 -21.83285,-47.2535 -21.83199,-47.25261 -21.8303,-47.25347 -21.8299,-47.2526 -21.82822,-47.25171 -21.82861)))', 4326))),
+  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
+FROM public.neighborhoods n
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-2'
+ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
+  SET geom = EXCLUDED.geom,
+      source_name = EXCLUDED.source_name,
+      active = true;
+
+INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 3', 'bairro-3', 'sp-santa-cruz-das-palmeiras-bairro-3', true, 29)
+ON CONFLICT (state_code, city_slug, slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      svg_region_id = EXCLUDED.svg_region_id,
+      display_order = EXCLUDED.display_order;
+INSERT INTO public.territory_boundaries (territory_type, state_code, city_slug, neighborhood_id, geom, source_name, source_license, active)
+SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
+  extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25437 -21.82307,-47.24937 -21.82412,-47.25039 -21.8261,-47.25128 -21.82781,-47.2561 -21.82573,-47.25465 -21.82298,-47.25437 -21.82307)))', 4326))),
+  'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
+FROM public.neighborhoods n
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-3'
+ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
+  SET geom = EXCLUDED.geom,
+      source_name = EXCLUDED.source_name,
+      active = true;
+
+INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 4', 'bairro-4', 'sp-santa-cruz-das-palmeiras-bairro-4', true, 30)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2445,14 +2445,14 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24628 -21.82235,-47.24746 -21.8263,-47.24994 -21.82523,-47.24937 -21.82412,-47.25229 -21.82367,-47.25179 -21.82267,-47.25125 -21.82295,-47.25086 -21.82213,-47.25055 -21.82245,-47.24954 -21.82098,-47.24628 -21.82235)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '4'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-4'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '5', '5', 'sp-santa-cruz-das-palmeiras-5', true, 31)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 5', 'bairro-5', 'sp-santa-cruz-das-palmeiras-bairro-5', true, 31)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2462,14 +2462,14 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24707 -21.82648,-47.24746 -21.8263,-47.24625 -21.82225,-47.24415 -21.81998,-47.24283 -21.82107,-47.24244 -21.82342,-47.24269 -21.82597,-47.24363 -21.82721,-47.24237 -21.82749,-47.23978 -21.82997,-47.24014 -21.83032,-47.24159 -21.83106,-47.24353 -21.83024,-47.24319 -21.8296,-47.24758 -21.82749,-47.24707 -21.82648)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '5'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-5'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '6', '6', 'sp-santa-cruz-das-palmeiras-6', true, 32)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 6', 'bairro-6', 'sp-santa-cruz-das-palmeiras-bairro-6', true, 32)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2479,14 +2479,14 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24534 -21.82862,-47.24655 -21.83098,-47.24883 -21.82993,-47.24758 -21.82749,-47.24534 -21.82862)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '6'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-6'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '7', '7', 'sp-santa-cruz-das-palmeiras-7', true, 33)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 7', 'bairro-7', 'sp-santa-cruz-das-palmeiras-bairro-7', true, 33)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2496,14 +2496,14 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24883 -21.82993,-47.24625 -21.83121,-47.2454 -21.83369,-47.24608 -21.83443,-47.24834 -21.83247,-47.24797 -21.83208,-47.24908 -21.83128,-47.2494 -21.83107,-47.24968 -21.83163,-47.25066 -21.83121,-47.24982 -21.82949,-47.24883 -21.82993)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '7'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-7'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '8', '8', 'sp-santa-cruz-das-palmeiras-8', true, 34)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 8', 'bairro-8', 'sp-santa-cruz-das-palmeiras-bairro-8', true, 34)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2513,14 +2513,14 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.24757 -21.83315,-47.24861 -21.83422,-47.25159 -21.83288,-47.25066 -21.83121,-47.24968 -21.83163,-47.2494 -21.83107,-47.24797 -21.83208,-47.24834 -21.83247,-47.24757 -21.83315)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '8'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-8'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,
       active = true;
 
 INSERT INTO public.neighborhoods (state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order)
-VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', '9', '9', 'sp-santa-cruz-das-palmeiras-9', true, 35)
+VALUES ('SP', 'Santa Cruz das Palmeiras', 'santa-cruz-das-palmeiras', 'Bairro 9', 'bairro-9', 'sp-santa-cruz-das-palmeiras-bairro-9', true, 35)
 ON CONFLICT (state_code, city_slug, slug) DO UPDATE
   SET name = EXCLUDED.name,
       svg_region_id = EXCLUDED.svg_region_id,
@@ -2530,7 +2530,7 @@ SELECT 'neighborhood', 'SP', 'santa-cruz-das-palmeiras', n.id,
   extensions.ST_Multi(extensions.ST_MakeValid(extensions.ST_GeomFromText('MULTIPOLYGON(((-47.25159 -21.83288,-47.25255 -21.83465,-47.25458 -21.83373,-47.25494 -21.83338,-47.25451 -21.83262,-47.25396 -21.83289,-47.2535 -21.83199,-47.25159 -21.83288)))', 4326))),
   'IBGE Censo Demográfico 2022 (SP_bairros_CD2022)', 'Dados Abertos IBGE', true
 FROM public.neighborhoods n
-WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = '9'
+WHERE n.state_code = 'SP' AND n.city_slug = 'santa-cruz-das-palmeiras' AND n.slug = 'bairro-9'
 ON CONFLICT (neighborhood_id) WHERE territory_type = 'neighborhood' DO UPDATE
   SET geom = EXCLUDED.geom,
       source_name = EXCLUDED.source_name,

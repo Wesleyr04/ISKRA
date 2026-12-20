@@ -431,8 +431,15 @@ function main() {
       const row = rows[i];
       if (row._deleted) continue;
       const cityName = row.NM_MUN;
-      const nbName = row.NM_BAIRRO;
+      let nbName = (row.NM_BAIRRO || "").trim();
       if (!cityName || !nbName) continue;
+      // Alguns municípios do IBGE CD2022 (ex.: Santa Cruz das Palmeiras, Tambaú)
+      // usam nomes numéricos de 1 dígito ("1".."9"), que violam CHECK (char_length >= 2).
+      if (nbName.length < 2) {
+        nbName = `Bairro ${nbName}`;
+      } else if (nbName.length > 120) {
+        nbName = nbName.slice(0, 120).trim();
+      }
 
       const citySlug = slugify(cityName);
       if (filterSet && !filterSet.has(citySlug)) continue;
