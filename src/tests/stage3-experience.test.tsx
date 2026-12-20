@@ -1,7 +1,8 @@
 import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import HomePage from "@/app/page";
+import { IskraDarkFeed } from "@/components/feed/IskraDarkFeed";
+import { getDarkFeedData } from "@/data/dark-feed";
 import AboutPage from "@/app/sobre/page";
 import { ArtworkDetailClient } from "@/components/gallery/ArtworkDetailClient";
 import { galleryService } from "@/services/gallery.service";
@@ -36,7 +37,7 @@ vi.mock("next/image", () => ({
 
 describe("ISKRA dark redesign, isolated tabs, fluid layout and GlassFolder click", () => {
   it("renders exactly 5 exclusive tabs with Obras active by default and strict conditional rendering", () => {
-    const { container } = render(<HomePage />);
+    const { container } = render(<IskraDarkFeed data={getDarkFeedData()} />);
 
     const highlightsBar = screen.getByRole("tablist", {
       name: /Filtrar feed por formato de mídia/i,
@@ -74,7 +75,7 @@ describe("ISKRA dark redesign, isolated tabs, fluid layout and GlassFolder click
   });
 
   it("opens fullscreen folio viewer when clicking anywhere on the GlassFolder wrapper or glass", () => {
-    const { container } = render(<HomePage />);
+    const { container } = render(<IskraDarkFeed data={getDarkFeedData()} />);
 
     const folders = container.querySelectorAll('.gf-root[data-tone="dark"]');
     expect(folders.length).toBeGreaterThanOrEqual(2);

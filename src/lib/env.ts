@@ -8,6 +8,30 @@ const publicEnvSchema = z.object({
 
 const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
+  ARTWORK_AUTO_PUBLISH: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  MAX_FORCE_PER_ARTWORK_PER_MONTH: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(50),
+  ISKRA_SESSION_HMAC_SECRET: z.string().min(16).optional(),
+  ISKRA_NETWORK_SALT_SECRET: z.string().min(16).optional(),
+  ISKRA_GEOLOCATION_MAX_ACCURACY_METERS: z.coerce
+    .number()
+    .int()
+    .min(25)
+    .max(5000)
+    .default(500),
+  ISKRA_GEOLOCATION_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(30000)
+    .default(10000),
 });
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -47,24 +71,53 @@ export function getServerSupabaseEnv() {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     ),
     SUPABASE_SERVICE_ROLE_KEY: nonEmpty(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    ARTWORK_AUTO_PUBLISH: nonEmpty(process.env.ARTWORK_AUTO_PUBLISH) ?? "true",
+    MAX_FORCE_PER_ARTWORK_PER_MONTH:
+      nonEmpty(process.env.MAX_FORCE_PER_ARTWORK_PER_MONTH) ?? "50",
+    ISKRA_SESSION_HMAC_SECRET: nonEmpty(process.env.ISKRA_SESSION_HMAC_SECRET),
+    ISKRA_NETWORK_SALT_SECRET: nonEmpty(process.env.ISKRA_NETWORK_SALT_SECRET),
+    ISKRA_GEOLOCATION_MAX_ACCURACY_METERS:
+      nonEmpty(process.env.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS) ?? "500",
+    ISKRA_GEOLOCATION_TIMEOUT_MS:
+      nonEmpty(process.env.ISKRA_GEOLOCATION_TIMEOUT_MS) ?? "10000",
   });
 
   if (!parsed.success) {
     return {
+      siteUrl: "http://localhost:3000",
       supabaseUrl: undefined,
       supabaseAnonKey: undefined,
       serviceRoleKey: undefined,
+      artworkAutoPublish: true,
+      maxForcePerArtworkPerMonth: 50,
+      sessionHmacSecret: undefined,
+      networkSaltSecret: undefined,
+      geolocationMaxAccuracyMeters: 500,
+      geolocationTimeoutMs: 10000,
     };
   }
 
   return {
+    siteUrl: parsed.data.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
     supabaseUrl: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,
+    artworkAutoPublish: parsed.data.ARTWORK_AUTO_PUBLISH,
+    maxForcePerArtworkPerMonth: parsed.data.MAX_FORCE_PER_ARTWORK_PER_MONTH,
+    sessionHmacSecret: parsed.data.ISKRA_SESSION_HMAC_SECRET,
+    networkSaltSecret: parsed.data.ISKRA_NETWORK_SALT_SECRET,
+    geolocationMaxAccuracyMeters:
+      parsed.data.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS,
+    geolocationTimeoutMs: parsed.data.ISKRA_GEOLOCATION_TIMEOUT_MS,
   };
 }
 
 export function isSupabaseConfigured(): boolean {
   const { supabaseUrl, supabaseAnonKey } = getPublicSupabaseEnv();
   return Boolean(supabaseUrl && supabaseAnonKey);
+}
+
+export function isSupabaseAdminConfigured(): boolean {
+  const { supabaseUrl, serviceRoleKey } = getServerSupabaseEnv();
+  return Boolean(supabaseUrl && serviceRoleKey);
 }

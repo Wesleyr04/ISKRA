@@ -1,0 +1,82 @@
+import { NextResponse } from "next/server";
+import { participantCheckQuerySchema } from "@/domain/schemas/circulation.schema";
+import {
+  deriveParticipantAccentColor,
+  normalizeVulgo,
+} from "@/lib/circulation/vulgo";
+import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
+import {
+  CirculationServiceError,
+  createProductionCirculationService,
+} from "@/services/circulation.service";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const parsed = participantCheckQuerySchema.safeParse({
+    vulgo: searchParams.get("vulgo") ?? "",
+  });
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "INVALID_VULGO",
+        message: parsed.error.issues[0]?.message ?? "Vulgo inválido.",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  try {
+    const service = createProductionCirculationService();
+
+    // Se o Supabase ainda não estiver configurado em .env.local, normaliza e informa estado de prévia sem reservar
+    if (!service) {
+      const { displayVulgo, vulgoSlug } = normalizeVulgo(parsed.data.vulgo);
+      if (vulgoSlug.length < 2) {
+        return NextResponse.json(
+          {
+            error: "INVALID_VULGO",
+            message: "O vulgo precisa ter ao menos 2 caracteres alfanuméricos.",
+          },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      const existsInPreview = PREVIEW_PUBLIC_ARTWORKS.some(
+        (a) => a.participant.vulgo_slug === vulgoSlug
+      );
+
+      return NextResponse.json(
+        {
+          display_vulgo: displayVulgo,
+          vulgo_slug: vulgoSlug,
+          available: !existsInPreview,
+          restricted: false,
+          suggested_accent_color: deriveParticipantAccentColor(vulgoSlug),
+          source: "preview",
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const result = await service.checkVulgoAvailability(parsed.data.vulgo);
+    return NextResponse.json(
+      { ...result, source: "supabase" },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    if (err instanceof CirculationServiceError) {
+      return NextResponse.json(
+        { error: err.code, message: err.message },
+        { status: err.status, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    return NextResponse.json(
+      {
+        error: "INTERNAL_ERROR",
+        message: "Não foi possível verificar a disponibilidade do vulgo.",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}

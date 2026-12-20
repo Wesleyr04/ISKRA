@@ -59,7 +59,12 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
   {
     label: "Início",
     href: "/",
-    description: "Feed editorial, exibição macro e notas",
+    description: "Obras em circulação por vulgos e territórios",
+  },
+  {
+    label: "Enviar",
+    href: "/enviar",
+    description: "Publicar obra com vulgo, PIN e QR Code permanente",
   },
   {
     label: "Explorar",

@@ -1,13 +1,40 @@
+import * as React from "react";
+import { connection } from "next/server";
 import { SiteShell } from "@/components/layout";
-import { IskraDarkFeed } from "@/components/feed/IskraDarkFeed";
-import { getDarkFeedData } from "@/data/dark-feed";
+import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
+import {
+  listPublicArtworks,
+  listPublicNeighborhoods,
+} from "@/services/circulation.service";
 
-export default function HomePage() {
-  const data = getDarkFeedData();
+async function HomeCirculationContent() {
+  await connection();
+  const [artworksRes, neighborhoodsRes] = await Promise.all([
+    listPublicArtworks({ limit: 36 }),
+    listPublicNeighborhoods(),
+  ]);
 
   return (
+    <CirculationHomeClient
+      artworks={artworksRes.artworks}
+      neighborhoods={neighborhoodsRes.neighborhoods}
+      source={artworksRes.source}
+    />
+  );
+}
+
+export default function HomePage() {
+  return (
     <SiteShell>
-      <IskraDarkFeed data={data} />
+      <React.Suspense
+        fallback={
+          <div className="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-12">
+            <div className="h-64 animate-pulse rounded-2xl bg-[#111113]" />
+          </div>
+        }
+      >
+        <HomeCirculationContent />
+      </React.Suspense>
     </SiteShell>
   );
 }

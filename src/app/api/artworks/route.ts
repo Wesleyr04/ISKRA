@@ -1,0 +1,100 @@
+import { NextResponse } from "next/server";
+import { listArtworksQuerySchema } from "@/domain/schemas/circulation.schema";
+import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
+import {
+  CirculationServiceError,
+  createProductionCirculationService,
+  listPublicArtworks,
+} from "@/services/circulation.service";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const parsed = listArtworksQuerySchema.safeParse({
+    state: searchParams.get("state") || undefined,
+    city: searchParams.get("city") || undefined,
+    neighborhood: searchParams.get("neighborhood") || undefined,
+    vulgo: searchParams.get("vulgo") || undefined,
+    limit: searchParams.get("limit") || undefined,
+  });
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "INVALID_QUERY",
+        message: parsed.error.issues[0]?.message ?? "Parâmetros de filtro inválidos.",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  try {
+    const result = await listPublicArtworks(parsed.data);
+    return NextResponse.json(result, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        error: "ARTWORKS_LIST_FAILED",
+        message: "Não foi possível carregar as obras publicadas.",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const service = createProductionCirculationService();
+    if (!service) {
+      return NextResponse.json(
+        {
+          error: "SUPABASE_NOT_CONFIGURED",
+          message:
+            "O projeto Supabase exclusivo da ISKRA ainda não foi configurado em .env.local. Publicação desabilitada com segurança.",
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "INVALID_JSON", message: "Corpo JSON inválido." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const clientIp = extractTrustedClientIp(request.headers);
+    const created = await service.finalizeArtworkSubmission(body, clientIp);
+
+    return NextResponse.json(created, {
+      status: 201,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (err) {
+    if (err instanceof CirculationServiceError) {
+      const headers: Record<string, string> = { "Cache-Control": "no-store" };
+      if (err.retryAfterSeconds) {
+        headers["Retry-After"] = String(err.retryAfterSeconds);
+      }
+      return NextResponse.json(
+        {
+          error: err.code,
+          message: err.message,
+          retry_after_seconds: err.retryAfterSeconds,
+        },
+        { status: err.status, headers }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        error: "ARTWORK_CREATE_FAILED",
+        message: "Não foi possível processar e publicar a obra.",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}

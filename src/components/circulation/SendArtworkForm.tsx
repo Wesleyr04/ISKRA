@@ -1,0 +1,744 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  ImagePlus,
+  KeyRound,
+  Music,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import type { Neighborhood } from "@/domain/types/circulation";
+
+export interface SendArtworkFormProps {
+  neighborhoods: readonly Neighborhood[];
+  storageSource: "supabase" | "preview";
+}
+
+interface VulgoCheckState {
+  readonly display_vulgo: string;
+  readonly vulgo_slug: string;
+  readonly available: boolean;
+  readonly restricted: boolean;
+  readonly suggested_accent_color: string;
+}
+
+interface SubmittedArtworkResult {
+  readonly artwork_id: string;
+  readonly slug: string;
+  readonly qr_code: string;
+  readonly qr_url: string;
+  readonly status: string;
+  readonly participant: {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+  };
+  readonly qr_downloads: {
+    readonly png: string;
+    readonly svg: string;
+  };
+  readonly review_notice: string | null;
+}
+
+const PIN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
+
+function generateBrowserPin(length = 8): string {
+  const bytes = new Uint8Array(length * 2);
+  crypto.getRandomValues(bytes);
+  const chars: string[] = [];
+  const maxValid = Math.floor(256 / PIN_ALPHABET.length) * PIN_ALPHABET.length;
+  for (let i = 0; i < bytes.length && chars.length < length; i++) {
+    if (bytes[i] < maxValid) {
+      chars.push(PIN_ALPHABET[bytes[i] % PIN_ALPHABET.length]);
+    }
+  }
+  while (chars.length < length) {
+    chars.push(PIN_ALPHABET[Math.floor(Math.random() * PIN_ALPHABET.length)]);
+  }
+  return chars.join("");
+}
+
+export function SendArtworkForm({
+  neighborhoods,
+  storageSource,
+}: SendArtworkFormProps) {
+  const [vulgo, setVulgo] = React.useState("");
+  const [vulgoCheck, setVulgoCheck] = React.useState<VulgoCheckState | null>(
+    null
+  );
+  const [checkingVulgo, setCheckingVulgo] = React.useState(false);
+
+  const [pin, setPin] = React.useState("");
+  const [pinCopied, setPinCopied] = React.useState(false);
+  const [accentColor, setAccentColor] = React.useState("#D0BD65");
+
+  const [selectedState, setSelectedState] = React.useState("");
+  const [selectedCitySlug, setSelectedCitySlug] = React.useState("");
+  const [selectedNeighborhoodId, setSelectedNeighborhoodId] =
+    React.useState("");
+
+  const [title, setTitle] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [audioTitle, setAudioTitle] = React.useState("");
+  const [contactValue, setContactValue] = React.useState("");
+
+  const [images, setImages] = React.useState<File[]>([]);
+  const [audioFile, setAudioFile] = React.useState<File | null>(null);
+
+  const [submitting, setSubmitting] = React.useState(false);
+  const [stepMessage, setStepMessage] = React.useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [submitted, setSubmitted] =
+    React.useState<SubmittedArtworkResult | null>(null);
+
+  // Listas em cascata: Estado -> Cidade -> Bairro
+  const states = React.useMemo(() => {
+    const set = new Set(neighborhoods.map((n) => n.state_code));
+    return Array.from(set).sort();
+  }, [neighborhoods]);
+
+  const citiesForState = React.useMemo(() => {
+    if (!selectedState) return [];
+    const map = new Map<string, string>();
+    for (const n of neighborhoods) {
+      if (n.state_code === selectedState) {
+        map.set(n.city_slug, n.city_name);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([city_slug, city_name]) => ({ city_slug, city_name }))
+      .sort((a, b) => a.city_name.localeCompare(b.city_name));
+  }, [neighborhoods, selectedState]);
+
+  const neighborhoodsForCity = React.useMemo(() => {
+    if (!selectedState || !selectedCitySlug) return [];
+    return neighborhoods.filter(
+      (n) => n.state_code === selectedState && n.city_slug === selectedCitySlug
+    );
+  }, [neighborhoods, selectedState, selectedCitySlug]);
+
+  const handleCheckVulgo = async () => {
+    const trimmed = vulgo.trim();
+    if (trimmed.length < 2) {
+      setVulgoCheck(null);
+      return;
+    }
+
+    setCheckingVulgo(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(
+        `/api/participants/check?vulgo=${encodeURIComponent(trimmed)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setVulgoCheck(null);
+        setErrorMessage(data.message ?? "Vulgo inválido.");
+        return;
+      }
+      setVulgoCheck(data as VulgoCheckState);
+      if (data.suggested_accent_color) {
+        setAccentColor(data.suggested_accent_color);
+      }
+    } catch {
+      setErrorMessage("Não foi possível verificar o vulgo no momento.");
+    } finally {
+      setCheckingVulgo(false);
+    }
+  };
+
+  const handleGeneratePin = () => {
+    const generated = generateBrowserPin(8);
+    setPin(generated);
+    setPinCopied(false);
+  };
+
+  const handleCopyPin = async () => {
+    if (!pin || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(pin).catch(() => {});
+    setPinCopied(true);
+    window.setTimeout(() => setPinCopied(false), 2000);
+  };
+
+  const handleImagesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const list = Array.from(event.target.files ?? []);
+    if (list.length === 0) return;
+    const merged = [...images, ...list].slice(0, 3);
+    setImages(merged);
+    event.target.value = "";
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setImages((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setErrorMessage(null);
+    setStepMessage(null);
+
+    if (images.length < 1 || images.length > 3) {
+      setErrorMessage("Envie entre 1 e 3 imagens (JPEG, PNG ou WebP até 5 MB).");
+      return;
+    }
+
+    if (!selectedNeighborhoodId) {
+      setErrorMessage("Selecione Estado, Cidade e Bairro de origem da obra.");
+      return;
+    }
+
+    const isNewParticipant = vulgoCheck ? vulgoCheck.available : true;
+
+    setSubmitting(true);
+    try {
+      // ETAPA 1 — Solicitar autorização temporária de upload para quarentena privada
+      setStepMessage("1/3 · Validando vulgo, PIN e autorizando quarentena...");
+      const declaredFiles = [
+        ...images.map((file, idx) => ({
+          slot: "image" as const,
+          position: idx as 0 | 1 | 2,
+          mime_type: file.type || "image/jpeg",
+          size_bytes: file.size,
+          filename: file.name,
+        })),
+        ...(audioFile
+          ? [
+              {
+                slot: "audio" as const,
+                mime_type: audioFile.type || "audio/mpeg",
+                size_bytes: audioFile.size,
+                filename: audioFile.name,
+              },
+            ]
+          : []),
+      ];
+
+      const authRes = await fetch("/api/uploads/authorize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vulgo: vulgo.trim(),
+          pin,
+          is_new_participant: isNewParticipant,
+          files: declaredFiles,
+        }),
+      });
+
+      const authData = await authRes.json();
+      if (!authRes.ok) {
+        throw new Error(
+          authData.message ?? "Não foi possível autorizar o envio."
+        );
+      }
+
+      // ETAPA 1B — Enviar arquivos binários para a quarentena privada via URL assinada
+      setStepMessage("2/3 · Enviando arquivos para quarentena segura...");
+      const uploads = authData.uploads as Array<{
+        slot: "image" | "audio";
+        position?: 0 | 1 | 2;
+        signed_url: string;
+        mime_type: string;
+      }>;
+
+      for (const target of uploads) {
+        const fileObj =
+          target.slot === "image"
+            ? images[target.position ?? 0]
+            : audioFile;
+        if (!fileObj) {
+          throw new Error("Arquivo ausente para envio à quarentena.");
+        }
+
+        const putRes = await fetch(target.signed_url, {
+          method: "PUT",
+          headers: { "Content-Type": target.mime_type },
+          body: fileObj,
+        });
+        if (!putRes.ok) {
+          throw new Error("Falha ao transferir arquivo para a quarentena.");
+        }
+      }
+
+      // ETAPA 2 — Vistoria binária, reprocessamento sharp (strip EXIF/GPS) e publicação transacional
+      setStepMessage("3/3 · Vistoria técnica, remoção de EXIF/GPS e geração do QR Code...");
+      const createRes = await fetch("/api/artworks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          upload_session_id: authData.upload_session_id,
+          vulgo: vulgo.trim(),
+          pin,
+          is_new_participant: isNewParticipant,
+          accent_color: accentColor,
+          neighborhood_id: selectedNeighborhoodId,
+          title: title.trim(),
+          description: description.trim(),
+          audio_title: audioTitle.trim() || undefined,
+          contact_value: contactValue.trim() || undefined,
+        }),
+      });
+
+      const createData = await createRes.json();
+      if (!createRes.ok) {
+        throw new Error(createData.message ?? "Falha ao finalizar publicação.");
+      }
+
+      setSubmitted(createData as SubmittedArtworkResult);
+      setStepMessage(null);
+    } catch (err) {
+      setStepMessage(null);
+      setErrorMessage(
+        err instanceof Error ? err.message : "Erro inesperado ao enviar obra."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (submitted) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
+        <div className="flex items-start gap-3">
+          <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] tracking-[0.16em] text-[#4ADE80] uppercase">
+              {submitted.status === "published"
+                ? "Obra publicada com QR Code permanente"
+                : "Obra recebida — em revisão"}
+            </p>
+            <h2 className="font-serif text-3xl text-[#F5F5F7]">
+              QR Code pronto para circular
+            </h2>
+          </div>
+        </div>
+
+        {submitted.review_notice ? (
+          <div className="rounded-xl border border-[#D0BD65]/40 bg-[#D0BD65]/10 p-4 text-xs leading-relaxed text-[#F5F5F7]">
+            {submitted.review_notice}
+          </div>
+        ) : null}
+
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-white/10 bg-[#09090B] p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={submitted.qr_downloads.svg}
+            alt={`QR Code permanente ${submitted.qr_code}`}
+            className="size-48 rounded-lg bg-white p-2"
+          />
+          <p className="font-mono text-xs text-[#8E8E93] break-all text-center">
+            {submitted.qr_url}
+          </p>
+
+          <div className="flex flex-wrap justify-center gap-3">
+            <a
+              href={submitted.qr_downloads.png}
+              download
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-mono text-xs font-medium text-[#09090B] uppercase"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              <span>Baixar PNG</span>
+            </a>
+            <a
+              href={submitted.qr_downloads.svg}
+              download
+              className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-4 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              <span>Baixar SVG</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">
+          <Link
+            href={`/vulgo/${submitted.participant.vulgo_slug}`}
+            className="font-mono text-[#8E8E93] hover:text-[#F5F5F7]"
+          >
+            Ver perfil de {submitted.participant.vulgo} →
+          </Link>
+          {submitted.status === "published" ? (
+            <Link
+              href={`/obra/${submitted.slug}`}
+              className="font-mono text-[#F5F5F7] underline underline-offset-4"
+            >
+              Abrir página da obra →
+            </Link>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8"
+    >
+      {storageSource === "preview" ? (
+        <div
+          role="note"
+          className="rounded-xl border border-[#D0BD65]/35 bg-[#D0BD65]/10 px-4 py-3 font-mono text-[11px] leading-relaxed text-[#F5F5F7]"
+        >
+          Ambiente local sem credenciais Supabase em <code>.env.local</code>: a
+          verificação de vulgo e os territórios rodam em prévia, e o envio final
+          permanece bloqueado com segurança (HTTP 503) até a configuração do
+          Supabase.
+        </div>
+      ) : null}
+
+      {/* 1. Identidade por Vulgo e PIN */}
+      <fieldset className="space-y-4 border-b border-white/[0.08] pb-6">
+        <legend className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
+          01 · Vulgo &amp; PIN (sem cadastro tradicional)
+        </legend>
+
+        <div className="space-y-2">
+          <label
+            htmlFor="send-vulgo"
+            className="block text-xs font-medium text-[#F5F5F7]"
+          >
+            Seu vulgo artístico *
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="send-vulgo"
+              type="text"
+              required
+              minLength={2}
+              maxLength={40}
+              value={vulgo}
+              onChange={(e) => {
+                setVulgo(e.target.value);
+                setVulgoCheck(null);
+              }}
+              onBlur={() => void handleCheckVulgo()}
+              placeholder="Ex.: Sombra, Kroma, Vento Norte"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => void handleCheckVulgo()}
+              disabled={checkingVulgo || vulgo.trim().length < 2}
+              className="shrink-0 rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2.5 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white/40 disabled:opacity-40 cursor-pointer"
+            >
+              {checkingVulgo ? "..." : "Verificar"}
+            </button>
+          </div>
+
+          {vulgoCheck ? (
+            <p className="font-mono text-[11px] text-[#8E8E93]">
+              Identificador canônico:{" "}
+              <strong className="text-[#F5F5F7]">
+                @{vulgoCheck.vulgo_slug}
+              </strong>{" "}
+              —{" "}
+              {vulgoCheck.restricted ? (
+                <span className="text-[#FB7185]">vulgo restrito pela moderação</span>
+              ) : vulgoCheck.available ? (
+                <span className="text-[#4ADE80]">
+                  disponível (criará novo vulgo protegido por PIN)
+                </span>
+              ) : (
+                <span className="text-[#D0BD65]">
+                  já registrado (informe seu PIN para publicar)
+                </span>
+              )}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="send-pin"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5F5F7]"
+            >
+              <KeyRound className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
+              <span>
+                {vulgoCheck && !vulgoCheck.available
+                  ? "PIN do seu vulgo *"
+                  : "Defina ou gere um PIN (4 a 12 caracteres) *"}
+              </span>
+            </label>
+
+            {!vulgoCheck || vulgoCheck.available ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleGeneratePin}
+                  className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#16161A] px-2.5 py-1 font-mono text-[10px] text-[#F5F5F7] uppercase hover:border-white/40 cursor-pointer"
+                >
+                  <RefreshCw className="size-3" aria-hidden="true" />
+                  <span>Gerar PIN forte</span>
+                </button>
+                {pin ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPin()}
+                    className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#16161A] px-2 py-1 font-mono text-[10px] text-[#8E8E93] hover:text-[#F5F5F7] cursor-pointer"
+                  >
+                    <Copy className="size-3" aria-hidden="true" />
+                    <span>{pinCopied ? "Copiado" : "Copiar"}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <input
+            id="send-pin"
+            type="text"
+            autoComplete="off"
+            required
+            minLength={4}
+            maxLength={12}
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="Recomendado: 8+ caracteres sem espaços"
+            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 font-mono text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+          />
+          <p className="text-[11px] text-[#8E8E93]">
+            Guarde seu PIN: ele é armazenado apenas como hash irreversível
+            (scrypt). Nunca o compartilhamos nem exibimos novamente.
+          </p>
+        </div>
+      </fieldset>
+
+      {/* 2. Território de origem: Estado -> Cidade -> Bairro */}
+      <fieldset className="space-y-4 border-b border-white/[0.08] pb-6">
+        <legend className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
+          02 · Território de origem da obra
+        </legend>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="space-y-1.5 text-xs">
+            <span className="block font-medium text-[#F5F5F7]">Estado *</span>
+            <select
+              required
+              aria-label="Estado da obra"
+              value={selectedState}
+              onChange={(e) => {
+                setSelectedState(e.target.value);
+                setSelectedCitySlug("");
+                setSelectedNeighborhoodId("");
+              }}
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] focus:border-white focus:outline-none"
+            >
+              <option value="">UF</option>
+              {states.map((uf) => (
+                <option key={uf} value={uf}>
+                  {uf}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-1.5 text-xs">
+            <span className="block font-medium text-[#F5F5F7]">Cidade *</span>
+            <select
+              required
+              aria-label="Cidade da obra"
+              disabled={!selectedState}
+              value={selectedCitySlug}
+              onChange={(e) => {
+                setSelectedCitySlug(e.target.value);
+                setSelectedNeighborhoodId("");
+              }}
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+            >
+              <option value="">Selecione</option>
+              {citiesForState.map((c) => (
+                <option key={c.city_slug} value={c.city_slug}>
+                  {c.city_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-1.5 text-xs">
+            <span className="block font-medium text-[#F5F5F7]">Bairro *</span>
+            <select
+              required
+              aria-label="Bairro da obra"
+              disabled={!selectedCitySlug}
+              value={selectedNeighborhoodId}
+              onChange={(e) => setSelectedNeighborhoodId(e.target.value)}
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+            >
+              <option value="">Selecione</option>
+              {neighborhoodsForCity.map((nb) => (
+                <option key={nb.id} value={nb.id}>
+                  {nb.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      {/* 3. Obra, Imagens (1..3) e Áudio opcional */}
+      <fieldset className="space-y-4">
+        <legend className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
+          03 · Obra, Imagens e Áudio
+        </legend>
+
+        <label className="block space-y-1.5 text-xs">
+          <span className="font-medium text-[#F5F5F7]">Título da obra *</span>
+          <input
+            type="text"
+            required
+            minLength={2}
+            maxLength={140}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Nome da obra ou série"
+            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+          />
+        </label>
+
+        <label className="block space-y-1.5 text-xs">
+          <span className="font-medium text-[#F5F5F7]">Descrição</span>
+          <textarea
+            rows={4}
+            maxLength={4000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Contexto, suporte, processo ou observações sobre a obra..."
+            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+          />
+        </label>
+
+        {/* Imagens (1 a 3) */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-[#F5F5F7]">
+              Imagens ({images.length}/3) *
+            </span>
+            <span className="font-mono text-[11px] text-[#8E8E93]">
+              JPEG, PNG ou WebP · até 5 MB · EXIF/GPS removidos no servidor
+            </span>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#09090B] px-4 py-5 text-xs text-[#8E8E93] transition-colors hover:border-white/50 hover:text-[#F5F5F7]">
+            <ImagePlus className="size-4" aria-hidden="true" />
+            <span>Selecionar imagens (1ª imagem será a capa)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={images.length >= 3}
+              onChange={handleImagesSelected}
+              className="sr-only"
+            />
+          </label>
+
+          {images.length > 0 ? (
+            <ul className="space-y-2">
+              {images.map((file, idx) => (
+                <li
+                  key={`${file.name}-${idx}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#16161A] px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-mono text-[#F5F5F7]">
+                    {idx === 0 ? "[CAPA] " : `[0${idx + 1}] `}
+                    {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveImage(idx)}
+                    aria-label={`Remover imagem ${file.name}`}
+                    className="text-[#8E8E93] hover:text-[#FB7185] cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+
+        {/* Áudio opcional (0 ou 1) */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#F5F5F7]">
+              <Music className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
+              <span>Áudio opcional (MP3, OGG, M4A · até 10 MB)</span>
+            </span>
+            <input
+              type="file"
+              accept="audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a"
+              onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#8E8E93] file:mr-3 file:rounded file:border-0 file:bg-white/10 file:px-2.5 file:py-1 file:text-xs file:text-[#F5F5F7]"
+            />
+          </label>
+
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium text-[#F5F5F7]">
+              Título do áudio (opcional)
+            </span>
+            <input
+              type="text"
+              maxLength={140}
+              disabled={!audioFile}
+              value={audioTitle}
+              onChange={(e) => setAudioTitle(e.target.value)}
+              placeholder="Ex.: Registro de ateliê"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
+            />
+          </label>
+        </div>
+
+        {/* Contato privado opcional (usado apenas pela moderação em caso de recuperação de PIN) */}
+        <label className="block space-y-1.5 text-xs">
+          <span className="font-medium text-[#F5F5F7]">
+            Contato privado opcional (uso exclusivo administrativo)
+          </span>
+          <input
+            type="text"
+            maxLength={240}
+            value={contactValue}
+            onChange={(e) => setContactValue(e.target.value)}
+            placeholder="Instagram, e-mail ou sinal privado para comprovar titularidade caso perca o PIN"
+            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+          />
+          <span className="block text-[11px] text-[#8E8E93]">
+            Nunca exibido publicamente. Armazenado isoladamente em{" "}
+            <code>artwork_contacts</code>.
+          </span>
+        </label>
+      </fieldset>
+
+      {stepMessage ? (
+        <p
+          role="status"
+          className="rounded-lg border border-white/15 bg-[#16161A] px-4 py-2.5 font-mono text-xs text-[#F5F5F7]"
+        >
+          {stepMessage}
+        </p>
+      ) : null}
+
+      {errorMessage ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-2.5 font-mono text-xs text-[#F5F5F7]"
+        >
+          {errorMessage}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={submitting || vulgoCheck?.restricted}
+        className="w-full rounded-xl bg-white px-5 py-3.5 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
+      >
+        {submitting ? "Processando envio..." : "Enviar obra e gerar QR Code"}
+      </button>
+    </form>
+  );
+}
