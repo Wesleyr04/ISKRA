@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { ArrowRight, Flame, MapPin } from "lucide-react";
 import { HomeDiarioCarousel } from "@/components/home/HomeDiarioCarousel";
 import { SiteShell } from "@/components/layout";
+import { OrbitHero } from "@/components/ui/orbit-cards-hero";
 import { listPublicArtworks } from "@/services/circulation.service";
 import { listDiarioPosts } from "@/services/diario.service";
 
@@ -105,38 +106,10 @@ async function HomeLiveArtworksSection() {
 export default function HomePage() {
   return (
     <SiteShell>
+      {/* 1. HERO ORBITAL EDITORIAL — Palco 3D no desktop, editorial nativo no mobile */}
+      <OrbitHero />
+
       <div className="mx-auto max-w-6xl px-5 md:px-8">
-        {/* 1. HERO EDITORIAL — Muito respiro, zero poluição */}
-        <section className="py-12 md:py-24">
-          <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-[#ff4d2e]">
-            Arquivo vivo · Edição atual
-          </p>
-          <h1 className="max-w-3xl text-4xl font-light leading-[1.1] tracking-tight text-white md:text-6xl">
-            Arte que circula na rua e respira na tela.
-          </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/60 md:text-lg">
-            O Iskra conecta obras físicas, registros em vídeo, textos e artistas
-            independentes sem cadastro tradicional — usando vulgo, PIN e QR
-            Codes espalhados pelo território.
-          </p>
-
-          <div className="mt-10 flex flex-wrap gap-4">
-            <Link
-              href="/obras"
-              className="inline-flex items-center gap-2 bg-white px-6 py-3 text-xs font-medium uppercase tracking-widest text-black transition hover:bg-[#ff4d2e] hover:text-white"
-            >
-              <span>Explorar Obras</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/dominio"
-              className="inline-flex items-center gap-2 border border-white/20 px-6 py-3 text-xs font-medium uppercase tracking-widest text-white transition hover:border-white"
-            >
-              Abrir Mapa (Domínio)
-            </Link>
-          </div>
-        </section>
-
         <hr className="border-white/10" />
 
         {/* 2. DIÁRIO / FEED — Conectado ao Supabase real, com estado vazio editorial sem mocks */}

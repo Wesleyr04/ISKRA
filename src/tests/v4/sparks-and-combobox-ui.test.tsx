@@ -6,6 +6,7 @@ import { CirculationHomeClient } from "@/components/circulation/CirculationHomeC
 import { IskraSparkControl } from "@/components/circulation/IskraSparkControl";
 import { HomeDiarioCarousel } from "@/components/home/HomeDiarioCarousel";
 import { CityCombobox } from "@/components/ui/CityCombobox";
+import { OrbitHero } from "@/components/ui/orbit-cards-hero";
 import {
   PREVIEW_PUBLIC_ARTWORKS,
   SEED_NEIGHBORHOODS,
@@ -209,5 +210,41 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     expect(
       screen.getByRole("button", { name: "Bloco anterior do diário" })
     ).toBeInTheDocument();
+  });
+
+  it("OrbitHero renderiza copy oficial ISKRA, órbita com 6 conceitos, link de Prints e sem navegação interna duplicada", () => {
+    const { container } = render(<OrbitHero />);
+
+    // Sem navegação interna duplicada (`<nav>` não existe dentro do OrbitHero)
+    expect(container.querySelector("nav")).toBeNull();
+
+    // Títulos e CTAs oficiais
+    expect(screen.getAllByText("Arte que circula").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("na rua e na tela.").length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getAllByRole("link", { name: /Explorar obras/i })[0]
+    ).toHaveAttribute("href", "/obras");
+    expect(
+      screen.getAllByRole("link", { name: /Abrir mapa/i })[0]
+    ).toHaveAttribute("href", "/dominio");
+
+    // 6 conceitos curtos do ISKRA na órbita 3D (sem truncar)
+    expect(screen.getByText("Acervo vivo")).toBeInTheDocument();
+    expect(screen.getByText("Edições impressas")).toBeInTheDocument();
+    expect(screen.getByText("Mapa mensal")).toBeInTheDocument();
+    expect(screen.getByText("Vídeos e notas")).toBeInTheDocument();
+    expect(screen.getByText("Sem login")).toBeInTheDocument();
+    expect(screen.getByText("Rua + Digital")).toBeInTheDocument();
+
+    // Cards mobile em coluna única (`grid-cols-1`)
+    expect(screen.getByTestId("orbit-hero-mobile-cards")).toHaveClass(
+      "grid-cols-1"
+    );
+
+    // Card lateral direito clicável para /prints
+    const printsLinks = screen.getAllByRole("link", { name: /Prints/i });
+    expect(printsLinks.some((a) => a.getAttribute("href") === "/prints")).toBe(
+      true
+    );
   });
 });

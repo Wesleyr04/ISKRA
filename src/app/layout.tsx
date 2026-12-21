@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, DM_Sans, IBM_Plex_Mono } from "next/font/google";
+import {
+  Instrument_Serif,
+  Newsreader,
+  DM_Sans,
+  IBM_Plex_Mono,
+} from "next/font/google";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   subsets: ["latin"],
   weight: ["400"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  weight: ["400", "500"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -41,9 +54,9 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${instrumentSerif.variable} ${dmSans.variable} ${ibmPlexMono.variable} dark h-full`}
+      className={`${instrumentSerif.variable} ${newsreader.variable} ${dmSans.variable} ${ibmPlexMono.variable} dark h-full`}
     >
-      <body className="min-h-full bg-[#09090B] text-[#F5F5F7] font-sans antialiased selection:bg-white selection:text-[#09090B]">
+      <body className="min-h-full bg-[#0c0c0c] text-[#f4f1ea] font-sans antialiased selection:bg-[#ff4d2e] selection:text-white">
         {children}
       </body>
     </html>
