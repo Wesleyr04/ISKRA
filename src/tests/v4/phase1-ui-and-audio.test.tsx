@@ -71,12 +71,14 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     );
 
     const stateSelect = screen.getByLabelText("Estado da obra");
-    const citySelect = screen.getByLabelText("Cidade da obra");
+    const cityCombobox = screen.getByRole("combobox", { name: "Cidade da obra" });
     const nbSelect = screen.getByLabelText("Bairro da obra");
 
-    // Seleciona SP -> Campinas -> Centro (homônimo de SP/São Paulo/Centro)
+    // Seleciona SP -> Campinas (via combobox pesquisável) -> Centro (homônimo de SP/São Paulo/Centro)
     fireEvent.change(stateSelect, { target: { value: "SP" } });
-    fireEvent.change(citySelect, { target: { value: "campinas" } });
+    fireEvent.focus(cityCombobox);
+    fireEvent.change(cityCombobox, { target: { value: "campinas" } });
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Campinas" }));
     fireEvent.change(nbSelect, { target: { value: "nb-sp-campinas-centro" } });
     expect((nbSelect as HTMLSelectElement).value).toBe("nb-sp-campinas-centro");
 
@@ -118,13 +120,14 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
       />
     );
 
-    // Seleciona SP -> Guaíra (sem bairros cadastrados)
+    // Seleciona SP -> Guaíra (sem bairros cadastrados) via busca sem acento no combobox
     fireEvent.change(screen.getByLabelText("Estado da obra"), {
       target: { value: "SP" },
     });
-    fireEvent.change(screen.getByLabelText("Cidade da obra"), {
-      target: { value: "guaira" },
-    });
+    const cityCombobox = screen.getByRole("combobox", { name: "Cidade da obra" });
+    fireEvent.focus(cityCombobox);
+    fireEvent.change(cityCombobox, { target: { value: "guaira" } });
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Guaíra" }));
 
     const nbSelect = screen.getByLabelText("Bairro da obra") as HTMLSelectElement;
     expect(nbSelect.required).toBe(false);
@@ -173,12 +176,14 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     fireEvent.change(imageInput, { target: { files: [heicFile] } });
     expect(screen.getByRole("alert")).toHaveTextContent(/HEIC\/HEIF/i);
 
-    // Rejeita imagem acima de 5 MB com mensagem orientativa clara
-    const bigJpeg = new File([new Uint8Array(6 * 1024 * 1024)], "mural.jpg", {
-      type: "image/jpeg",
+    // Rejeita imagem acima de 20 MB com mensagem orientativa clara
+    const bigJpeg = new File([new Uint8Array(21 * 1024 * 1024)], "mural.png", {
+      type: "image/png",
     });
     fireEvent.change(imageInput, { target: { files: [bigJpeg] } });
-    expect(screen.getByRole("alert")).toHaveTextContent(/ultrapassa o limite de 5 MB/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /ultrapassa o limite máximo de 20 MB/i
+    );
 
     // Ao selecionar áudio válido, exibe o arquivo selecionado e o campo Título do áudio
     const audioInput = screen.getByLabelText("Selecionar arquivo de áudio opcional");

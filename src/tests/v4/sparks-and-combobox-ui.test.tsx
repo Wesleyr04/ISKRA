@@ -1,0 +1,184 @@
+import * as React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { IskraLogo } from "@/components/brand";
+import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
+import { IskraSparkControl } from "@/components/circulation/IskraSparkControl";
+import { CityCombobox } from "@/components/ui/CityCombobox";
+import {
+  PREVIEW_PUBLIC_ARTWORKS,
+  SEED_NEIGHBORHOODS,
+} from "@/repositories/memory/in-memory-circulation.repository";
+
+describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordenação e contraste mobile", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renderiza IskraSparkControl somente leitura fora do QR Code com aviso discreto", () => {
+    render(
+      <IskraSparkControl
+        artworkSlug="vigilia-na-barra-funda"
+        canSpark={false}
+        initialSummary={{
+          total_sparks: 42,
+          unique_visitors: 18,
+          recent_sparks: 12,
+          by_level: { 1: 4, 2: 8, 3: 6 },
+        }}
+      />
+    );
+
+    const btn = screen.getByRole("button", { name: /Faísca ISKRA/i });
+    expect(btn).toBeDisabled();
+    expect(screen.getByText(/42/)).toBeInTheDocument();
+    expect(screen.getByText(/18/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Reação aberta apenas no QR Code da obra.")
+    ).toBeInTheDocument();
+  });
+
+  it("permite ciclar 0 -> 1 -> 2 -> 3 -> 0 via POST /api/obras/[slug]/faisca quando elegível pelo QR Code", async () => {
+    const calls: number[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as { level: 0 | 1 | 2 | 3 };
+      calls.push(parsed.level);
+      return new Response(
+        JSON.stringify({
+          artwork_id: "art-1",
+          slug: "vigilia-na-barra-funda",
+          can_spark: true,
+          viewer_spark_level: parsed.level,
+          summary: {
+            total_sparks: parsed.level,
+            unique_visitors: parsed.level > 0 ? 1 : 0,
+            recent_sparks: parsed.level,
+            by_level: {
+              1: parsed.level === 1 ? 1 : 0,
+              2: parsed.level === 2 ? 1 : 0,
+              3: parsed.level === 3 ? 1 : 0,
+            },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    render(
+      <IskraSparkControl
+        artworkSlug="vigilia-na-barra-funda"
+        canSpark={true}
+        initialViewerLevel={0}
+      />
+    );
+
+    expect(screen.getByText("Acender")).toBeInTheDocument();
+
+    const btn = screen.getByRole("button", { name: /Faísca ISKRA/i });
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "1"));
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "2"));
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "3"));
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "0"));
+
+    expect(calls).toEqual([1, 2, 3, 0]);
+  });
+
+  it("CityCombobox busca ignorando acentos/maiúsculas (ribeirao -> Ribeirão Preto, guaira -> Guaíra) e suporta teclado + scroll", () => {
+    const onChange = vi.fn();
+    render(
+      <CityCombobox
+        ariaLabel="Buscar cidade teste"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "SP:ribeirao-preto", label: "Ribeirão Preto (SP)", badge: "Mapa SVG" },
+          { value: "SP:guaira", label: "Guaíra (SP)", badge: "Municipal" },
+          { value: "SP:sao-paulo", label: "São Paulo (SP)", badge: "Mapa SVG" },
+        ]}
+      />
+    );
+
+    const input = screen.getByRole("combobox", { name: "Buscar cidade teste" });
+    // Fonte >= 16px no mobile (`text-base`) para evitar auto-zoom no iOS
+    expect(input).toHaveClass("text-base");
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "ribeirao" } });
+
+    const listbox = screen.getByRole("listbox", { name: "Buscar cidade teste" });
+    expect(listbox).toHaveClass("overflow-y-auto");
+    expect(screen.getByRole("option", { name: /Ribeirão Preto/i })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Guaíra/i })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("SP:ribeirao-preto");
+
+    // Testar busca por "guaira" sem acento
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "GUAIRA" } });
+    expect(screen.getByRole("option", { name: /Guaíra/i })).toBeInTheDocument();
+  });
+
+  it("ordena obras na homepage por Mais faíscas e Em alta exibindo total_sparks nos cards", () => {
+    const artLow = {
+      ...PREVIEW_PUBLIC_ARTWORKS[0],
+      sparks: {
+        total_sparks: 4,
+        unique_visitors: 2,
+        recent_sparks: 1,
+        by_level: { 1: 0, 2: 2, 3: 0 },
+      },
+    };
+    const artHighTotal = {
+      ...PREVIEW_PUBLIC_ARTWORKS[1],
+      sparks: {
+        total_sparks: 35,
+        unique_visitors: 14,
+        recent_sparks: 5,
+        by_level: { 1: 2, 2: 5, 3: 7 },
+      },
+    };
+    const artTrending = {
+      ...PREVIEW_PUBLIC_ARTWORKS[2],
+      sparks: {
+        total_sparks: 18,
+        unique_visitors: 6,
+        recent_sparks: 18,
+        by_level: { 1: 0, 2: 0, 3: 6 },
+      },
+    };
+
+    render(
+      <CirculationHomeClient
+        artworks={[artLow, artHighTotal, artTrending]}
+        neighborhoods={SEED_NEIGHBORHOODS}
+        source="preview"
+      />
+    );
+
+    const sortSelect = screen.getByLabelText("Ordenar obras");
+    fireEvent.change(sortSelect, { target: { value: "most_sparks" } });
+    const headingsMost = screen.getAllByRole("heading", { level: 2 });
+    expect(headingsMost[0]).toHaveTextContent(artHighTotal.title);
+
+    fireEvent.change(sortSelect, { target: { value: "trending" } });
+    const headingsTrending = screen.getAllByRole("heading", { level: 2 });
+    expect(headingsTrending[0]).toHaveTextContent(artTrending.title);
+
+    expect(screen.getByLabelText("35 faíscas")).toBeInTheDocument();
+  });
+
+  it("renderiza IskraLogo compact no tema escuro com alto contraste (#F5F5F7) para header mobile", () => {
+    render(<IskraLogo variant="compact" tone="dark" size="sm" />);
+    const word = screen.getByText("ISKRA");
+    expect(word).toHaveClass("text-[#F5F5F7]");
+    expect(word).not.toHaveClass("text-paper");
+  });
+});

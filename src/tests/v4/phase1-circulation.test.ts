@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
 import {
   inspectAndReprocessImage,
   inspectAudioBuffer,
@@ -417,8 +418,11 @@ describe("ISKRA v4.4 — Fase 1: Testes Obrigatórios (Identidade, PIN, Mídia, 
       })
     ).rejects.toBeInstanceOf(MediaInspectionError);
 
-    // Imagem acima do limite de 5 MB
-    const oversizedImg = Buffer.alloc(5 * 1024 * 1024 + 16, 0xff);
+    // Imagem acima do limite máximo configurado (20 MB)
+    const oversizedImg = Buffer.alloc(
+      V4_MEDIA_LIMITS.maxImageSizeBytes + 16,
+      0xff
+    );
     await expect(
       inspectAndReprocessImage({
         buffer: oversizedImg,

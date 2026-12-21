@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
+import { optimizeImageForUpload } from "@/lib/circulation/client-image-optimizer";
+import { CityCombobox } from "@/components/ui/CityCombobox";
 
 export interface MunicipalCityOption {
   readonly state_code: string;
@@ -70,7 +72,8 @@ function getLowerExtension(filename: string): string {
 }
 
 function resolveDeclaredImageMime(file: File): string | null {
-  const mime = file.type.toLowerCase();
+  const rawMime = file.type.trim().toLowerCase();
+  const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
   if (ALLOWED_IMAGE_MIMES.has(mime)) return mime;
 
   const ext = getLowerExtension(file.name);
@@ -81,8 +84,9 @@ function resolveDeclaredImageMime(file: File): string | null {
 }
 
 function validateSelectedImageFile(file: File): string | null {
-  const mime = file.type.toLowerCase();
+  const mime = file.type.trim().toLowerCase();
   const ext = getLowerExtension(file.name);
+  const maxMb = Math.round(V4_MEDIA_LIMITS.maxImageSizeBytes / (1024 * 1024));
 
   if (
     mime === "image/heic" ||
@@ -94,11 +98,11 @@ function validateSelectedImageFile(file: File): string | null {
   }
 
   if (!resolveDeclaredImageMime(file)) {
-    return `Formato não suportado em "${file.name}". Envie apenas imagens JPEG, PNG ou WebP.`;
+    return `Formato não suportado em "${file.name}". Envie apenas imagens JPEG/JPG, PNG ou WebP.`;
   }
 
   if (file.size > V4_MEDIA_LIMITS.maxImageSizeBytes) {
-    return `A imagem "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite de 5 MB por foto. Reduza o tamanho ou a resolução antes de enviar.`;
+    return `A imagem "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite máximo de ${maxMb} MB por foto. Exporte como JPEG/WebP ou reduza a resolução antes de enviar.`;
   }
 
   if (file.size === 0) {
@@ -336,7 +340,7 @@ export function SendArtworkForm({
     setStepMessage(null);
 
     if (images.length < 1 || images.length > 3) {
-      setErrorMessage("Envie entre 1 e 3 imagens (JPEG, PNG ou WebP até 5 MB).");
+      setErrorMessage("Envie entre 1 e 3 imagens (JPEG/JPG, PNG ou WebP até 20 MB).");
       return;
     }
 
@@ -354,10 +358,16 @@ export function SendArtworkForm({
 
     setSubmitting(true);
     try {
+      // ETAPA 0 — Otimização segura no client (redimensiona até 2560px quando necessário) antes do Signed Upload URL
+      setStepMessage("Preparando e otimizando imagens para envio...");
+      const preparedImages = await Promise.all(
+        images.map((file) => optimizeImageForUpload(file))
+      );
+
       // ETAPA 1 — Solicitar autorização temporária de upload para quarentena privada
       setStepMessage("1/3 · Validando vulgo, PIN e autorizando quarentena...");
       const declaredFiles = [
-        ...images.map((file, idx) => ({
+        ...preparedImages.map((file, idx) => ({
           slot: "image" as const,
           position: idx as 0 | 1 | 2,
           mime_type: resolveDeclaredImageMime(file) ?? "image/jpeg",
@@ -406,7 +416,7 @@ export function SendArtworkForm({
       for (const target of uploads) {
         const fileObj =
           target.slot === "image"
-            ? images[target.position ?? 0]
+            ? preparedImages[target.position ?? 0]
             : audioFile;
         if (!fileObj) {
           throw new Error("Arquivo ausente para envio à quarentena.");
@@ -734,27 +744,26 @@ export function SendArtworkForm({
             </select>
           </label>
 
-          <label className="space-y-1.5 text-xs">
+          <div className="space-y-1.5 text-xs">
             <span className="block font-medium text-[#F5F5F7]">Cidade *</span>
-            <select
-              required
-              aria-label="Cidade da obra"
+            <CityCombobox
+              ariaLabel="Cidade da obra"
               disabled={!selectedState}
+              required
+              placeholder={
+                selectedState ? "Buscar cidade..." : "Escolha o estado primeiro"
+              }
               value={selectedCitySlug}
-              onChange={(e) => {
-                setSelectedCitySlug(e.target.value);
+              onChange={(nextSlug) => {
+                setSelectedCitySlug(nextSlug);
                 setSelectedNeighborhoodId("");
               }}
-              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
-            >
-              <option value="">Selecione</option>
-              {citiesForState.map((c) => (
-                <option key={c.city_slug} value={c.city_slug}>
-                  {c.city_name}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={citiesForState.map((c) => ({
+                value: c.city_slug,
+                label: c.city_name,
+              }))}
+            />
+          </div>
 
           <label className="space-y-1.5 text-xs">
             <span className="block font-medium text-[#F5F5F7]">
@@ -831,8 +840,8 @@ export function SendArtworkForm({
               Imagens ({images.length}/3) *
             </span>
             <p className="font-mono text-[11px] leading-relaxed text-[#8E8E93]">
-              JPEG, PNG ou WebP · até 5 MB · metadados de localização removidos
-              ao enviar
+              JPEG/JPG, PNG ou WebP · até 20 MB por imagem (otimizada até 2560
+              px) · metadados de localização removidos ao enviar
             </p>
           </div>
 
@@ -842,7 +851,7 @@ export function SendArtworkForm({
             <input
               type="file"
               aria-label="Selecionar imagens da obra"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
               multiple
               disabled={images.length >= 3}
               onChange={handleImagesSelected}

@@ -3,10 +3,18 @@ import { NextResponse } from "next/server";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
   buildVisitorCookieOptions,
+  computeVisitorSessionHash,
   generateVisitorCookieValue,
   ISKRA_VISITOR_COOKIE_NAME,
   isValidVisitorCookieValue,
 } from "@/lib/dominio/session";
+import { getServerSupabaseEnv } from "@/lib/env";
+import {
+  buildSparkPassCookieOptions,
+  ISKRA_SPARK_PASS_COOKIE_NAME,
+  signSparkPassToken,
+} from "@/lib/sparks/token";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   createProductionDominioService,
   DominioServiceError,
@@ -77,6 +85,55 @@ export async function POST(
         visitorCookieValue,
         buildVisitorCookieOptions()
       );
+    }
+
+    // Emite passe HMAC curto (HttpOnly, SameSite=Lax, Secure) liberando a Faísca ISKRA
+    // para qualquer scan humano válido via QR Code (com ou sem GPS).
+    const isValidHumanQrScan =
+      result.operation_status === "counted" ||
+      result.operation_status === "duplicate" ||
+      result.operation_status === "cap_reached";
+
+    if (isValidHumanQrScan) {
+      const env = getServerSupabaseEnv();
+      const target = await service.getQrTargetPreview(code).catch(() => null);
+      if (env.sessionHmacSecret && target?.artwork?.id) {
+        const visitorHash = computeVisitorSessionHash(
+          visitorCookieValue,
+          env.sessionHmacSecret
+        );
+
+        let qrScanId: string | null = null;
+        const adminClient = createSupabaseAdminClient();
+        if (adminClient) {
+          const { data: latestScan } = await adminClient
+            .from("qr_scans")
+            .select("id")
+            .eq("artwork_id", target.artwork.id)
+            .eq("session_hash", visitorHash)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          qrScanId = (latestScan as { id?: string } | null)?.id ?? null;
+        }
+
+        const sparkToken = signSparkPassToken(
+          {
+            artwork_id: target.artwork.id,
+            qr_scan_id: qrScanId,
+            visitor_hash: visitorHash,
+            has_gps_verified: result.location_scope !== "general",
+            location_scope: result.location_scope,
+          },
+          env.sessionHmacSecret
+        );
+
+        response.cookies.set(
+          ISKRA_SPARK_PASS_COOKIE_NAME,
+          sparkToken,
+          buildSparkPassCookieOptions()
+        );
+      }
     }
 
     return response;

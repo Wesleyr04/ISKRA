@@ -440,11 +440,11 @@ export function buildShareableDominioCardSvg(params: {
   const subtitle =
     mode === "fog_of_war"
       ? `MEU MAPA · NÉVOA DE GUERRA · TEMPORADA ${month}`
-      : `DOMÍNIO TERRITORIAL · TEMPORADA ${month}`;
+      : `MORAL NO TERRITÓRIO · TEMPORADA ${month}`;
 
   const footerMeta = topLeaderLabel
-    ? `LÍDER: ${topLeaderLabel} · FORÇA TERRITORIAL: ${territorialTotal}`
-    : `FORÇA TERRITORIAL VERIFICADA: ${territorialTotal}`;
+    ? `LÍDER: ${topLeaderLabel} · MORAL NO TERRITÓRIO: ${territorialTotal}`
+    : `MORAL NO TERRITÓRIO VERIFICADA: ${territorialTotal}`;
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1200" viewBox="0 0 960 1200">`,

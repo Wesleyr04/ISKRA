@@ -4,26 +4,41 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, MapPin, Plus, Volume2 } from "lucide-react";
 import type { Neighborhood, PublicArtworkDTO } from "@/domain/types/circulation";
+import { CityCombobox } from "@/components/ui/CityCombobox";
+import { IskraSparkGlyph } from "./IskraSparkControl";
+
+export interface HomeMunicipalCityOption {
+  readonly state_code: string;
+  readonly city_slug: string;
+  readonly city_name: string;
+}
+
+export type HomeSortMode = "recent" | "most_sparks" | "trending";
 
 export interface CirculationHomeClientProps {
   artworks: readonly PublicArtworkDTO[];
   neighborhoods: readonly Neighborhood[];
+  municipalCities?: readonly HomeMunicipalCityOption[];
   source: "supabase" | "preview";
 }
 
 export function CirculationHomeClient({
   artworks,
   neighborhoods,
+  municipalCities = [],
   source,
 }: CirculationHomeClientProps) {
   const [stateFilter, setStateFilter] = React.useState("");
   const [cityFilter, setCityFilter] = React.useState("");
   const [neighborhoodFilter, setNeighborhoodFilter] = React.useState("");
+  const [sortMode, setSortMode] = React.useState<HomeSortMode>("recent");
 
   const availableStates = React.useMemo(() => {
-    const set = new Set(neighborhoods.map((n) => n.state_code));
+    const set = new Set<string>();
+    for (const n of neighborhoods) set.add(n.state_code);
+    for (const c of municipalCities) set.add(c.state_code);
     return Array.from(set).sort();
-  }, [neighborhoods]);
+  }, [neighborhoods, municipalCities]);
 
   const availableCities = React.useMemo(() => {
     if (!stateFilter) return [];
@@ -33,10 +48,15 @@ export function CirculationHomeClient({
         map.set(n.city_slug, n.city_name);
       }
     }
+    for (const c of municipalCities) {
+      if (c.state_code === stateFilter && !map.has(c.city_slug)) {
+        map.set(c.city_slug, c.city_name);
+      }
+    }
     return Array.from(map.entries())
       .map(([city_slug, city_name]) => ({ city_slug, city_name }))
-      .sort((a, b) => a.city_name.localeCompare(b.city_name));
-  }, [neighborhoods, stateFilter]);
+      .sort((a, b) => a.city_name.localeCompare(b.city_name, "pt-BR"));
+  }, [neighborhoods, municipalCities, stateFilter]);
 
   const availableNeighborhoods = React.useMemo(() => {
     if (!stateFilter || !cityFilter) return [];
@@ -46,7 +66,7 @@ export function CirculationHomeClient({
   }, [neighborhoods, stateFilter, cityFilter]);
 
   const filteredArtworks = React.useMemo(() => {
-    return artworks.filter((art) => {
+    const filtered = artworks.filter((art) => {
       if (stateFilter && art.neighborhood.state_code !== stateFilter) {
         return false;
       }
@@ -58,7 +78,30 @@ export function CirculationHomeClient({
       }
       return true;
     });
-  }, [artworks, stateFilter, cityFilter, neighborhoodFilter]);
+
+    if (sortMode === "most_sparks") {
+      return [...filtered].sort((a, b) => {
+        const diff =
+          (b.sparks?.total_sparks ?? 0) - (a.sparks?.total_sparks ?? 0);
+        if (diff !== 0) return diff;
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      });
+    }
+
+    if (sortMode === "trending") {
+      return [...filtered].sort((a, b) => {
+        const recentDiff =
+          (b.sparks?.recent_sparks ?? 0) - (a.sparks?.recent_sparks ?? 0);
+        if (recentDiff !== 0) return recentDiff;
+        const totalDiff =
+          (b.sparks?.total_sparks ?? 0) - (a.sparks?.total_sparks ?? 0);
+        if (totalDiff !== 0) return totalDiff;
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      });
+    }
+
+    return filtered;
+  }, [artworks, stateFilter, cityFilter, neighborhoodFilter, sortMode]);
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12 space-y-10">
@@ -95,75 +138,96 @@ export function CirculationHomeClient({
         </div>
       ) : null}
 
-      {/* Filtros territoriais enxutos (Estado -> Cidade -> Bairro) */}
+      {/* Filtros territoriais enxutos (Estado -> Cidade pesquisável -> Bairro) + Ordenação */}
       <section
         aria-label="Filtrar obras por território"
-        className="flex flex-wrap items-center gap-3"
+        className="flex flex-wrap items-center justify-between gap-3"
       >
-        <select
-          aria-label="Filtrar por estado"
-          value={stateFilter}
-          onChange={(e) => {
-            setStateFilter(e.target.value);
-            setCityFilter("");
-            setNeighborhoodFilter("");
-          }}
-          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
-        >
-          <option value="">Todos os estados</option>
-          {availableStates.map((uf) => (
-            <option key={uf} value={uf}>
-              {uf}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filtrar por cidade"
-          disabled={!stateFilter}
-          value={cityFilter}
-          onChange={(e) => {
-            setCityFilter(e.target.value);
-            setNeighborhoodFilter("");
-          }}
-          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
-        >
-          <option value="">Todas as cidades</option>
-          {availableCities.map((c) => (
-            <option key={c.city_slug} value={c.city_slug}>
-              {c.city_name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filtrar por bairro"
-          disabled={!cityFilter}
-          value={neighborhoodFilter}
-          onChange={(e) => setNeighborhoodFilter(e.target.value)}
-          className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
-        >
-          <option value="">Todos os bairros</option>
-          {availableNeighborhoods.map((nb) => (
-            <option key={nb.id} value={nb.slug}>
-              {nb.name}
-            </option>
-          ))}
-        </select>
-
-        {(stateFilter || cityFilter || neighborhoodFilter) ? (
-          <button
-            type="button"
-            onClick={() => {
-              setStateFilter("");
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Filtrar por estado"
+            value={stateFilter}
+            onChange={(e) => {
+              setStateFilter(e.target.value);
               setCityFilter("");
               setNeighborhoodFilter("");
             }}
-            className="font-mono text-[11px] text-[#8E8E93] underline underline-offset-4 hover:text-[#F5F5F7] cursor-pointer"
+            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
           >
-            Limpar filtros
-          </button>
-        ) : null}
+            <option value="">Todos os estados</option>
+            {availableStates.map((uf) => (
+              <option key={uf} value={uf}>
+                {uf}
+              </option>
+            ))}
+          </select>
+
+          <CityCombobox
+            ariaLabel="Filtrar por cidade"
+            disabled={!stateFilter}
+            placeholder="Todas as cidades"
+            emptyOptionLabel="Todas as cidades"
+            value={cityFilter}
+            onChange={(nextCity) => {
+              setCityFilter(nextCity);
+              setNeighborhoodFilter("");
+            }}
+            options={availableCities.map((c) => ({
+              value: c.city_slug,
+              label: c.city_name,
+            }))}
+            className="w-56"
+          />
+
+          <select
+            aria-label="Filtrar por bairro"
+            disabled={!cityFilter}
+            value={neighborhoodFilter}
+            onChange={(e) => setNeighborhoodFilter(e.target.value)}
+            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
+          >
+            <option value="">Todos os bairros</option>
+            {availableNeighborhoods.map((nb) => (
+              <option key={nb.id} value={nb.slug}>
+                {nb.name}
+              </option>
+            ))}
+          </select>
+
+          {stateFilter || cityFilter || neighborhoodFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStateFilter("");
+                setCityFilter("");
+                setNeighborhoodFilter("");
+              }}
+              className="font-mono text-[11px] text-[#8E8E93] underline underline-offset-4 hover:text-[#F5F5F7] cursor-pointer"
+            >
+              Limpar filtros
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="home-sort-mode"
+            className="font-mono text-[11px] text-[#8E8E93]"
+          >
+            Ordenar:
+          </label>
+          <select
+            id="home-sort-mode"
+            aria-label="Ordenar obras"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as HomeSortMode)}
+            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+          >
+            <option value="recent">Mais recentes</option>
+            <option value="most_sparks">Mais faíscas</option>
+            <option value="trending">Em alta</option>
+          </select>
+        </div>
       </section>
 
       {/* Grade de obras publicadas */}
@@ -255,12 +319,25 @@ export function CirculationHomeClient({
                         {artwork.neighborhood.city_name}
                       </span>
                     </span>
-                    <Link
-                      href={`/obra/${artwork.slug}`}
-                      className="shrink-0 text-[#F5F5F7] hover:underline"
-                    >
-                      Ver →
-                    </Link>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span
+                        title={`${artwork.sparks?.total_sparks ?? 0} faíscas`}
+                        aria-label={`${artwork.sparks?.total_sparks ?? 0} faíscas`}
+                        className="inline-flex items-center gap-1 text-[#F5F5F7]/90"
+                      >
+                        <IskraSparkGlyph
+                          level={(artwork.sparks?.total_sparks ?? 0) > 0 ? 1 : 0}
+                          size={13}
+                        />
+                        <span>{artwork.sparks?.total_sparks ?? 0}</span>
+                      </span>
+                      <Link
+                        href={`/obra/${artwork.slug}`}
+                        className="text-[#F5F5F7] hover:underline"
+                      >
+                        Ver →
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </article>

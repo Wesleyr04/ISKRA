@@ -4,20 +4,23 @@ import { SiteShell } from "@/components/layout";
 import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
 import {
   listPublicArtworks,
+  listPublicMunicipalCities,
   listPublicNeighborhoods,
 } from "@/services/circulation.service";
 
 async function HomeCirculationContent() {
   await connection();
-  const [artworksRes, neighborhoodsRes] = await Promise.all([
+  const [artworksRes, neighborhoodsRes, municipalCities] = await Promise.all([
     listPublicArtworks({ limit: 36 }),
     listPublicNeighborhoods(),
+    listPublicMunicipalCities(),
   ]);
 
   return (
     <CirculationHomeClient
       artworks={artworksRes.artworks}
       neighborhoods={neighborhoodsRes.neighborhoods}
+      municipalCities={municipalCities}
       source={artworksRes.source}
     />
   );

@@ -74,7 +74,11 @@ export function IskraLogo({
         <span
           className={cn(
             "font-tech text-[12px] font-medium tracking-[0.22em] uppercase leading-none",
-            tone === "dark" ? "text-paper" : "text-charcoal"
+            tone === "dark"
+              ? "text-[#F5F5F7]"
+              : tone === "monochrome"
+                ? "text-current"
+                : "text-[#171717]"
           )}
         >
           ISKRA

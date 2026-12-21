@@ -76,7 +76,7 @@ export function QrInteractionClient({
       typeof navigator.geolocation.getCurrentPosition !== "function"
     ) {
       setStatusNote(
-        "Geolocalização indisponível neste navegador. Continuando com influência geral..."
+        "Geolocalização indisponível neste navegador. Continuando com moral geral..."
       );
       void sendInteractionAndNavigate({
         mode: "without_location",
@@ -106,7 +106,7 @@ export function QrInteractionClient({
               ? "timeout"
               : "unavailable";
         setStatusNote(
-          "Continuando sem localização (influência geral registrada)..."
+          "Continuando sem localização (moral geral registrada)..."
         );
         void sendInteractionAndNavigate({
           mode: "without_location",
@@ -123,7 +123,7 @@ export function QrInteractionClient({
 
   const handleContinueWithoutLocation = () => {
     if (busy || submittedRef.current) return;
-    setStatusNote("Registrando acesso como influência geral...");
+    setStatusNote("Registrando acesso na moral geral...");
     void sendInteractionAndNavigate({
       mode: "without_location",
       reason: "not_requested",

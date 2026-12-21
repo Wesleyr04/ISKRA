@@ -1,3 +1,5 @@
+import type { ArtworkSparkSummary } from "./sparks";
+
 export type ParticipantStatus = "active" | "restricted";
 
 export type ArtworkStatus = "pending" | "published" | "hidden" | "deleted";
@@ -161,6 +163,8 @@ export interface PublicArtworkDTO {
     readonly price_cents: number | null;
     readonly info: string | null;
   } | null;
+  /** Agregados públicos da Faísca ISKRA (nunca expõe visitor_hash nem dados individuais). */
+  readonly sparks?: ArtworkSparkSummary;
 }
 
 export interface PublicParticipantProfileDTO {

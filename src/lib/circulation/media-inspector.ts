@@ -141,11 +141,13 @@ export function detectAudioMagicBytes(buffer: Buffer): DetectedAudioMagic | null
 
 /**
  * Vistoria técnica completa e reprocessamento seguro de imagem via `sharp` (Seção 2.4):
- * 1. Valida tamanho (<= 5 MB) e rejeita SVG/HTML;
- * 2. Verifica magic bytes reais e consistência com MIME declarado;
- * 3. Valida integridade estrutural e dimensões <= 4096 x 4096 px;
- * 4. Aplica rotação EXIF nos pixels, remove integralmente EXIF/GPS/metadados
- *    e reencoda em WebP limpo.
+ * 1. Valida tamanho (<= 20 MB) e rejeita SVG/HTML/scripts;
+ * 2. Verifica magic bytes reais e consistência com MIME declarado (case-insensitive, `image/jpg` -> `image/jpeg`);
+ * 3. Valida integridade estrutural com `failOn: "truncated"` e `limitInputPixels = 100 MP`
+ *    (aceita fotos reais de câmera mobile 12–64 MP, JPEG progressivo e segmentos MPF/EXIF/GainMap sem falso positivo,
+ *    mantendo bloqueio real contra arquivos truncados/corrompidos e decompression bombs);
+ * 4. Aplica rotação EXIF nos pixels, redimensiona automaticamente para lado maior <= 2560 px,
+ *    remove integralmente EXIF/GPS/metadados e reencoda em WebP limpo.
  */
 export async function inspectAndReprocessImage(input: {
   buffer: Buffer;
@@ -158,9 +160,10 @@ export async function inspectAndReprocessImage(input: {
   }
 
   if (buffer.length > V4_MEDIA_LIMITS.maxImageSizeBytes) {
+    const maxMb = Math.round(V4_MEDIA_LIMITS.maxImageSizeBytes / (1024 * 1024));
     throw new MediaInspectionError(
       "FILE_TOO_LARGE",
-      "A imagem excede o limite máximo permitido de 5 MB."
+      `A imagem excede o limite máximo permitido de ${maxMb} MB.`
     );
   }
 
@@ -174,25 +177,35 @@ export async function inspectAndReprocessImage(input: {
     );
   }
 
-  if (declaredMime && declaredMime !== detectedMime) {
-    throw new MediaInspectionError(
-      "MIME_MISMATCH",
-      `Tipo MIME declarado (${declaredMime}) incompatível com a assinatura real (${detectedMime}).`
-    );
+  if (declaredMime) {
+    const normalizedDeclared = declaredMime.trim().toLowerCase();
+    const canonicalDeclared =
+      normalizedDeclared === "image/jpg" ? "image/jpeg" : normalizedDeclared;
+    if (canonicalDeclared !== detectedMime) {
+      throw new MediaInspectionError(
+        "MIME_MISMATCH",
+        `Tipo MIME declarado (${declaredMime}) incompatível com a assinatura real (${detectedMime}).`
+      );
+    }
   }
 
   let metadata: Metadata;
   try {
     metadata = await sharp(buffer, {
-      failOn: "error",
-      limitInputPixels:
-        V4_MEDIA_LIMITS.maxImageDimensionPx *
-        V4_MEDIA_LIMITS.maxImageDimensionPx,
+      failOn: "truncated",
+      limitInputPixels: V4_MEDIA_LIMITS.maxInputImagePixels,
     }).metadata();
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.toLowerCase() : "";
+    if (msg.includes("pixel limit")) {
+      throw new MediaInspectionError(
+        "DIMENSIONS_EXCEEDED",
+        "A resolução da imagem excede o limite máximo de segurança (100 megapixels). Reduza a resolução antes de enviar."
+      );
+    }
     throw new MediaInspectionError(
       "MALFORMED_MEDIA",
-      "Imagem corrompida, malformada ou acima do limite estrutural."
+      "Não foi possível ler a imagem. O arquivo parece corrompido ou truncado."
     );
   }
 
@@ -202,12 +215,13 @@ export async function inspectAndReprocessImage(input: {
   if (
     width < 1 ||
     height < 1 ||
-    width > V4_MEDIA_LIMITS.maxImageDimensionPx ||
-    height > V4_MEDIA_LIMITS.maxImageDimensionPx
+    width > V4_MEDIA_LIMITS.maxInputImageDimensionPx ||
+    height > V4_MEDIA_LIMITS.maxInputImageDimensionPx ||
+    width * height > V4_MEDIA_LIMITS.maxInputImagePixels
   ) {
     throw new MediaInspectionError(
       "DIMENSIONS_EXCEEDED",
-      `Dimensões da imagem (${width}x${height}) fora do limite permitido (máximo 4096x4096 px).`
+      `Dimensões da imagem (${width}x${height}) fora do limite de segurança permitido (máximo ${V4_MEDIA_LIMITS.maxInputImageDimensionPx}px por lado).`
     );
   }
 
@@ -223,24 +237,31 @@ export async function inspectAndReprocessImage(input: {
   }
 
   try {
-    // `.rotate()` orienta os pixels; ausência de `.withMetadata()` remove integralmente EXIF, GPS, XMP e ICC sensíveis
+    // `.rotate()` orienta os pixels; `.resize(inside, withoutEnlargement)` limita lado maior a 2560px;
+    // ausência de `.withMetadata()` remove integralmente EXIF, GPS, XMP e perfis sensíveis.
     const { data, info } = await sharp(buffer, {
-      failOn: "error",
-      limitInputPixels:
-        V4_MEDIA_LIMITS.maxImageDimensionPx *
-        V4_MEDIA_LIMITS.maxImageDimensionPx,
+      failOn: "truncated",
+      limitInputPixels: V4_MEDIA_LIMITS.maxInputImagePixels,
     })
       .rotate()
+      .resize({
+        width: V4_MEDIA_LIMITS.maxOutputImageDimensionPx,
+        height: V4_MEDIA_LIMITS.maxOutputImageDimensionPx,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
       .webp({ quality: 84, effort: 4 })
       .toBuffer({ resolveWithObject: true });
 
     if (
-      info.width > V4_MEDIA_LIMITS.maxImageDimensionPx ||
-      info.height > V4_MEDIA_LIMITS.maxImageDimensionPx
+      info.width < 1 ||
+      info.height < 1 ||
+      info.width > V4_MEDIA_LIMITS.maxOutputImageDimensionPx ||
+      info.height > V4_MEDIA_LIMITS.maxOutputImageDimensionPx
     ) {
       throw new MediaInspectionError(
         "DIMENSIONS_EXCEEDED",
-        "Imagem reprocessada excedeu o limite máximo de 4096x4096 px."
+        `Imagem reprocessada excedeu o limite máximo de ${V4_MEDIA_LIMITS.maxOutputImageDimensionPx}px.`
       );
     }
 
@@ -256,7 +277,7 @@ export async function inspectAndReprocessImage(input: {
     if (err instanceof MediaInspectionError) throw err;
     throw new MediaInspectionError(
       "MALFORMED_MEDIA",
-      "Falha ao reprocessar a imagem com segurança."
+      "Falha ao decodificar ou reprocessar a imagem com segurança."
     );
   }
 }

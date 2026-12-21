@@ -106,7 +106,7 @@ export function DominioMapSvg({
           <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
             {mode === "fog_of_war"
               ? "Modo Meu Mapa (Névoa de Guerra)"
-              : "Cor = Vulgo Líder · Opacidade = % Domínio"}
+              : "Cor = Vulgo Líder · Opacidade = % Moral"}
           </span>
           <button
             type="button"

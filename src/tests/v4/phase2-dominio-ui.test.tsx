@@ -191,12 +191,15 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
       />
     );
 
-    const citySelect = screen.getByLabelText("Selecionar cidade na Camada 2");
-    expect(citySelect).toHaveValue("SP:guaira");
-    expect(screen.getByRole("option", { name: "Guaíra (SP) · Municipal" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Barretos (SP) · Municipal" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Colina (SP) · Municipal" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Franca (SP) · Municipal" })).toBeInTheDocument();
+    const cityCombobox = screen.getByRole("combobox", {
+      name: "Selecionar cidade na Camada 2",
+    });
+    expect(cityCombobox).toHaveValue("Guaíra (SP) · Municipal");
+    fireEvent.focus(cityCombobox);
+    expect(screen.getByRole("option", { name: /Guaíra \(SP\).*Municipal/i })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Barretos \(SP\).*Municipal/i })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Colina \(SP\).*Municipal/i })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Franca \(SP\).*Municipal/i })).toBeInTheDocument();
 
     expect(screen.getByText(/Cobertura municipal \(Guaíra \/ SP\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Modo Municipal · Sem SVG/i)).toBeInTheDocument();
@@ -236,6 +239,8 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     );
 
     expect(screen.getAllByText(/Dezembro de 2026/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Moral no Território")).toBeInTheDocument();
+    expect(screen.getByText("Moral Geral")).toBeInTheDocument();
     expect(screen.getByText("0 estados · 0 cidades · 0 bairros")).toBeInTheDocument();
     expect(screen.getByText(/Como funciona a pontuação/i)).toBeInTheDocument();
     expect(screen.getByText(/Cobertura detalhada ativa em SP/i)).toBeInTheDocument();

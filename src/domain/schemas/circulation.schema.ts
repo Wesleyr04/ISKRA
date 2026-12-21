@@ -3,8 +3,16 @@ import { z } from "zod";
 export const V4_MEDIA_LIMITS = {
   minImages: 1,
   maxImages: 3,
-  maxImageSizeBytes: 5 * 1024 * 1024, // 5 MB (Seção 2.4)
-  maxImageDimensionPx: 4096, // 4096 x 4096 px (Seção 2.4)
+  /** Teto de entrada por imagem (suporta fotos reais de câmera mobile; client otimiza antes do PUT assinado). */
+  maxImageSizeBytes: 20 * 1024 * 1024, // 20 MB
+  /** Lado maior final após redimensionamento automático (WebP limpo sem EXIF/GPS). */
+  maxOutputImageDimensionPx: 2560,
+  /** Limite legado mantido por compatibilidade com referências existentes. */
+  maxImageDimensionPx: 4096,
+  /** Teto de dimensão de entrada para aceitar câmeras de 12–64 MP sem abrir brecha a image bombs. */
+  maxInputImageDimensionPx: 14000,
+  /** Teto total de pixels de entrada (100 MP) contra decompression bombs sem falso positivo em celulares modernos. */
+  maxInputImagePixels: 100_000_000,
   allowedImageMimeTypes: ["image/jpeg", "image/png", "image/webp"] as const,
   maxAudioSizeBytes: 10 * 1024 * 1024, // 10 MB (Seção 2.5)
   allowedAudioMimeTypes: [
@@ -42,7 +50,12 @@ export const uploadAuthorizeFileSchema = z.discriminatedUnion("slot", [
   z.object({
     slot: z.literal("image"),
     position: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-    mime_type: z.enum(V4_MEDIA_LIMITS.allowedImageMimeTypes),
+    mime_type: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .transform((val) => (val === "image/jpg" ? "image/jpeg" : val))
+      .pipe(z.enum(V4_MEDIA_LIMITS.allowedImageMimeTypes)),
     size_bytes: z
       .number()
       .int()
@@ -52,7 +65,11 @@ export const uploadAuthorizeFileSchema = z.discriminatedUnion("slot", [
   }),
   z.object({
     slot: z.literal("audio"),
-    mime_type: z.enum(V4_MEDIA_LIMITS.allowedAudioMimeTypes),
+    mime_type: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.enum(V4_MEDIA_LIMITS.allowedAudioMimeTypes)),
     size_bytes: z
       .number()
       .int()

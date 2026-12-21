@@ -4,10 +4,19 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, MapPin, Share2 } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import {
+  EMPTY_ARTWORK_SPARK_SUMMARY,
+  type ArtworkSparkSummary,
+  type SparkLevel,
+} from "@/domain/types/sparks";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
+import { IskraSparkControl } from "./IskraSparkControl";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
+  initialSparkSummary?: ArtworkSparkSummary;
+  initialCanSpark?: boolean;
+  initialViewerSparkLevel?: SparkLevel;
 }
 
 function formatPriceBRL(cents: number | null): string {
@@ -22,7 +31,12 @@ function formatPriceBRL(cents: number | null): string {
  * Visualização pública da obra (`/obra/[slug]` — Seção 5.1).
  * REGRA ABSOLUTA: esta página jamais gera pontuação para o DOMÍNIO.
  */
-export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
+export function ArtworkDetailView({
+  artwork,
+  initialSparkSummary,
+  initialCanSpark = false,
+  initialViewerSparkLevel = 0,
+}: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
 
@@ -158,6 +172,17 @@ export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
               {artwork.description}
             </p>
           ) : null}
+
+          <IskraSparkControl
+            artworkSlug={artwork.slug}
+            initialSummary={
+              initialSparkSummary ??
+              artwork.sparks ??
+              EMPTY_ARTWORK_SPARK_SUMMARY
+            }
+            canSpark={initialCanSpark}
+            initialViewerLevel={initialViewerSparkLevel}
+          />
 
           {artwork.audio ? (
             <ArtworkAudioPlayer

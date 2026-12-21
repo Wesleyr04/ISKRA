@@ -48,6 +48,8 @@ import {
   SupabaseCirculationRepository,
   SupabaseCirculationStorage,
 } from "@/repositories/supabase/supabase-circulation.repository";
+import { SupabaseSparksRepository } from "@/repositories/supabase/supabase-sparks.repository";
+import { EMPTY_ARTWORK_SPARK_SUMMARY } from "@/domain/types/sparks";
 
 export class CirculationServiceError extends Error {
   readonly status: number;
@@ -937,7 +939,18 @@ export async function listPublicArtworks(
 
   const repo = new SupabaseCirculationRepository(adminClient, siteUrl);
   const artworks = await repo.listPublishedArtworks(filter);
-  return { source: "supabase", artworks };
+  const sparksRepo = new SupabaseSparksRepository(adminClient);
+  const sparkMap = await sparksRepo
+    .getSparkSummariesByArtworkIds(artworks.map((a) => a.id))
+    .catch(() => new Map());
+
+  return {
+    source: "supabase",
+    artworks: artworks.map((art) => ({
+      ...art,
+      sparks: sparkMap.get(art.id) ?? EMPTY_ARTWORK_SPARK_SUMMARY,
+    })),
+  };
 }
 
 export async function getPublicArtworkBySlug(slug: string): Promise<{
@@ -952,7 +965,22 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
 
   const repo = new SupabaseCirculationRepository(adminClient);
   const artwork = await repo.findPublicArtworkBySlug(slug);
-  return { source: "supabase", artwork };
+  if (!artwork) {
+    return { source: "supabase", artwork: null };
+  }
+
+  const sparksRepo = new SupabaseSparksRepository(adminClient);
+  const summary = await sparksRepo
+    .getArtworkSparkSummary(artwork.id)
+    .catch(() => EMPTY_ARTWORK_SPARK_SUMMARY);
+
+  return {
+    source: "supabase",
+    artwork: {
+      ...artwork,
+      sparks: summary,
+    },
+  };
 }
 
 export async function getPublicParticipantBySlug(vulgoSlug: string): Promise<{
