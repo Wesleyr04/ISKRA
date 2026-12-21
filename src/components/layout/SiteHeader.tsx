@@ -11,7 +11,14 @@ export interface SiteHeaderProps {
   className?: string;
 }
 
-const SHELL_NAV_ITEMS = [
+const DESKTOP_NAV_ITEMS = [
+  { href: "/", label: "Início" },
+  { href: "/obras", label: "Obras" },
+  { href: "/prints", label: "Prints" },
+  { href: "/dominio", label: "Domínio" },
+] as const;
+
+const MOBILE_NAV_ITEMS = [
   { href: "/", label: "Início", icon: Home },
   { href: "/obras", label: "Obras", icon: Layers },
   { href: "/dominio", label: "Domínio", icon: Map },
@@ -51,7 +58,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             aria-label="Navegação principal"
             className="flex items-center gap-8"
           >
-            {SHELL_NAV_ITEMS.map(({ href, label }) => {
+            {DESKTOP_NAV_ITEMS.map(({ href, label }) => {
               const active = isRouteActive(pathname, href);
               return (
                 <Link
@@ -105,7 +112,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#0c0c0c]/95 backdrop-blur-md md:hidden"
       >
         <div className="grid h-16 grid-cols-4 items-center px-2">
-          {SHELL_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          {MOBILE_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isRouteActive(pathname, href);
             return (
               <Link

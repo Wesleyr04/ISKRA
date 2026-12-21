@@ -54,11 +54,17 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     expect(
       screen.getByRole("region", { name: "Disponibilidade de print" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Print disponível" })
+    ).toHaveAttribute("href", "/prints");
 
     rerender(<ArtworkDetailView artwork={withoutPrint} />);
     expect(screen.getByText(withoutPrint.title)).toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Disponibilidade de print" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Print disponível" })
     ).not.toBeInTheDocument();
   });
 
@@ -100,6 +106,12 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
 
     expect(screen.getByText("Vigília na Barra Funda")).toBeInTheDocument();
     expect(screen.getByText("Ecos da Lapa")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Prints à venda →" })
+    ).toHaveAttribute("href", "/prints");
+    expect(
+      screen.getAllByRole("link", { name: "Print disponível" }).length
+    ).toBeGreaterThanOrEqual(1);
 
     fireEvent.change(screen.getByLabelText("Filtrar por estado"), {
       target: { value: "RJ" },

@@ -171,14 +171,17 @@ async function HomeLiveArtworksSection() {
       {artworks.map((obra) => {
         const cover = obra.images[0];
         const totalSparks = obra.sparks?.total_sparks ?? 0;
+        const hasPrint = obra.print?.available === true;
 
         return (
-          <Link
+          <article
             key={obra.id}
-            href={`/obra/${obra.slug}`}
-            className="group w-[248px] min-w-[240px] max-w-[260px] flex-shrink-0 snap-start border border-white/10 bg-white/[0.02] p-3.5 transition hover:border-white/30 md:w-auto md:min-w-0 md:max-w-none"
+            className="group flex w-[248px] min-w-[240px] max-w-[260px] flex-shrink-0 snap-start flex-col border border-white/10 bg-white/[0.02] p-3.5 transition hover:border-white/30 md:w-auto md:min-w-0 md:max-w-none"
           >
-            <div className="relative mb-3.5 aspect-[4/5] w-full overflow-hidden bg-white/5">
+            <Link
+              href={`/obra/${obra.slug}`}
+              className="relative mb-3.5 block aspect-[4/5] w-full overflow-hidden bg-white/5"
+            >
               {cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -187,12 +190,14 @@ async function HomeLiveArtworksSection() {
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               ) : null}
-            </div>
+            </Link>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-medium text-white group-hover:text-[#ff4d2e]">
-                  {obra.title}
-                </h3>
+                <Link href={`/obra/${obra.slug}`} className="block">
+                  <h3 className="truncate text-sm font-medium text-white group-hover:text-[#ff4d2e]">
+                    {obra.title}
+                  </h3>
+                </Link>
                 <p className="mt-1 truncate font-mono text-[11px] uppercase tracking-wider text-white/50">
                   {obra.participant.vulgo} · {obra.neighborhood.name}
                 </p>
@@ -208,7 +213,17 @@ async function HomeLiveArtworksSection() {
                 {totalSparks}
               </span>
             </div>
-          </Link>
+            {hasPrint ? (
+              <div className="mt-3 border-t border-white/[0.08] pt-2.5">
+                <Link
+                  href="/prints"
+                  className="inline-flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/75 transition hover:text-[#ff4d2e]"
+                >
+                  Print disponível
+                </Link>
+              </div>
+            ) : null}
+          </article>
         );
       })}
     </div>
@@ -319,7 +334,37 @@ export default function HomePage() {
 
         <hr className="border-white/10" />
 
-        {/* 4. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
+        {/* 4. PRINTS DISPONÍVEIS — Bloco editorial minimalista entre Obras e DOMÍNIO */}
+        <section
+          aria-label="Prints disponíveis"
+          className="py-12 md:py-16"
+        >
+          <div className="flex flex-col justify-between gap-6 border border-white/10 bg-white/[0.02] p-7 md:flex-row md:items-end md:p-10">
+            <div className="max-w-xl space-y-2.5">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/45">
+                Acervo impresso
+              </p>
+              <h2 className="font-serif text-3xl font-normal tracking-tight text-white md:text-4xl">
+                Prints disponíveis
+              </h2>
+              <p className="text-sm leading-relaxed text-white/65 md:text-base">
+                Obras selecionadas do acervo — de origem física ou digital —
+                disponíveis em formato impresso.
+              </p>
+            </div>
+
+            <Link
+              href="/prints"
+              className="inline-flex shrink-0 items-center gap-2 border border-white/20 px-5 py-3 text-xs font-medium uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+            >
+              <span>Ver prints à venda →</span>
+            </Link>
+          </div>
+        </section>
+
+        <hr className="border-white/10" />
+
+        {/* 5. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
         <section className="py-12 md:py-20">
           <div className="flex flex-col justify-between gap-8 border border-white/10 bg-white/[0.02] p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-lg">

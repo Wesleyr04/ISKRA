@@ -142,17 +142,28 @@ export function ArtworkDetailView({
         {/* Informações editoriais, origem territorial, áudio opcional e print complementar */}
         <div className="space-y-6">
           <div className="space-y-3 border-b border-white/[0.08] pb-6">
-            <Link
-              href={`/vulgo/${artwork.participant.vulgo_slug}`}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3 py-1 font-mono text-xs text-[#F5F5F7] transition-colors hover:border-white/40"
-            >
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full"
-                style={{ backgroundColor: artwork.participant.accent_color }}
-              />
-              <span>{artwork.participant.vulgo}</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/vulgo/${artwork.participant.vulgo_slug}`}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3 py-1 font-mono text-xs text-[#F5F5F7] transition-colors hover:border-white/40"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: artwork.participant.accent_color }}
+                />
+                <span>{artwork.participant.vulgo}</span>
+              </Link>
+
+              {artwork.print?.available ? (
+                <Link
+                  href="/prints"
+                  className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/85 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+                >
+                  Print disponível
+                </Link>
+              ) : null}
+            </div>
 
             <h1 className="font-serif text-3xl leading-tight tracking-tight text-[#F5F5F7] sm:text-5xl">
               {artwork.title}
@@ -196,7 +207,7 @@ export function ArtworkDetailView({
           {artwork.print?.available ? (
             <section
               aria-label="Disponibilidade de print"
-              className="rounded-xl border border-white/15 bg-[#111113] p-5 space-y-2"
+              className="rounded-xl border border-white/15 bg-[#111113] p-5 space-y-3"
             >
               <p className="font-mono text-[10px] tracking-[0.16em] text-[#D0BD65] uppercase">
                 Print disponível
@@ -209,6 +220,12 @@ export function ArtworkDetailView({
                   {artwork.print.info}
                 </p>
               ) : null}
+              <Link
+                href="/prints"
+                className="inline-flex items-center font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea] uppercase underline underline-offset-4 transition hover:text-[#ff4d2e]"
+              >
+                Ver prints à venda →
+              </Link>
             </section>
           ) : null}
         </div>

@@ -218,8 +218,15 @@ export function CirculationHomeClient({
           </select>
         </div>
 
-        {stateFilter || cityFilter || neighborhoodFilter ? (
-          <div className="flex justify-end md:justify-start">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <Link
+            href="/prints"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea]/85 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+          >
+            <span>Prints à venda →</span>
+          </Link>
+
+          {stateFilter || cityFilter || neighborhoodFilter ? (
             <button
               type="button"
               onClick={() => {
@@ -231,8 +238,8 @@ export function CirculationHomeClient({
             >
               Limpar filtros
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
 
       {/* Grade de obras publicadas */}
@@ -314,6 +321,15 @@ export function CirculationHomeClient({
                         {artwork.title}
                       </h2>
                     </Link>
+
+                    {artwork.print?.available ? (
+                      <Link
+                        href="/prints"
+                        className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+                      >
+                        Print disponível
+                      </Link>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 font-mono text-[11px] text-[#8E8E93]">

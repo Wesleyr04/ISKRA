@@ -32,6 +32,9 @@ describe("ISKRA navigation and layout shell", () => {
       within(desktopNav).getByRole("link", { name: "Obras" })
     ).toHaveAttribute("href", "/obras");
     expect(
+      within(desktopNav).getByRole("link", { name: "Prints" })
+    ).toHaveAttribute("href", "/prints");
+    expect(
       within(desktopNav).getByRole("link", { name: "Domínio" })
     ).toHaveAttribute("href", "/dominio");
 
@@ -39,6 +42,10 @@ describe("ISKRA navigation and layout shell", () => {
       name: "Navegação principal mobile",
     });
     expect(mobileBottomNav).toHaveClass("fixed", "bottom-0", "z-50", "md:hidden");
+    expect(within(mobileBottomNav).getAllByRole("link")).toHaveLength(4);
+    expect(
+      within(mobileBottomNav).queryByRole("link", { name: "Prints" })
+    ).not.toBeInTheDocument();
     expect(
       within(mobileBottomNav).getByRole("link", { name: "Início" })
     ).toHaveAttribute("href", "/");
