@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface OrbitHeroProps {
@@ -91,7 +91,7 @@ const FALLBACK_ARTWORK_TILES: readonly string[] = [
   "/artworks/obra-05.jpg",
 ] as const;
 
-// Parâmetros geométricos do cilindro 3D curvo em tiras verticais
+// Parâmetros geométricos e físicos do cilindro 3D curvo em tiras verticais
 const RING_SECONDS = 32;
 const RING_RADIUS = 305;
 const ROUTE_CARD_WIDTH = 178;
@@ -102,6 +102,11 @@ const ROUTE_STRIPS = 11;
 const TILE_STRIPS = 9;
 const TILT_X_DEG = 15.7;
 const TILT_Z_DEG = -2.8;
+const DRAG_SENSITIVITY = 0.35;
+const DRAG_THRESHOLD_PX = 6;
+const INERTIA_FRICTION = 0.93;
+const INERTIA_STOP_EPSILON = 0.02;
+const STEP_IMPULSE = 4.5;
 
 function isSafeImageSrc(raw: string | undefined): raw is string {
   if (!raw) return false;
@@ -165,9 +170,12 @@ function resolveOrbitSlots(artworks?: readonly string[]): OrbitSlot[] {
 }
 
 /**
- * OrbitHero — Hero editorial do ISKRA com cena 3D cilíndrica girando continuamente
- * no desktop e no mobile (obra central + anel com 4 rotas reais e 4 miniaturas de obras).
- * Sem cards laterais fixos, sem linhas SVG, sem navegação duplicada e zero Hydration Mismatch.
+ * OrbitHero — Hero editorial do ISKRA com cena 3D cilíndrica interativa no desktop e no mobile:
+ * - arraste horizontal por Pointer Events com inércia (`touch-action: pan-y` preservando scroll vertical);
+ * - pausa suave ao passar o mouse no desktop;
+ * - controles discretos de avançar/voltar;
+ * - proteção contra clique acidental durante arraste;
+ * - montagem em `useEffect` com zero Hydration Mismatch.
  */
 export function OrbitHero({
   artworks,
@@ -179,6 +187,17 @@ export function OrbitHero({
   const sceneContainerRef = React.useRef<HTMLDivElement | null>(null);
   const worldRef = React.useRef<HTMLDivElement | null>(null);
   const spinRef = React.useRef<HTMLDivElement | null>(null);
+  const applyTransformRef = React.useRef<(() => void) | null>(null);
+
+  // Refs mutáveis de física para 60fps+ sem re-render do React a cada frame
+  const angleRef = React.useRef(0);
+  const velocityRef = React.useRef(0);
+  const isDraggingRef = React.useRef(false);
+  const isHoveringRef = React.useRef(false);
+  const hasDraggedRef = React.useRef(false);
+  const startXRef = React.useRef(0);
+  const lastXRef = React.useRef(0);
+  const capturedPointerIdRef = React.useRef<number | null>(null);
 
   // Chave estável de URLs para remontar os tiles apenas se a lista mudar
   const artworksKey = (artworks ?? []).join("|");
@@ -186,7 +205,7 @@ export function OrbitHero({
     ? heroImageSrc
     : "/artworks/obra-01.jpg";
 
-  // Escala proporcional do `.world` via scale3d (preserva 100% do preserve-3d no desktop e no mobile)
+  // Escala proporcional do `.iskra-world` via scale3d (preserva 100% do preserve-3d no desktop e no mobile)
   React.useEffect(() => {
     const container = sceneContainerRef.current;
     const world = worldRef.current;
@@ -214,7 +233,7 @@ export function OrbitHero({
     return () => window.removeEventListener("resize", updateScale);
   }, []);
 
-  // Monta os painéis curvos em tiras dentro de `spinRef` (vazio no SSR) e gira continuamente via rAF
+  // Monta os painéis curvos em tiras dentro de `spinRef` (vazio no SSR) e executa física via rAF
   React.useEffect(() => {
     const spinEl = spinRef.current;
     if (!spinEl) return;
@@ -257,8 +276,17 @@ export function OrbitHero({
           : "Obra do acervo ISKRA"
       );
 
-      pnl.addEventListener("click", () => {
-        if (pnl.classList.contains("bk")) return;
+      pnl.addEventListener("click", (e) => {
+        if (hasDraggedRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (pnl.classList.contains("bk")) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         handleNavigate(slot.href);
       });
 
@@ -289,6 +317,7 @@ export function OrbitHero({
           img.src = slot.imageUrl;
           img.alt = "";
           img.decoding = "async";
+          img.draggable = false;
           img.className = "iskra-tile-img";
           img.style.width = `${cardW}px`;
           img.style.height = `${cardH}px`;
@@ -307,12 +336,8 @@ export function OrbitHero({
       panelEntries.push({ el: pnl, phi });
     });
 
-    const degPerMs = 360 / (RING_SECONDS * 1000);
-    let angle = 14;
-    let lastTime = performance.now();
-    let rafId = 0;
-
-    const applyTransform = (currentAngle: number) => {
+    const applyTransform = () => {
+      const currentAngle = angleRef.current;
       spinEl.style.transform = `rotateY(${currentAngle.toFixed(2)}deg)`;
       for (let i = 0; i < panelEntries.length; i++) {
         const entry = panelEntries[i];
@@ -322,23 +347,149 @@ export function OrbitHero({
       }
     };
 
-    applyTransform(angle);
+    applyTransformRef.current = applyTransform;
+    applyTransform();
+
+    let lastTime = performance.now();
+    let rafId = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(64, Math.max(0, now - lastTime));
+      const dt = Math.min(Math.max(0, (now - lastTime) / 1000), 0.05);
       lastTime = now;
-      angle = (angle + dt * degPerMs) % 360;
-      applyTransform(angle);
+
+      if (!isDraggingRef.current) {
+        if (Math.abs(velocityRef.current) > INERTIA_STOP_EPSILON) {
+          angleRef.current += velocityRef.current;
+          velocityRef.current *= INERTIA_FRICTION;
+        } else {
+          velocityRef.current = 0;
+          if (!isHoveringRef.current) {
+            angleRef.current += (360 / RING_SECONDS) * dt;
+          }
+        }
+      }
+
+      applyTransform();
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
 
+    const handleWindowPointerEnd = () => {
+      isDraggingRef.current = false;
+      capturedPointerIdRef.current = null;
+    };
+
+    window.addEventListener("pointerup", handleWindowPointerEnd);
+    window.addEventListener("pointercancel", handleWindowPointerEnd);
+
     return () => {
       window.cancelAnimationFrame(rafId);
+      window.removeEventListener("pointerup", handleWindowPointerEnd);
+      window.removeEventListener("pointercancel", handleWindowPointerEnd);
+      applyTransformRef.current = null;
       spinEl.replaceChildren();
     };
   }, [artworksKey, router]);
+
+  const handlePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      startXRef.current = e.clientX;
+      lastXRef.current = e.clientX;
+      isDraggingRef.current = true;
+      hasDraggedRef.current = false;
+      velocityRef.current = 0;
+      capturedPointerIdRef.current = null;
+    },
+    []
+  );
+
+  const handlePointerMove = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDraggingRef.current) return;
+
+      const dx = e.clientX - lastXRef.current;
+      lastXRef.current = e.clientX;
+
+      if (Math.abs(e.clientX - startXRef.current) > DRAG_THRESHOLD_PX) {
+        if (!hasDraggedRef.current) {
+          hasDraggedRef.current = true;
+          if (
+            capturedPointerIdRef.current === null &&
+            typeof e.currentTarget.setPointerCapture === "function"
+          ) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              capturedPointerIdRef.current = e.pointerId;
+            } catch {
+              // Ignora em eventos sintéticos sem pointerId ativo
+            }
+          }
+        }
+      }
+
+      const delta = dx * DRAG_SENSITIVITY;
+      angleRef.current += delta;
+      velocityRef.current = delta;
+      applyTransformRef.current?.();
+    },
+    []
+  );
+
+  const handlePointerEnd = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (
+        capturedPointerIdRef.current !== null &&
+        typeof e.currentTarget.releasePointerCapture === "function"
+      ) {
+        try {
+          e.currentTarget.releasePointerCapture(capturedPointerIdRef.current);
+        } catch {
+          // Ignora se o ponteiro já foi liberado
+        }
+      }
+      capturedPointerIdRef.current = null;
+      isDraggingRef.current = false;
+    },
+    []
+  );
+
+  const handlePointerEnter = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse") {
+        isHoveringRef.current = true;
+      }
+    },
+    []
+  );
+
+  const handlePointerLeave = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse") {
+        isHoveringRef.current = false;
+      }
+    },
+    []
+  );
+
+  const handleSceneClickCapture = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (hasDraggedRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    []
+  );
+
+  const handleImpulsePrev = React.useCallback(() => {
+    velocityRef.current -= STEP_IMPULSE;
+  }, []);
+
+  const handleImpulseNext = React.useCallback(() => {
+    velocityRef.current += STEP_IMPULSE;
+  }, []);
 
   const newsreaderStyle: React.CSSProperties = {
     fontFamily:
@@ -363,6 +514,10 @@ export function OrbitHero({
           perspective: 1150px;
           perspective-origin: 50% 48%;
           transform-style: preserve-3d;
+          pointer-events: auto;
+          touch-action: pan-y;
+          user-select: none;
+          -webkit-user-select: none;
         }
         .iskra-world {
           position: absolute;
@@ -421,7 +576,8 @@ export function OrbitHero({
           transform-style: preserve-3d;
           cursor: pointer;
         }
-        .iskra-pnl.bk {
+        .iskra-pnl.bk,
+        .iskra-pnl.bk .iskra-st {
           pointer-events: none;
           cursor: default;
         }
@@ -523,11 +679,19 @@ export function OrbitHero({
         ))}
       </ul>
 
-      {/* Cena 3D única (Desktop + Mobile): apenas a obra central e o anel girando em volta dela */}
+      {/* Cena 3D interativa (Desktop + Mobile): arraste com inércia + pausa no hover */}
       <div
         ref={sceneContainerRef}
         data-testid="orbit-hero-scene"
-        className="iskra-scene mx-auto mt-6 h-[350px] max-w-6xl sm:h-[380px] md:mt-8 md:h-[470px]"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+        onClickCapture={handleSceneClickCapture}
+        onDragStart={(e) => e.preventDefault()}
+        className="iskra-scene pointer-events-auto mx-auto mt-6 h-[350px] max-w-6xl cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[380px] md:mt-8 md:h-[470px]"
       >
         {/* Halo sutil de fundo */}
         <div
@@ -546,6 +710,7 @@ export function OrbitHero({
             <img
               src={safeHeroSrc}
               alt={heroImageAlt}
+              draggable={false}
               className="artwork-surface h-full w-full object-cover object-center"
             />
             <div
@@ -558,13 +723,36 @@ export function OrbitHero({
             />
           </div>
 
-          {/* Anel 3D inclinado em perspectiva girando continuamente */}
+          {/* Anel 3D inclinado em perspectiva com física de arraste e inércia */}
           <div className="iskra-ringwrap">
             <div className="iskra-orb">
               <div ref={spinRef} className="iskra-spin" />
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Controles discretos para impulsionar a órbita para trás ou para frente */}
+      <div
+        className="relative z-20 mt-2 flex items-center justify-center gap-3"
+        aria-label="Controles da órbita"
+      >
+        <button
+          type="button"
+          onClick={handleImpulsePrev}
+          aria-label="Girar órbita para trás"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff4d2e]"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={handleImpulseNext}
+          aria-label="Girar órbita para frente"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff4d2e]"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </section>
   );

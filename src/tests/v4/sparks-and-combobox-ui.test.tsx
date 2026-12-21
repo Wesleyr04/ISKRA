@@ -12,12 +12,17 @@ import {
   SEED_NEIGHBORHOODS,
 } from "@/repositories/memory/in-memory-circulation.repository";
 
+const routerPushMock = vi.fn();
+const routerReplaceMock = vi.fn();
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: routerPushMock, replace: routerReplaceMock }),
 }));
 
 describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordenação e contraste mobile", () => {
   afterEach(() => {
+    routerPushMock.mockReset();
+    routerReplaceMock.mockReset();
     vi.restoreAllMocks();
   });
 
@@ -261,5 +266,117 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
       ".iskra-tile-img"
     ) as HTMLImageElement;
     expect(firstTileImg?.src).toBe(sampleCovers[0]);
+
+    // Cena 3D habilita ponteiro, touch-action: pan-y, select-none e cursor de arraste
+    const scene = screen.getByTestId("orbit-hero-scene");
+    expect(scene).toHaveClass(
+      "pointer-events-auto",
+      "touch-pan-y",
+      "select-none",
+      "cursor-grab"
+    );
+
+    // Controles discretos de impulso existem abaixo da cena
+    expect(
+      screen.getByRole("button", { name: "Girar órbita para trás" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Girar órbita para frente" })
+    ).toBeInTheDocument();
+  });
+
+  it("OrbitHero suporta arraste com proteção contra clique acidental (> 6px), clique simples (< 6px), hover pause e botões de impulso", () => {
+    const rafBox: { current: FrameRequestCallback | null } = { current: null };
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafBox.current = cb;
+      return 1;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const { container } = render(<OrbitHero />);
+    const scene = screen.getByTestId("orbit-hero-scene");
+    const spinEl = container.querySelector(".iskra-spin") as HTMLElement;
+    const obrasPanel = container.querySelector(
+      '[data-slot-id="obras"]'
+    ) as HTMLElement;
+    const dominioPanel = container.querySelector(
+      '[data-slot-id="dominio"]'
+    ) as HTMLElement;
+
+    const parseRotateY = (transform: string): number =>
+      Number(transform.match(/rotateY\(([-\d.]+)deg\)/)?.[1] ?? "NaN");
+
+    // Ângulo inicial = 0deg: Obras está na frente (sem .bk) e Domínio (phi=180°) atrás (.bk)
+    expect(parseRotateY(spinEl.style.transform)).toBe(0);
+    expect(obrasPanel.classList.contains("bk")).toBe(false);
+    expect(dominioPanel.classList.contains("bk")).toBe(true);
+
+    // Clique em painel de trás (.bk) não navega
+    fireEvent.click(dominioPanel);
+    expect(routerPushMock).not.toHaveBeenCalled();
+
+    // Toque/clique simples (deslocamento < 6px) navega normalmente para /obras
+    fireEvent.pointerDown(scene, { clientX: 200, pointerType: "mouse", button: 0 });
+    fireEvent.pointerMove(scene, { clientX: 203, pointerType: "mouse" });
+    fireEvent.pointerUp(scene, { clientX: 203, pointerType: "mouse" });
+    fireEvent.click(obrasPanel);
+    expect(routerPushMock).toHaveBeenCalledTimes(1);
+    expect(routerPushMock).toHaveBeenCalledWith("/obras");
+
+    routerPushMock.mockClear();
+
+    // Arraste (> 6px) gira a órbita (dx * 0.35) e bloqueia clique acidental no card
+    fireEvent.pointerDown(scene, { clientX: 200, pointerType: "touch" });
+    fireEvent.pointerMove(scene, { clientX: 240, pointerType: "touch" });
+    fireEvent.pointerUp(scene, { clientX: 240, pointerType: "touch" });
+    fireEvent.click(obrasPanel);
+    expect(routerPushMock).not.toHaveBeenCalled();
+
+    // Inércia continua girando ao soltar no próximo frame e desacelera (0.93)
+    const angleAfterDrag = parseRotateY(spinEl.style.transform);
+    expect(angleAfterDrag).toBeGreaterThan(10);
+    rafBox.current?.(performance.now() + 16);
+    const angleAfterInertia = parseRotateY(spinEl.style.transform);
+    expect(angleAfterInertia).toBeGreaterThan(angleAfterDrag);
+
+    // Hover com mouse pausa giro automático quando a velocidade zera
+    fireEvent.pointerDown(scene, { clientX: 100, pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(scene, { clientX: 100, pointerType: "mouse" });
+    const enterEvent = new MouseEvent("pointerover", { bubbles: true });
+    Object.defineProperty(enterEvent, "pointerType", { value: "mouse" });
+    fireEvent(scene, enterEvent);
+    const pausedAngle = parseRotateY(spinEl.style.transform);
+    rafBox.current?.(performance.now() + 40);
+    expect(parseRotateY(spinEl.style.transform)).toBe(pausedAngle);
+
+    // Botão discreto de impulso para frente (+= 4.5) vence a pausa com inércia suave
+    fireEvent.click(
+      screen.getByRole("button", { name: "Girar órbita para frente" })
+    );
+    rafBox.current?.(performance.now() + 56);
+    const angleAfterNextImpulse = parseRotateY(spinEl.style.transform);
+    expect(angleAfterNextImpulse).toBeCloseTo(pausedAngle + 4.5, 1);
+
+    // Botão discreto de impulso para trás (-= 4.5) inverte a direção
+    fireEvent.click(
+      screen.getByRole("button", { name: "Girar órbita para trás" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Girar órbita para trás" })
+    );
+    rafBox.current?.(performance.now() + 72);
+    const angleAfterPrevImpulse = parseRotateY(spinEl.style.transform);
+    expect(angleAfterPrevImpulse).toBeLessThan(angleAfterNextImpulse);
+
+    // Ao sair o mouse, giro automático retoma após zerar inércia
+    const leaveEvent = new MouseEvent("pointerout", { bubbles: true });
+    Object.defineProperty(leaveEvent, "pointerType", { value: "mouse" });
+    fireEvent(scene, leaveEvent);
+    fireEvent.pointerDown(scene, { clientX: 100, pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(scene, { clientX: 100, pointerType: "mouse" });
+    const beforeResume = parseRotateY(spinEl.style.transform);
+    rafBox.current?.(performance.now() + 120);
+    const afterResume = parseRotateY(spinEl.style.transform);
+    expect(afterResume).toBeGreaterThan(beforeResume);
   });
 });
