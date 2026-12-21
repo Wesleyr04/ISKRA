@@ -12,6 +12,10 @@ import {
   SEED_NEIGHBORHOODS,
 } from "@/repositories/memory/in-memory-circulation.repository";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordenação e contraste mobile", () => {
   afterEach(() => {
     vi.restoreAllMocks();
