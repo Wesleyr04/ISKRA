@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IskraLogo } from "@/components/brand";
 import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
 import { IskraSparkControl } from "@/components/circulation/IskraSparkControl";
+import { HomeDiarioCarousel } from "@/components/home/HomeDiarioCarousel";
 import { CityCombobox } from "@/components/ui/CityCombobox";
 import {
   PREVIEW_PUBLIC_ARTWORKS,
@@ -180,5 +181,33 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     const word = screen.getByText("ISKRA");
     expect(word).toHaveClass("text-[#F5F5F7]");
     expect(word).not.toHaveClass("text-paper");
+  });
+
+  it("HomeDiarioCarousel renderiza slides 100% largura no mobile com setas clicáveis e micro-indicadores", () => {
+    const scrollToMock = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollToMock;
+
+    render(<HomeDiarioCarousel posts={[]} />);
+
+    const printsCard = screen.getByRole("article", {
+      name: "Prints disponíveis",
+    });
+    expect(printsCard).toHaveClass("w-full", "shrink-0", "snap-center");
+    expect(
+      screen.getByRole("link", { name: "Ver prints à venda →" })
+    ).toHaveAttribute("href", "/prints");
+
+    // No slide 0, seta esquerda não aparece e seta direita avança para o slide 1
+    expect(
+      screen.queryByRole("button", { name: "Bloco anterior do diário" })
+    ).not.toBeInTheDocument();
+    const nextBtn = screen.getByRole("button", {
+      name: "Próximo bloco do diário",
+    });
+    fireEvent.click(nextBtn);
+    expect(scrollToMock).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: "Bloco anterior do diário" })
+    ).toBeInTheDocument();
   });
 });
