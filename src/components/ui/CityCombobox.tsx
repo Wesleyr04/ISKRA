@@ -21,6 +21,7 @@ export interface CityComboboxProps {
   disabled?: boolean;
   required?: boolean;
   className?: string;
+  inputClassName?: string;
 }
 
 export function normalizeCitySearchText(raw: string): string {
@@ -41,6 +42,7 @@ export function CityCombobox({
   disabled = false,
   required = false,
   className,
+  inputClassName,
 }: CityComboboxProps) {
   const listboxId = React.useId();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -204,6 +206,7 @@ export function CityCombobox({
           className={cn(
             // Fonte >= 16px (`text-base`) no mobile evita auto-zoom no Safari iOS
             "w-full rounded-lg border border-white/15 bg-[#09090B] py-2 pr-14 pl-8 text-base sm:text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/75 focus:border-white focus:outline-none",
+            inputClassName,
             disabled &&
               "cursor-not-allowed border-white/10 text-[#8E8E93] opacity-70"
           )}

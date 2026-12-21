@@ -4,27 +4,142 @@ import { connection } from "next/server";
 import { ArrowRight, Flame, MapPin, Play } from "lucide-react";
 import { SiteShell } from "@/components/layout";
 import { listPublicArtworks } from "@/services/circulation.service";
+import { listDiarioPosts } from "@/services/diario.service";
 
-const FEED_ITEMS = [
-  {
-    id: "1",
-    tipo: "VIDEO",
-    titulo: "Colagem no asfalto: registro de processo na região central",
-    autor: "KORA",
-    resumo:
-      "Bastidores da impressão em papel jornal e aplicação dos QR Codes em pontos de passagem.",
-    duracao: "01:42",
-  },
-  {
-    id: "2",
-    tipo: "TEXTO",
-    titulo: "Por que a rua ainda precisa de silêncio e espaço vazio",
-    autor: "NILO",
-    resumo:
-      "Uma nota rápida sobre excesso de informação visual e o papel de intervenções que deixam o olho respirar.",
-    duracao: "3 min",
-  },
-] as const;
+function formatShortDate(iso: string): string {
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return "";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(parsed));
+}
+
+async function HomeDiarioSection() {
+  await connection();
+  const { posts } = await listDiarioPosts(2);
+
+  if (posts.length === 0) {
+    return (
+      <div className="flex flex-col justify-between gap-6 border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center md:p-8">
+        <div className="space-y-1.5">
+          <p className="text-base font-light text-white md:text-lg">
+            Nenhum registro no diário ainda.
+          </p>
+          <p className="max-w-lg text-xs leading-relaxed text-white/55 md:text-sm">
+            Registros de processo, vídeos e notas editoriais publicados no
+            arquivo aparecerão automaticamente aqui.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <Link
+            href="/enviar"
+            className="inline-flex items-center gap-2 border border-white/20 px-4 py-2.5 text-[11px] uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+          >
+            <span>Publicar obra</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/obras"
+            className="inline-flex items-center gap-1.5 px-2 py-2 text-[11px] uppercase tracking-widest text-white/60 transition hover:text-white"
+          >
+            <span>Explorar obras</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const [featured, secondary] = posts;
+
+  return (
+    <div className="grid gap-6 md:grid-cols-12 md:gap-8">
+      <article
+        className={
+          secondary
+            ? "group flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-7 md:p-8"
+            : "group flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-12 md:p-8"
+        }
+      >
+        <div>
+          {featured.tipo === "VIDEO" ? (
+            <div className="relative mb-6 flex aspect-video w-full items-center justify-center overflow-hidden border border-white/10 bg-black/50">
+              {featured.midia_url ? (
+                <video
+                  src={featured.midia_url}
+                  controls
+                  preload="metadata"
+                  playsInline
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/30 text-white transition group-hover:scale-105 group-hover:border-[#ff4d2e] group-hover:text-[#ff4d2e]">
+                  <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+                </span>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-widest text-white/50">
+            <span className="text-[#ff4d2e]">{featured.tipo}</span>
+            <span>•</span>
+            <span>{featured.autor}</span>
+            {featured.created_at ? (
+              <>
+                <span>•</span>
+                <span>{formatShortDate(featured.created_at)}</span>
+              </>
+            ) : null}
+          </div>
+          <h3 className="mt-3 text-xl font-light leading-snug text-white md:text-2xl">
+            {featured.titulo}
+          </h3>
+          {featured.resumo ? (
+            <p className="mt-3 text-sm leading-relaxed text-white/60">
+              {featured.resumo}
+            </p>
+          ) : null}
+        </div>
+      </article>
+
+      {secondary ? (
+        <article className="flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-5 md:p-8">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-widest text-white/50">
+              <span className="text-white/80">{secondary.tipo}</span>
+              <span>•</span>
+              <span>{secondary.autor}</span>
+              {secondary.created_at ? (
+                <>
+                  <span>•</span>
+                  <span>{formatShortDate(secondary.created_at)}</span>
+                </>
+              ) : null}
+            </div>
+            <h3 className="mt-4 text-xl font-light leading-snug text-white md:text-2xl">
+              {secondary.titulo}
+            </h3>
+            {secondary.resumo ? (
+              <p className="mt-3 text-sm leading-relaxed text-white/60">
+                {secondary.resumo}
+              </p>
+            ) : null}
+          </div>
+
+          <Link
+            href="/explorar"
+            className="mt-8 inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#ff4d2e] hover:underline"
+          >
+            <span>Explorar arquivo</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </article>
+      ) : null}
+    </div>
+  );
+}
 
 async function HomeLiveArtworksSection() {
   await connection();
@@ -52,7 +167,7 @@ async function HomeLiveArtworksSection() {
   }
 
   return (
-    <div className="-mx-5 flex gap-5 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0">
+    <div className="-mx-5 flex gap-4 overflow-x-auto snap-x snap-mandatory px-5 pb-4 md:mx-0 md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
       {artworks.map((obra) => {
         const cover = obra.images[0];
         const totalSparks = obra.sparks?.total_sparks ?? 0;
@@ -61,15 +176,15 @@ async function HomeLiveArtworksSection() {
           <Link
             key={obra.id}
             href={`/obra/${obra.slug}`}
-            className="group min-w-[240px] flex-shrink-0 border border-white/10 bg-white/[0.02] p-4 transition hover:border-white/30 md:min-w-0"
+            className="group w-[248px] min-w-[240px] max-w-[260px] flex-shrink-0 snap-start border border-white/10 bg-white/[0.02] p-3.5 transition hover:border-white/30 md:w-auto md:min-w-0 md:max-w-none"
           >
-            <div className="mb-4 aspect-[4/5] w-full overflow-hidden bg-white/5">
+            <div className="relative mb-3.5 aspect-[4/5] w-full overflow-hidden bg-white/5">
               {cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={cover.url}
                   alt={obra.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               ) : null}
             </div>
@@ -105,7 +220,7 @@ export default function HomePage() {
     <SiteShell>
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         {/* 1. HERO EDITORIAL — Muito respiro, zero poluição */}
-        <section className="py-16 md:py-28">
+        <section className="py-12 md:py-24">
           <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-[#ff4d2e]">
             Arquivo vivo · Edição atual
           </p>
@@ -137,9 +252,9 @@ export default function HomePage() {
 
         <hr className="border-white/10" />
 
-        {/* 2. FEED EDITORIAL — Espaço para vídeos, ensaios e bastidores */}
-        <section className="py-14 md:py-20">
-          <div className="mb-10 flex items-end justify-between">
+        {/* 2. DIÁRIO / FEED — Conectado ao Supabase real, com estado vazio editorial sem mocks */}
+        <section className="py-12 md:py-20">
+          <div className="mb-8 flex items-end justify-between md:mb-10">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">
                 Diário / Feed
@@ -156,65 +271,20 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid gap-8 md:grid-cols-12">
-            {/* Card Destaque (maior) */}
-            <article className="group flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-7 md:p-8">
-              <div>
-                <div className="mb-8 flex aspect-video w-full items-center justify-center border border-white/10 bg-black/50">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/30 text-white transition group-hover:scale-105 group-hover:border-[#ff4d2e] group-hover:text-[#ff4d2e]">
-                    <Play className="h-5 w-5 fill-current" aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-white/50">
-                  <span className="text-[#ff4d2e]">{FEED_ITEMS[0].tipo}</span>
-                  <span>•</span>
-                  <span>{FEED_ITEMS[0].autor}</span>
-                  <span>•</span>
-                  <span>{FEED_ITEMS[0].duracao}</span>
-                </div>
-                <h3 className="mt-3 text-xl font-light leading-snug text-white md:text-2xl">
-                  {FEED_ITEMS[0].titulo}
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/60">
-                  {FEED_ITEMS[0].resumo}
-                </p>
-              </div>
-            </article>
-
-            {/* Card Lateral (texto / ensaio) */}
-            <article className="flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-5 md:p-8">
-              <div>
-                <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-white/50">
-                  <span className="text-white/80">{FEED_ITEMS[1].tipo}</span>
-                  <span>•</span>
-                  <span>{FEED_ITEMS[1].autor}</span>
-                  <span>•</span>
-                  <span>{FEED_ITEMS[1].duracao}</span>
-                </div>
-                <h3 className="mt-5 text-2xl font-light leading-snug text-white">
-                  {FEED_ITEMS[1].titulo}
-                </h3>
-                <p className="mt-4 text-sm leading-relaxed text-white/60">
-                  {FEED_ITEMS[1].resumo}
-                </p>
-              </div>
-
-              <Link
-                href="/explorar"
-                className="mt-10 inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#ff4d2e] hover:underline"
-              >
-                <span>Ler nota completa</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </article>
-          </div>
+          <React.Suspense
+            fallback={
+              <div className="h-32 animate-pulse border border-white/10 bg-white/[0.02]" />
+            }
+          >
+            <HomeDiarioSection />
+          </React.Suspense>
         </section>
 
         <hr className="border-white/10" />
 
-        {/* 3. OBRAS EM CIRCULAÇÃO — Carrossel horizontal conectado ao Supabase real */}
-        <section className="py-14 md:py-20">
-          <div className="mb-10 flex items-end justify-between">
+        {/* 3. OBRAS EM CIRCULAÇÃO — Carrossel horizontal 4:5 conectado ao Supabase real */}
+        <section className="py-12 md:py-20">
+          <div className="mb-8 flex items-end justify-between md:mb-10">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">
                 Galeria
@@ -250,7 +320,7 @@ export default function HomePage() {
         <hr className="border-white/10" />
 
         {/* 4. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
-        <section className="py-14 md:py-20">
+        <section className="py-12 md:py-20">
           <div className="flex flex-col justify-between gap-8 border border-white/10 bg-white/[0.02] p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-lg">
               <div className="mb-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff4d2e]">

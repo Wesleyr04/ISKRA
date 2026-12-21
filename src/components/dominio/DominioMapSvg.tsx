@@ -121,9 +121,10 @@ export function DominioMapSvg({
 
       <svg
         viewBox={mapDef.viewBox}
+        preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={mapDef.title}
-        className="mx-auto h-auto max-h-[520px] w-full select-none"
+        className="mx-auto h-auto max-h-[500px] w-full select-none"
       >
         {mapDef.regions.map((pathDef) => {
           const summary = regionBySvgId.get(pathDef.id);
@@ -168,7 +169,12 @@ export function DominioMapSvg({
             stroke = "#FFFFFF";
           }
 
-          const showInlineLabel = !isDenseMap || isSelected;
+          const isNationalBrMap = mapDef.key === "br";
+          const showInlineLabel =
+            isNationalBrMap || !isDenseMap || isSelected;
+          const isCompactUf =
+            isNationalBrMap &&
+            ["DF", "SE", "AL", "RN", "PB", "ES", "RJ"].includes(pathDef.code);
 
           return (
             <g
@@ -223,7 +229,11 @@ export function DominioMapSvg({
                   y={pathDef.cy}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  className="pointer-events-none fill-[#F5F5F7] font-mono text-[10px] font-medium"
+                  className={
+                    isCompactUf
+                      ? "pointer-events-none fill-[#F5F5F7] font-mono text-[7.5px] font-medium"
+                      : "pointer-events-none fill-[#F5F5F7] font-mono text-[9.5px] font-medium"
+                  }
                   style={{
                     opacity:
                       mode === "fog_of_war"
@@ -232,17 +242,17 @@ export function DominioMapSvg({
                           : 0.45
                         : summary?.leader || hasDetailedCoverage
                           ? 1
-                          : 0.7,
+                          : 0.72,
                   }}
                 >
                   {pathDef.code.length <= 2 ? pathDef.code : pathDef.label}
                 </text>
               ) : null}
-              {hasDetailedCoverage && !isDenseMap ? (
+              {hasDetailedCoverage && isNationalBrMap ? (
                 <circle
-                  cx={pathDef.cx + 15}
-                  cy={pathDef.cy - 9}
-                  r={3}
+                  cx={pathDef.cx + 13}
+                  cy={pathDef.cy - 7}
+                  r={2.8}
                   fill="#D0BD65"
                   aria-hidden="true"
                   className="pointer-events-none"

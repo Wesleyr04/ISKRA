@@ -104,26 +104,26 @@ export function CirculationHomeClient({
   }, [artworks, stateFilter, cityFilter, neighborhoodFilter, sortMode]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8 md:py-14 space-y-10">
-      {/* Abertura da listagem completa de obras */}
-      <section className="flex flex-col gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl space-y-3">
-          <p className="font-mono text-[11px] tracking-[0.22em] text-[#ff4d2e] uppercase">
-            Circulação Artística Físico-Digital · Brasil
+    <div className="mx-auto w-full max-w-6xl px-5 py-6 md:px-8 md:py-12 space-y-5 md:space-y-8">
+      {/* Abertura compacta para manter a 1ª linha de obras acima da dobra no mobile */}
+      <section className="flex flex-col gap-3 border-b border-white/10 pb-5 md:flex-row md:items-end md:justify-between md:pb-7">
+        <div className="max-w-2xl space-y-1.5 md:space-y-2.5">
+          <p className="font-mono text-[10px] tracking-[0.22em] text-[#ff4d2e] uppercase md:text-[11px]">
+            Circulação Artística · Brasil
           </p>
-          <h1 className="text-3xl font-light leading-[1.1] tracking-tight text-white sm:text-5xl">
-            Obras em passagem, vulgos em circulação
+          <h1 className="text-2xl font-light leading-[1.12] tracking-tight text-white sm:text-4xl">
+            Obras em circulação
           </h1>
-          <p className="text-sm leading-relaxed text-white/60 sm:text-base">
+          <p className="hidden text-sm leading-relaxed text-white/60 sm:block">
             Filtre por estado, cidade e bairro ou ordene pelas obras com mais
             faíscas acumuladas via QR Code.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="hidden md:flex md:items-center md:gap-3">
           <Link
             href="/enviar"
-            className="inline-flex items-center gap-2 bg-white px-5 py-3 text-xs font-medium tracking-widest text-black uppercase transition hover:bg-[#ff4d2e] hover:text-white"
+            className="inline-flex items-center gap-2 bg-white px-5 py-2.5 text-xs font-medium tracking-widest text-black uppercase transition hover:bg-[#ff4d2e] hover:text-white"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>Publicar obra</span>
@@ -132,18 +132,18 @@ export function CirculationHomeClient({
       </section>
 
       {source === "preview" ? (
-        <div className="rounded-xl border border-white/10 bg-[#111113] px-4 py-2.5 font-mono text-[11px] text-[#8E8E93]">
+        <div className="rounded-sm border border-white/10 bg-white/[0.03] px-3.5 py-2 font-mono text-[11px] text-[#8E8E93]">
           Prévia local ativa (Supabase ainda não conectado em{" "}
           <code className="text-[#F5F5F7]">.env.local</code>).
         </div>
       ) : null}
 
-      {/* Filtros territoriais enxutos (Estado -> Cidade pesquisável -> Bairro) + Ordenação */}
+      {/* Filtros compactos em grid 2x2 no mobile e barra linear no desktop */}
       <section
         aria-label="Filtrar obras por território"
-        className="flex flex-wrap items-center justify-between gap-3"
+        className="space-y-2"
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
           <select
             aria-label="Filtrar por estado"
             value={stateFilter}
@@ -152,11 +152,13 @@ export function CirculationHomeClient({
               setCityFilter("");
               setNeighborhoodFilter("");
             }}
-            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+            className="h-10 w-full rounded-sm border border-white/10 bg-white/[0.03] px-2.5 font-mono text-xs text-[#f4f1ea] focus:border-white/40 focus:outline-none md:w-auto md:min-w-[155px]"
           >
-            <option value="">Todos os estados</option>
+            <option value="" className="bg-[#0c0c0c]">
+              Todos os estados
+            </option>
             {availableStates.map((uf) => (
-              <option key={uf} value={uf}>
+              <option key={uf} value={uf} className="bg-[#0c0c0c]">
                 {uf}
               </option>
             ))}
@@ -176,7 +178,8 @@ export function CirculationHomeClient({
               value: c.city_slug,
               label: c.city_name,
             }))}
-            className="w-56"
+            className="w-full md:w-56"
+            inputClassName="h-10 rounded-sm border-white/10 bg-white/[0.03] py-0 font-mono text-base sm:text-xs text-[#f4f1ea] focus:border-white/40"
           />
 
           <select
@@ -184,17 +187,39 @@ export function CirculationHomeClient({
             disabled={!cityFilter}
             value={neighborhoodFilter}
             onChange={(e) => setNeighborhoodFilter(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
+            className="h-10 w-full rounded-sm border border-white/10 bg-white/[0.03] px-2.5 font-mono text-xs text-[#f4f1ea] disabled:cursor-not-allowed disabled:text-[#8E8E93] disabled:opacity-60 focus:border-white/40 focus:outline-none md:w-auto md:min-w-[160px]"
           >
-            <option value="">Todos os bairros</option>
+            <option value="" className="bg-[#0c0c0c]">
+              Todos os bairros
+            </option>
             {availableNeighborhoods.map((nb) => (
-              <option key={nb.id} value={nb.slug}>
+              <option key={nb.id} value={nb.slug} className="bg-[#0c0c0c]">
                 {nb.name}
               </option>
             ))}
           </select>
 
-          {stateFilter || cityFilter || neighborhoodFilter ? (
+          <select
+            id="home-sort-mode"
+            aria-label="Ordenar obras"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as HomeSortMode)}
+            className="h-10 w-full rounded-sm border border-white/10 bg-white/[0.03] px-2.5 font-mono text-xs text-[#f4f1ea] focus:border-white/40 focus:outline-none md:ml-auto md:w-auto md:min-w-[155px]"
+          >
+            <option value="recent" className="bg-[#0c0c0c]">
+              Ordenar: Recentes
+            </option>
+            <option value="most_sparks" className="bg-[#0c0c0c]">
+              Ordenar: Mais faíscas
+            </option>
+            <option value="trending" className="bg-[#0c0c0c]">
+              Ordenar: Em alta
+            </option>
+          </select>
+        </div>
+
+        {stateFilter || cityFilter || neighborhoodFilter ? (
+          <div className="flex justify-end md:justify-start">
             <button
               type="button"
               onClick={() => {
@@ -202,32 +227,12 @@ export function CirculationHomeClient({
                 setCityFilter("");
                 setNeighborhoodFilter("");
               }}
-              className="font-mono text-[11px] text-[#8E8E93] underline underline-offset-4 hover:text-[#F5F5F7] cursor-pointer"
+              className="font-mono text-[11px] text-white/60 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
             >
               Limpar filtros
             </button>
-          ) : null}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="home-sort-mode"
-            className="font-mono text-[11px] text-[#8E8E93]"
-          >
-            Ordenar:
-          </label>
-          <select
-            id="home-sort-mode"
-            aria-label="Ordenar obras"
-            value={sortMode}
-            onChange={(e) => setSortMode(e.target.value as HomeSortMode)}
-            className="rounded-lg border border-white/15 bg-[#111113] px-3 py-2 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
-          >
-            <option value="recent">Mais recentes</option>
-            <option value="most_sparks">Mais faíscas</option>
-            <option value="trending">Em alta</option>
-          </select>
-        </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Grade de obras publicadas */}
@@ -264,14 +269,14 @@ export function CirculationHomeClient({
               >
                 <Link
                   href={`/obra/${artwork.slug}`}
-                  className="relative block aspect-[4/5] overflow-hidden bg-black"
+                  className="relative block aspect-[4/5] w-full overflow-hidden bg-black"
                 >
                   {cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={cover.url}
                       alt={artwork.title}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                     />
                   ) : null}
                   {artwork.audio ? (
