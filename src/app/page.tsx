@@ -16,127 +16,150 @@ function formatShortDate(iso: string): string {
   }).format(new Date(parsed));
 }
 
+const DIARIO_CARD_BASE_CLASS =
+  "flex w-[285px] min-w-[270px] max-w-[300px] flex-shrink-0 snap-start flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:w-auto md:min-w-0 md:max-w-none md:p-7";
+
+function PrintsHighlightCard() {
+  return (
+    <article
+      aria-label="Prints disponíveis"
+      className={DIARIO_CARD_BASE_CLASS}
+    >
+      <div className="space-y-3">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#ff4d2e]">
+          Acervo impresso
+        </p>
+        <h3 className="font-serif text-3xl font-normal leading-tight tracking-tight text-white">
+          Prints disponíveis
+        </h3>
+        <p className="text-sm leading-relaxed text-white/65">
+          Obras selecionadas do acervo — de origem física ou digital —
+          disponíveis em formato impresso.
+        </p>
+      </div>
+
+      <div className="mt-8 pt-4 border-t border-white/[0.08]">
+        <Link
+          href="/prints"
+          className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-white transition hover:text-[#ff4d2e]"
+        >
+          <span>Ver prints à venda →</span>
+        </Link>
+      </div>
+    </article>
+  );
+}
+
 async function HomeDiarioSection() {
   await connection();
   const { posts } = await listDiarioPosts(2);
 
-  if (posts.length === 0) {
-    return (
-      <div className="flex flex-col justify-between gap-6 border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center md:p-8">
-        <div className="space-y-1.5">
-          <p className="text-base font-light text-white md:text-lg">
-            Nenhum registro no diário ainda.
-          </p>
-          <p className="max-w-lg text-xs leading-relaxed text-white/55 md:text-sm">
-            Registros de processo, vídeos e notas editoriais publicados no
-            arquivo aparecerão automaticamente aqui.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <Link
-            href="/enviar"
-            className="inline-flex items-center gap-2 border border-white/20 px-4 py-2.5 text-[11px] uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
-          >
-            <span>Publicar obra</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/obras"
-            className="inline-flex items-center gap-1.5 px-2 py-2 text-[11px] uppercase tracking-widest text-white/60 transition hover:text-white"
-          >
-            <span>Explorar obras</span>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const [featured, secondary] = posts;
-
   return (
-    <div className="grid gap-6 md:grid-cols-12 md:gap-8">
-      <article
-        className={
-          secondary
-            ? "group flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-7 md:p-8"
-            : "group flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-12 md:p-8"
-        }
-      >
-        <div>
-          {featured.tipo === "VIDEO" ? (
-            <div className="relative mb-6 flex aspect-video w-full items-center justify-center overflow-hidden border border-white/10 bg-black/50">
-              {featured.midia_url ? (
-                <video
-                  src={featured.midia_url}
-                  controls
-                  preload="metadata"
-                  playsInline
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/30 text-white transition group-hover:scale-105 group-hover:border-[#ff4d2e] group-hover:text-[#ff4d2e]">
-                  <Play className="h-5 w-5 fill-current" aria-hidden="true" />
-                </span>
-              )}
-            </div>
-          ) : null}
+    <div className="-mx-5 flex gap-4 overflow-x-auto snap-x snap-mandatory px-5 pb-4 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
+      <PrintsHighlightCard />
 
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-widest text-white/50">
-            <span className="text-[#ff4d2e]">{featured.tipo}</span>
-            <span>•</span>
-            <span>{featured.autor}</span>
-            {featured.created_at ? (
-              <>
-                <span>•</span>
-                <span>{formatShortDate(featured.created_at)}</span>
-              </>
-            ) : null}
-          </div>
-          <h3 className="mt-3 text-xl font-light leading-snug text-white md:text-2xl">
-            {featured.titulo}
-          </h3>
-          {featured.resumo ? (
-            <p className="mt-3 text-sm leading-relaxed text-white/60">
-              {featured.resumo}
+      {posts.length === 0 ? (
+        <article className={`${DIARIO_CARD_BASE_CLASS} md:col-span-2`}>
+          <div className="space-y-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">
+              Diário editorial
             </p>
-          ) : null}
-        </div>
-      </article>
+            <h3 className="text-xl font-light leading-snug text-white md:text-2xl">
+              Nenhum registro no diário ainda.
+            </h3>
+            <p className="max-w-lg text-sm leading-relaxed text-white/55">
+              Registros de processo, vídeos e notas editoriais publicados no
+              arquivo aparecerão lado a lado neste fluxo.
+            </p>
+          </div>
 
-      {secondary ? (
-        <article className="flex flex-col justify-between border border-white/10 bg-white/[0.02] p-6 transition hover:border-white/25 md:col-span-5 md:p-8">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-widest text-white/50">
-              <span className="text-white/80">{secondary.tipo}</span>
-              <span>•</span>
-              <span>{secondary.autor}</span>
-              {secondary.created_at ? (
-                <>
-                  <span>•</span>
-                  <span>{formatShortDate(secondary.created_at)}</span>
-                </>
+          <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-white/[0.08] pt-4">
+            <Link
+              href="/enviar"
+              className="inline-flex items-center gap-2 border border-white/20 px-4 py-2 text-[11px] uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+            >
+              <span>Publicar obra</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/obras"
+              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-white/60 transition hover:text-white"
+            >
+              <span>Explorar obras</span>
+            </Link>
+          </div>
+        </article>
+      ) : (
+        posts.map((post, idx) => (
+          <article
+            key={post.id}
+            className={`${DIARIO_CARD_BASE_CLASS}${
+              posts.length === 1 && idx === 0 ? " md:col-span-2" : ""
+            }`}
+          >
+            <div>
+              {post.tipo === "VIDEO" ? (
+                <div className="relative mb-5 flex aspect-video w-full items-center justify-center overflow-hidden border border-white/10 bg-black/50">
+                  {post.midia_url ? (
+                    <video
+                      src={post.midia_url}
+                      controls
+                      preload="metadata"
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]">
+                      <Play
+                        className="h-4 w-4 fill-current"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  )}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-white/50">
+                <span
+                  className={
+                    post.tipo === "VIDEO" ? "text-[#ff4d2e]" : "text-white/80"
+                  }
+                >
+                  {post.tipo}
+                </span>
+                <span>•</span>
+                <span>{post.autor}</span>
+                {post.created_at ? (
+                  <>
+                    <span>•</span>
+                    <span>{formatShortDate(post.created_at)}</span>
+                  </>
+                ) : null}
+              </div>
+
+              <h3 className="mt-3 text-xl font-light leading-snug text-white">
+                {post.titulo}
+              </h3>
+
+              {post.resumo ? (
+                <p className="mt-3 text-sm leading-relaxed text-white/60">
+                  {post.resumo}
+                </p>
               ) : null}
             </div>
-            <h3 className="mt-4 text-xl font-light leading-snug text-white md:text-2xl">
-              {secondary.titulo}
-            </h3>
-            {secondary.resumo ? (
-              <p className="mt-3 text-sm leading-relaxed text-white/60">
-                {secondary.resumo}
-              </p>
-            ) : null}
-          </div>
 
-          <Link
-            href="/explorar"
-            className="mt-8 inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#ff4d2e] hover:underline"
-          >
-            <span>Explorar arquivo</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </article>
-      ) : null}
+            <div className="mt-8 border-t border-white/[0.08] pt-4">
+              <Link
+                href="/explorar"
+                className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#ff4d2e] hover:underline"
+              >
+                <span>Explorar arquivo</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </article>
+        ))
+      )}
     </div>
   );
 }
@@ -334,37 +357,7 @@ export default function HomePage() {
 
         <hr className="border-white/10" />
 
-        {/* 4. PRINTS DISPONÍVEIS — Bloco editorial minimalista entre Obras e DOMÍNIO */}
-        <section
-          aria-label="Prints disponíveis"
-          className="py-12 md:py-16"
-        >
-          <div className="flex flex-col justify-between gap-6 border border-white/10 bg-white/[0.02] p-7 md:flex-row md:items-end md:p-10">
-            <div className="max-w-xl space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/45">
-                Acervo impresso
-              </p>
-              <h2 className="font-serif text-3xl font-normal tracking-tight text-white md:text-4xl">
-                Prints disponíveis
-              </h2>
-              <p className="text-sm leading-relaxed text-white/65 md:text-base">
-                Obras selecionadas do acervo — de origem física ou digital —
-                disponíveis em formato impresso.
-              </p>
-            </div>
-
-            <Link
-              href="/prints"
-              className="inline-flex shrink-0 items-center gap-2 border border-white/20 px-5 py-3 text-xs font-medium uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
-            >
-              <span>Ver prints à venda →</span>
-            </Link>
-          </div>
-        </section>
-
-        <hr className="border-white/10" />
-
-        {/* 5. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
+        {/* 4. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
         <section className="py-12 md:py-20">
           <div className="flex flex-col justify-between gap-8 border border-white/10 bg-white/[0.02] p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-lg">
