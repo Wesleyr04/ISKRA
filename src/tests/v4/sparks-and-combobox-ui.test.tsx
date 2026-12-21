@@ -216,39 +216,50 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     ).toBeInTheDocument();
   });
 
-  it("OrbitHero renderiza copy oficial ISKRA, órbita com 6 conceitos, link de Prints e sem navegação interna duplicada", () => {
-    const { container } = render(<OrbitHero />);
+  it("OrbitHero renderiza 4 rotas reais + 4 miniaturas de obras girando na órbita, sem QR Code/Vulgo nem cards laterais", () => {
+    const sampleCovers = [
+      "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-a.webp",
+      "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-b.webp",
+    ];
+    const { container } = render(<OrbitHero artworks={sampleCovers} />);
 
-    // Sem navegação interna duplicada (`<nav>` não existe dentro do OrbitHero)
+    // Sem navegação interna duplicada, sem SVG lateral e sem cards laterais fixos
     expect(container.querySelector("nav")).toBeNull();
+    expect(container.querySelector("svg.lines")).toBeNull();
+    expect(screen.queryByText(/Do asfalto para o arquivo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prints disponíveis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("QR Code")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vulgo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sem login")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rua + Digital")).not.toBeInTheDocument();
 
     // Títulos e CTAs oficiais
-    expect(screen.getAllByText("Arte que circula").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("na rua e na tela.").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Arte que circula")).toBeInTheDocument();
+    expect(screen.getByText("na rua e na tela.")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("link", { name: /Explorar obras/i })[0]
+      screen.getByRole("link", { name: /Explorar obras/i })
     ).toHaveAttribute("href", "/obras");
     expect(
-      screen.getAllByRole("link", { name: /Abrir mapa/i })[0]
+      screen.getByRole("link", { name: /Abrir mapa/i })
     ).toHaveAttribute("href", "/dominio");
 
-    // 6 conceitos curtos do ISKRA na órbita 3D (sem truncar)
+    // Apenas as 4 rotas reais no anel
     expect(screen.getByText("Acervo vivo")).toBeInTheDocument();
     expect(screen.getByText("Edições impressas")).toBeInTheDocument();
     expect(screen.getByText("Mapa mensal")).toBeInTheDocument();
     expect(screen.getByText("Vídeos e notas")).toBeInTheDocument();
-    expect(screen.getByText("Sem login")).toBeInTheDocument();
-    expect(screen.getByText("Rua + Digital")).toBeInTheDocument();
 
-    // Cards mobile em coluna única (`grid-cols-1`)
-    expect(screen.getByTestId("orbit-hero-mobile-cards")).toHaveClass(
-      "grid-cols-1"
-    );
+    // Cena 3D monta 8 painéis curvos (4 rotas + 4 tiles de obras) e aplica rotateY em .iskra-spin
+    const spinEl = container.querySelector(".iskra-spin") as HTMLElement;
+    expect(spinEl).toBeInTheDocument();
+    expect(spinEl.style.transform).toMatch(/rotateY\(/);
+    expect(container.querySelectorAll(".iskra-pnl")).toHaveLength(8);
+    expect(container.querySelectorAll(".iskra-pnl-tile")).toHaveLength(4);
 
-    // Card lateral direito clicável para /prints
-    const printsLinks = screen.getAllByRole("link", { name: /Prints/i });
-    expect(printsLinks.some((a) => a.getAttribute("href") === "/prints")).toBe(
-      true
-    );
+    // Miniaturas de obras usam as capas recebidas via prop `artworks`
+    const firstTileImg = container.querySelector(
+      ".iskra-tile-img"
+    ) as HTMLImageElement;
+    expect(firstTileImg?.src).toBe(sampleCovers[0]);
   });
 });

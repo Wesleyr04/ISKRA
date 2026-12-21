@@ -8,6 +8,16 @@ import { OrbitHero } from "@/components/ui/orbit-cards-hero";
 import { listPublicArtworks } from "@/services/circulation.service";
 import { listDiarioPosts } from "@/services/diario.service";
 
+async function HomeHeroSection() {
+  await connection();
+  const { artworks } = await listPublicArtworks({ limit: 8 });
+  const coverUrls = artworks
+    .map((obra) => obra.images[0]?.url)
+    .filter((url): url is string => typeof url === "string" && url.length > 0);
+
+  return <OrbitHero artworks={coverUrls} />;
+}
+
 async function HomeDiarioSection() {
   await connection();
   const { posts } = await listDiarioPosts(2);
@@ -106,14 +116,16 @@ async function HomeLiveArtworksSection() {
 export default function HomePage() {
   return (
     <SiteShell>
-      {/* 1. HERO ORBITAL EDITORIAL — Palco 3D no desktop, editorial nativo no mobile */}
-      <OrbitHero />
+      {/* 1. HERO ORBITAL 3D — Obra central + anel com 4 rotas reais e miniaturas de obras do Supabase */}
+      <React.Suspense fallback={<OrbitHero />}>
+        <HomeHeroSection />
+      </React.Suspense>
 
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         <hr className="border-white/10" />
 
         {/* 2. DIÁRIO / FEED — Conectado ao Supabase real, com estado vazio editorial sem mocks */}
-        <section className="py-12 md:py-20">
+        <section id="diario" className="scroll-mt-20 py-12 md:py-20">
           <div className="mb-8 flex items-end justify-between md:mb-10">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">
