@@ -221,32 +221,53 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     ).toBeInTheDocument();
   });
 
-  it("OrbitHero renderiza 4 rotas reais + 4 miniaturas de obras girando na órbita, sem QR Code/Vulgo nem cards laterais", () => {
-    const sampleCovers = [
-      "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-a.webp",
-      "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-b.webp",
+  it("OrbitHero renderiza intro contida sem CTAs redundantes, 4 rotas + Top 3 obras (7 slots), sem numeração e com fallback na fase de testes", () => {
+    const featured = [
+      {
+        id: "obra-real-1",
+        title: "Chama de Asfalto",
+        vulgo: "KORA",
+        imageUrl:
+          "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-a.webp",
+        href: "/obra/chama-de-asfalto",
+        moral: 18,
+        rank: 1 as const,
+      },
+      {
+        id: "obra-real-2",
+        title: "Silêncio no Viaduto",
+        vulgo: "NILO",
+        imageUrl:
+          "https://example.supabase.co/storage/v1/object/public/iskra-media-public/obra-b.webp",
+        href: "/obra/silencio-no-viaduto",
+        moral: 11,
+        rank: 2 as const,
+      },
     ];
-    const { container } = render(<OrbitHero artworks={sampleCovers} />);
 
-    // Sem navegação interna duplicada, sem SVG lateral e sem cards laterais fixos
+    const { container } = render(<OrbitHero featuredArtworks={featured} />);
+
+    // Sem navegação interna duplicada, sem SVG lateral, sem cards laterais fixos e sem CTAs redundantes
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector("svg.lines")).toBeNull();
     expect(screen.queryByText(/Do asfalto para o arquivo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Prints disponíveis/i)).not.toBeInTheDocument();
     expect(screen.queryByText("QR Code")).not.toBeInTheDocument();
     expect(screen.queryByText("Vulgo")).not.toBeInTheDocument();
-    expect(screen.queryByText("Sem login")).not.toBeInTheDocument();
-    expect(screen.queryByText("Rua + Digital")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Explorar obras/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Abrir mapa/i })).not.toBeInTheDocument();
 
-    // Títulos e CTAs oficiais
+    // Sem numeração visual #1 / #2 / #3 por enquanto
+    expect(screen.queryByText("#1")).not.toBeInTheDocument();
+    expect(screen.queryByText("#2")).not.toBeInTheDocument();
+    expect(screen.queryByText("#3")).not.toBeInTheDocument();
+
+    // Intro contida mantida no topo da seção protagonista
     expect(screen.getByText("Arte que circula")).toBeInTheDocument();
     expect(screen.getByText("na rua e na tela.")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Explorar obras/i })
-    ).toHaveAttribute("href", "/obras");
-    expect(
-      screen.getByRole("link", { name: /Abrir mapa/i })
-    ).toHaveAttribute("href", "/dominio");
+      screen.getByText(/conectados por vulgo, PIN e QR Codes/i)
+    ).toBeInTheDocument();
 
     // Apenas as 4 rotas reais no anel
     expect(screen.getByText("Acervo vivo")).toBeInTheDocument();
@@ -254,18 +275,26 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     expect(screen.getByText("Mapa mensal")).toBeInTheDocument();
     expect(screen.getByText("Vídeos e notas")).toBeInTheDocument();
 
-    // Cena 3D monta 8 painéis curvos (4 rotas + 4 tiles de obras) e aplica rotateY em .iskra-spin
+    // Cena 3D monta 7 painéis curvos (4 rotas + 3 obras: 2 reais + 1 fallback local)
     const spinEl = container.querySelector(".iskra-spin") as HTMLElement;
     expect(spinEl).toBeInTheDocument();
     expect(spinEl.style.transform).toMatch(/rotateY\(/);
-    expect(container.querySelectorAll(".iskra-pnl")).toHaveLength(8);
-    expect(container.querySelectorAll(".iskra-pnl-tile")).toHaveLength(4);
+    expect(container.querySelectorAll(".iskra-pnl")).toHaveLength(7);
+    const tilePanels = container.querySelectorAll(".iskra-pnl-tile");
+    expect(tilePanels).toHaveLength(3);
 
-    // Miniaturas de obras usam as capas recebidas via prop `artworks`
-    const firstTileImg = container.querySelector(
+    // 1º slot de obra usa capa real do Supabase e navega para /obra/[slug]; 3º slot completa com fallback local
+    const firstTileImg = tilePanels[0].querySelector(
       ".iskra-tile-img"
     ) as HTMLImageElement;
-    expect(firstTileImg?.src).toBe(sampleCovers[0]);
+    expect(firstTileImg?.src).toBe(featured[0].imageUrl);
+    expect(tilePanels[0].getAttribute("data-href")).toBe("/obra/chama-de-asfalto");
+    expect(tilePanels[2].getAttribute("data-fallback")).toBe("true");
+    expect(tilePanels[2].getAttribute("data-href")).toBe("/obras");
+
+    // Clique simples na obra #1 em destaque (visível na frente em 51.43°) navega para /obra/chama-de-asfalto
+    fireEvent.click(tilePanels[0]);
+    expect(routerPushMock).toHaveBeenCalledWith("/obra/chama-de-asfalto");
 
     // Cena 3D habilita ponteiro, touch-action: pan-y, select-none e cursor de arraste
     const scene = screen.getByTestId("orbit-hero-scene");
@@ -283,6 +312,16 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     expect(
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
+  });
+
+  it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {
+    const { container } = render(<OrbitHero featuredArtworks={[]} />);
+    const tilePanels = container.querySelectorAll(".iskra-pnl-tile");
+    expect(tilePanels).toHaveLength(3);
+    tilePanels.forEach((panel) => {
+      expect(panel.getAttribute("data-fallback")).toBe("true");
+      expect(panel.getAttribute("data-href")).toBe("/obras");
+    });
   });
 
   it("OrbitHero suporta arraste com proteção contra clique acidental (> 6px), clique simples (< 6px), hover pause e botões de impulso", () => {

@@ -3,11 +3,25 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+export interface OrbitFeaturedArtwork {
+  readonly id: string;
+  readonly title: string;
+  readonly vulgo?: string;
+  readonly imageUrl: string;
+  /** Link direto para a página individual da obra (ex.: /obra/[slug]). */
+  readonly href: string;
+  /** Pontuação/moral acumulada (mantida para ordenação e evolução futura). */
+  readonly moral?: number;
+  readonly rank: 1 | 2 | 3;
+}
+
 export interface OrbitHeroProps {
-  /** URLs de capas reais das obras vindas do Supabase (preenchem os slots de miniatura do anel). */
+  /** Top 3 obras com mais moral vindas do Supabase (preenchem os 3 slots de obra do anel). */
+  featuredArtworks?: readonly OrbitFeaturedArtwork[];
+  /** Compatibilidade opcional: URLs simples de capas usadas se `featuredArtworks` não for informado. */
   artworks?: readonly string[];
   /** Obra central exibida no eixo do anel 3D. */
   heroImageSrc?: string;
@@ -27,8 +41,13 @@ interface OrbitRouteCard {
 interface OrbitTileCard {
   readonly kind: "tile";
   readonly id: string;
+  readonly title: string;
+  readonly vulgo?: string;
   readonly imageUrl: string;
   readonly href: string;
+  readonly moral?: number;
+  readonly rank: 1 | 2 | 3;
+  readonly isFallback: boolean;
 }
 
 type OrbitSlot = OrbitRouteCard | OrbitTileCard;
@@ -38,11 +57,7 @@ const HERO_COPY = {
   titleLine1: "Arte que circula",
   titleLine2: "na rua e na tela.",
   subtitle:
-    "Obras físicas, digitais, registros em vídeo e artistas independentes —\nconectados por vulgo, PIN e QR Codes.",
-  primaryCtaLabel: "Explorar obras",
-  primaryCtaHref: "/obras",
-  secondaryCtaLabel: "Abrir mapa",
-  secondaryCtaHref: "/dominio",
+    "Obras físicas, digitais e registros em vídeo conectados por vulgo, PIN e QR Codes.",
 } as const;
 
 const ROUTE_CARDS: readonly OrbitRouteCard[] = [
@@ -88,7 +103,6 @@ const FALLBACK_ARTWORK_TILES: readonly string[] = [
   "/artworks/obra-02.jpg",
   "/artworks/obra-03.jpg",
   "/artworks/obra-04.jpg",
-  "/artworks/obra-05.jpg",
 ] as const;
 
 // Parâmetros geométricos e físicos do cilindro 3D curvo em tiras verticais
@@ -120,6 +134,13 @@ function isSafeImageSrc(raw: string | undefined): raw is string {
   }
 }
 
+function isSafeHref(raw: string | undefined): raw is string {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("#")) return trimmed.length > 1;
+  return trimmed.startsWith("/") && !trimmed.startsWith("//");
+}
+
 function escapeSvgText(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -143,41 +164,84 @@ function buildRouteCardDataUri(card: OrbitRouteCard): string {
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 }
 
-function resolveOrbitSlots(artworks?: readonly string[]): OrbitSlot[] {
-  const validRemote = (artworks ?? []).filter(isSafeImageSrc);
-  const tilePool: string[] = [];
+function resolveTopThreeTiles(
+  featuredArtworks?: readonly OrbitFeaturedArtwork[],
+  artworks?: readonly string[]
+): OrbitTileCard[] {
+  const validFeatured = (featuredArtworks ?? [])
+    .filter((item) => isSafeImageSrc(item.imageUrl))
+    .slice(0, 3);
 
-  for (let i = 0; i < 4; i++) {
-    const candidate =
-      validRemote[i] ??
-      validRemote[i % Math.max(1, validRemote.length)] ??
-      FALLBACK_ARTWORK_TILES[i % FALLBACK_ARTWORK_TILES.length];
-    tilePool.push(candidate);
-  }
+  const validLegacyUrls =
+    validFeatured.length === 0
+      ? (artworks ?? []).filter(isSafeImageSrc).slice(0, 3)
+      : [];
 
-  // Intercala 4 rotas clicáveis e 4 miniaturas de obras reais (8 painéis a cada 45°)
+  const ranks: readonly (1 | 2 | 3)[] = [1, 2, 3];
+
+  return ranks.map((rank, index) => {
+    const featured = validFeatured[index];
+    if (featured) {
+      return {
+        kind: "tile",
+        id: `artwork-${featured.id}`,
+        title: featured.title,
+        vulgo: featured.vulgo,
+        imageUrl: featured.imageUrl,
+        href: isSafeHref(featured.href) ? featured.href : "/obras",
+        moral: featured.moral,
+        rank,
+        isFallback: false,
+      };
+    }
+
+    const legacyUrl = validLegacyUrls[index];
+    if (legacyUrl) {
+      return {
+        kind: "tile",
+        id: `tile-${index}`,
+        title: "Obra do acervo ISKRA",
+        imageUrl: legacyUrl,
+        href: "/obras",
+        rank,
+        isFallback: false,
+      };
+    }
+
+    return {
+      kind: "tile",
+      id: `tile-fallback-${index}`,
+      title: "Obra do acervo ISKRA",
+      imageUrl: FALLBACK_ARTWORK_TILES[index % FALLBACK_ARTWORK_TILES.length],
+      href: "/obras",
+      rank,
+      isFallback: true,
+    };
+  });
+}
+
+function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
+  // 7 slots intercalados em 360°: 4 rotas reais + Top 3 obras (sem numeração visível por enquanto)
+  // Ordem: Obras -> Obra 1 -> Prints -> Obra 2 -> Domínio -> Obra 3 -> Diário
   const slots: OrbitSlot[] = [];
   for (let i = 0; i < ROUTE_CARDS.length; i++) {
     slots.push(ROUTE_CARDS[i]);
-    slots.push({
-      kind: "tile",
-      id: `tile-${i}`,
-      imageUrl: tilePool[i],
-      href: "/obras",
-    });
+    if (i < tiles.length) {
+      slots.push(tiles[i]);
+    }
   }
   return slots;
 }
 
 /**
- * OrbitHero — Hero editorial do ISKRA com cena 3D cilíndrica interativa no desktop e no mobile:
+ * OrbitHero — Hero editorial do ISKRA com introdução contida e cena 3D protagonista:
+ * - 7 painéis curvos (4 rotas clicáveis + Top 3 obras com mais moral ou fallback na fase de testes);
  * - arraste horizontal por Pointer Events com inércia (`touch-action: pan-y` preservando scroll vertical);
- * - pausa suave ao passar o mouse no desktop;
- * - controles discretos de avançar/voltar;
- * - proteção contra clique acidental durante arraste;
- * - montagem em `useEffect` com zero Hydration Mismatch.
+ * - pausa suave ao passar o mouse no desktop e controles discretos abaixo da cena;
+ * - proteção contra clique acidental durante arraste e montagem em `useEffect` (zero Hydration Mismatch).
  */
 export function OrbitHero({
+  featuredArtworks,
   artworks,
   heroImageSrc = "/artworks/obra-01.jpg",
   heroImageAlt = "Obra editorial em alto contraste do acervo ISKRA",
@@ -199,8 +263,13 @@ export function OrbitHero({
   const lastXRef = React.useRef(0);
   const capturedPointerIdRef = React.useRef<number | null>(null);
 
-  // Chave estável de URLs para remontar os tiles apenas se a lista mudar
-  const artworksKey = (artworks ?? []).join("|");
+  const rawResolvedTiles = resolveTopThreeTiles(featuredArtworks, artworks);
+  const tilesSignature = JSON.stringify(rawResolvedTiles);
+  const resolvedTiles = React.useMemo(
+    () => JSON.parse(tilesSignature) as OrbitTileCard[],
+    [tilesSignature]
+  );
+
   const safeHeroSrc = isSafeImageSrc(heroImageSrc)
     ? heroImageSrc
     : "/artworks/obra-01.jpg";
@@ -216,8 +285,8 @@ export function OrbitHero({
       if (width <= 0) return;
       const isMobile = width < 768;
       const targetScale = isMobile
-        ? Math.max(0.46, Math.min(0.68, (width - 16) / 700))
-        : Math.max(0.72, Math.min(1, (width - 32) / 860));
+        ? Math.max(0.44, Math.min(0.64, (width - 16) / 700))
+        : Math.max(0.7, Math.min(0.96, (width - 32) / 880));
 
       world.style.transform = `scale3d(${targetScale.toFixed(3)}, ${targetScale.toFixed(3)}, ${targetScale.toFixed(3)})`;
     };
@@ -233,14 +302,12 @@ export function OrbitHero({
     return () => window.removeEventListener("resize", updateScale);
   }, []);
 
-  // Monta os painéis curvos em tiras dentro de `spinRef` (vazio no SSR) e executa física via rAF
+  // Monta os 7 painéis curvos dentro de `spinRef` (vazio no SSR) e executa física via rAF
   React.useEffect(() => {
     const spinEl = spinRef.current;
     if (!spinEl) return;
 
-    const slots = resolveOrbitSlots(
-      artworksKey ? artworksKey.split("|") : undefined
-    );
+    const slots = resolveOrbitSlots(resolvedTiles);
     const stepDeg = 360 / slots.length;
 
     spinEl.replaceChildren();
@@ -267,13 +334,22 @@ export function OrbitHero({
         slot.kind === "tile" ? "iskra-pnl iskra-pnl-tile" : "iskra-pnl";
       pnl.dataset.slotId = slot.id;
       pnl.dataset.kind = slot.kind;
+      pnl.dataset.href = slot.href;
+      if (slot.kind === "tile") {
+        pnl.dataset.fallback = String(slot.isFallback);
+        if (typeof slot.moral === "number") {
+          pnl.dataset.moral = String(slot.moral);
+        }
+      }
       pnl.setAttribute("role", "button");
       pnl.setAttribute("tabindex", "-1");
       pnl.setAttribute(
         "aria-label",
         slot.kind === "route"
           ? `${slot.title} — ${slot.subtitle}`
-          : "Obra do acervo ISKRA"
+          : slot.vulgo
+            ? `${slot.title} — ${slot.vulgo}`
+            : slot.title
       );
 
       pnl.addEventListener("click", (e) => {
@@ -390,7 +466,7 @@ export function OrbitHero({
       applyTransformRef.current = null;
       spinEl.replaceChildren();
     };
-  }, [artworksKey, router]);
+  }, [resolvedTiles, router]);
 
   const handlePointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -496,13 +572,11 @@ export function OrbitHero({
       'var(--font-newsreader), var(--font-instrument-serif), Georgia, "Times New Roman", serif',
   };
 
-  const subtitleLines = HERO_COPY.subtitle.split("\n");
-
   return (
     <section
       aria-label="Apresentação ISKRA"
       className={cn(
-        "relative w-full bg-[#0c0c0c] pt-10 pb-6 text-[#f4f1ea] md:pt-16 md:pb-10",
+        "relative w-full overflow-x-clip border-b border-white/10 bg-[#0c0c0c] pt-7 pb-8 text-[#f4f1ea] md:pt-12 md:pb-12",
         className
       )}
     >
@@ -625,50 +699,26 @@ export function OrbitHero({
         }
       `}</style>
 
-      {/* Bloco tipográfico editorial nativo e legível em mobile e desktop */}
-      <div className="relative z-20 mx-auto flex max-w-3xl flex-col items-start px-5 text-left md:items-center md:px-8 md:text-center">
-        <p className="mb-3.5 font-mono text-[11px] uppercase tracking-[0.25em] text-[#ff4d2e]">
+      {/* Introdução editorial contida para manter a órbita protagonista na primeira dobra */}
+      <div className="relative z-20 mx-auto flex max-w-2xl flex-col items-start px-5 text-left md:items-center md:px-8 md:text-center">
+        <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-[#ff4d2e] md:text-[11px]">
           {HERO_COPY.kicker}
         </p>
 
         <h1
           style={newsreaderStyle}
-          className="text-[42px] font-normal leading-[1.05] tracking-[-0.025em] text-[#f4f1ea] sm:text-[56px] md:text-[74px]"
+          className="text-[34px] font-normal leading-[1.05] tracking-[-0.025em] text-[#f4f1ea] sm:text-[46px] md:text-[62px]"
         >
           <span className="block">{HERO_COPY.titleLine1}</span>
           <span className="block italic text-white">{HERO_COPY.titleLine2}</span>
         </h1>
 
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-[#f4f1ea]/55 md:mt-5 md:text-[16px]">
-          <span className="md:hidden">{subtitleLines.join(" ")}</span>
-          <span className="hidden md:inline">
-            {subtitleLines.map((line, i) => (
-              <React.Fragment key={i}>
-                {i > 0 ? <br /> : null}
-                {line}
-              </React.Fragment>
-            ))}
-          </span>
+        <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#f4f1ea]/60 md:text-[15px]">
+          {HERO_COPY.subtitle}
         </p>
-
-        <div className="mt-7 flex flex-wrap items-center gap-3 md:mt-8 md:justify-center md:gap-4">
-          <Link
-            href={HERO_COPY.primaryCtaHref}
-            className="inline-flex items-center gap-2 bg-white px-5 py-3 text-xs font-medium uppercase tracking-widest text-[#0c0c0c] transition hover:bg-[#ff4d2e] hover:text-white md:px-6"
-          >
-            <span>{HERO_COPY.primaryCtaLabel}</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href={HERO_COPY.secondaryCtaHref}
-            className="inline-flex items-center gap-2 border border-white/20 bg-white/[0.02] px-5 py-3 text-xs font-medium uppercase tracking-widest text-[#f4f1ea] transition hover:border-white md:px-6"
-          >
-            <span>{HERO_COPY.secondaryCtaLabel}</span>
-          </Link>
-        </div>
       </div>
 
-      {/* Links acessíveis / SEO das 4 rotas reais da órbita */}
+      {/* Links acessíveis / SEO das 4 rotas e das obras reais destacadas na órbita */}
       <ul className="sr-only" aria-label="Atalhos da órbita ISKRA">
         {ROUTE_CARDS.map((card) => (
           <li key={card.id}>
@@ -677,9 +727,19 @@ export function OrbitHero({
             </Link>
           </li>
         ))}
+        {resolvedTiles
+          .filter((tile) => !tile.isFallback)
+          .map((tile) => (
+            <li key={tile.id}>
+              <Link href={tile.href}>
+                <span>{tile.title}</span>
+                {tile.vulgo ? ` — ${tile.vulgo}` : ""}
+              </Link>
+            </li>
+          ))}
       </ul>
 
-      {/* Cena 3D interativa (Desktop + Mobile): arraste com inércia + pausa no hover */}
+      {/* Cena 3D protagonista (Desktop + Mobile): arraste com inércia + pausa no hover */}
       <div
         ref={sceneContainerRef}
         data-testid="orbit-hero-scene"
@@ -691,12 +751,12 @@ export function OrbitHero({
         onPointerLeave={handlePointerLeave}
         onClickCapture={handleSceneClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="iskra-scene pointer-events-auto mx-auto mt-6 h-[350px] max-w-6xl cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[380px] md:mt-8 md:h-[470px]"
+        className="iskra-scene pointer-events-auto mx-auto mt-3 h-[310px] max-w-6xl cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[360px] md:mt-5 md:h-[450px]"
       >
         {/* Halo sutil de fundo */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 h-[300px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-35 blur-3xl md:h-[420px] md:w-[560px]"
+          className="pointer-events-none absolute top-1/2 left-1/2 h-[280px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-35 blur-3xl md:h-[400px] md:w-[540px]"
           style={{
             background:
               "radial-gradient(circle, rgba(255,77,46,0.22) 0%, rgba(255,255,255,0.04) 48%, rgba(12,12,12,0) 74%)",
@@ -723,7 +783,7 @@ export function OrbitHero({
             />
           </div>
 
-          {/* Anel 3D inclinado em perspectiva com física de arraste e inércia */}
+          {/* Anel 3D inclinado em perspectiva com 4 rotas + Top 3 obras */}
           <div className="iskra-ringwrap">
             <div className="iskra-orb">
               <div ref={spinRef} className="iskra-spin" />
@@ -734,7 +794,7 @@ export function OrbitHero({
 
       {/* Controles discretos para impulsionar a órbita para trás ou para frente */}
       <div
-        className="relative z-20 mt-2 flex items-center justify-center gap-3"
+        className="relative z-20 mt-1 flex items-center justify-center gap-3 md:mt-2"
         aria-label="Controles da órbita"
       >
         <button

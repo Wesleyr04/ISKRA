@@ -1,21 +1,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Flame, MapPin } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import { HomeDiarioCarousel } from "@/components/home/HomeDiarioCarousel";
 import { SiteShell } from "@/components/layout";
 import { OrbitHero } from "@/components/ui/orbit-cards-hero";
-import { listPublicArtworks } from "@/services/circulation.service";
+import { listTopMoralArtworksForOrbit } from "@/services/circulation.service";
 import { listDiarioPosts } from "@/services/diario.service";
 
 async function HomeHeroSection() {
   await connection();
-  const { artworks } = await listPublicArtworks({ limit: 8 });
-  const coverUrls = artworks
-    .map((obra) => obra.images[0]?.url)
-    .filter((url): url is string => typeof url === "string" && url.length > 0);
+  const featuredArtworks = await listTopMoralArtworksForOrbit(3);
 
-  return <OrbitHero artworks={coverUrls} />;
+  return <OrbitHero featuredArtworks={featuredArtworks} />;
 }
 
 async function HomeDiarioSection() {
@@ -24,107 +21,16 @@ async function HomeDiarioSection() {
   return <HomeDiarioCarousel posts={posts} />;
 }
 
-async function HomeLiveArtworksSection() {
-  await connection();
-  const { artworks } = await listPublicArtworks({ limit: 8 });
-
-  if (artworks.length === 0) {
-    return (
-      <div className="border border-white/10 bg-white/[0.02] p-8 md:p-10">
-        <p className="text-lg font-light text-white">
-          Ainda não há obras publicadas em circulação.
-        </p>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-white/60">
-          Envie a primeira obra com vulgo, PIN e QR Code permanente para iniciar
-          o arquivo vivo.
-        </p>
-        <Link
-          href="/enviar"
-          className="mt-6 inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#ff4d2e] hover:underline"
-        >
-          <span>Publicar primeira obra</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className="-mx-5 flex gap-4 overflow-x-auto snap-x snap-mandatory px-5 pb-4 md:mx-0 md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
-      {artworks.map((obra) => {
-        const cover = obra.images[0];
-        const totalSparks = obra.sparks?.total_sparks ?? 0;
-        const hasPrint = obra.print?.available === true;
-
-        return (
-          <article
-            key={obra.id}
-            className="group flex w-[248px] min-w-[240px] max-w-[260px] flex-shrink-0 snap-start flex-col border border-white/10 bg-white/[0.02] p-3.5 transition hover:border-white/30 md:w-auto md:min-w-0 md:max-w-none"
-          >
-            <Link
-              href={`/obra/${obra.slug}`}
-              className="relative mb-3.5 block aspect-[4/5] w-full overflow-hidden bg-white/5"
-            >
-              {cover ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={cover.url}
-                  alt={obra.title}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-              ) : null}
-            </Link>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <Link href={`/obra/${obra.slug}`} className="block">
-                  <h3 className="truncate text-sm font-medium text-white group-hover:text-[#ff4d2e]">
-                    {obra.title}
-                  </h3>
-                </Link>
-                <p className="mt-1 truncate font-mono text-[11px] uppercase tracking-wider text-white/50">
-                  {obra.participant.vulgo} · {obra.neighborhood.name}
-                </p>
-              </div>
-              <span
-                aria-label={`${totalSparks} faíscas`}
-                className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-white/60"
-              >
-                <Flame
-                  className="h-3 w-3 text-[#ff4d2e]"
-                  aria-hidden="true"
-                />
-                {totalSparks}
-              </span>
-            </div>
-            {hasPrint ? (
-              <div className="mt-3 border-t border-white/[0.08] pt-2.5">
-                <Link
-                  href="/prints"
-                  className="inline-flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/75 transition hover:text-[#ff4d2e]"
-                >
-                  Print disponível
-                </Link>
-              </div>
-            ) : null}
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function HomePage() {
   return (
     <SiteShell>
-      {/* 1. HERO ORBITAL 3D — Obra central + anel com 4 rotas reais e miniaturas de obras do Supabase */}
+      {/* 1. HERO ORBITAL 3D PROTAGONISTA — Intro contida + 4 rotas e Top 3 obras com mais moral */}
       <React.Suspense fallback={<OrbitHero />}>
         <HomeHeroSection />
       </React.Suspense>
 
       <div className="mx-auto max-w-6xl px-5 md:px-8">
-        <hr className="border-white/10" />
-
-        {/* 2. DIÁRIO / FEED — Conectado ao Supabase real, com estado vazio editorial sem mocks */}
+        {/* 2. DIÁRIO / FEED — Fluxo lateralizado com Prints disponíveis e registros reais do Supabase */}
         <section id="diario" className="scroll-mt-20 py-12 md:py-20">
           <div className="mb-8 flex items-end justify-between md:mb-10">
             <div>
@@ -154,44 +60,7 @@ export default function HomePage() {
 
         <hr className="border-white/10" />
 
-        {/* 3. OBRAS EM CIRCULAÇÃO — Carrossel horizontal 4:5 conectado ao Supabase real */}
-        <section className="py-12 md:py-20">
-          <div className="mb-8 flex items-end justify-between md:mb-10">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">
-                Galeria
-              </p>
-              <h2 className="mt-2 text-2xl font-light text-white md:text-3xl">
-                Obras em circulação
-              </h2>
-            </div>
-            <Link
-              href="/obras"
-              className="text-xs uppercase tracking-widest text-white/60 transition hover:text-white"
-            >
-              Todas →
-            </Link>
-          </div>
-
-          <React.Suspense
-            fallback={
-              <div className="grid gap-5 md:grid-cols-4">
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-72 animate-pulse border border-white/10 bg-white/[0.02]"
-                  />
-                ))}
-              </div>
-            }
-          >
-            <HomeLiveArtworksSection />
-          </React.Suspense>
-        </section>
-
-        <hr className="border-white/10" />
-
-        {/* 4. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
+        {/* 3. ENTRADA PRO DOMÍNIO — Separado do resto, sem dominar a Home */}
         <section className="py-12 md:py-20">
           <div className="flex flex-col justify-between gap-8 border border-white/10 bg-white/[0.02] p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-lg">

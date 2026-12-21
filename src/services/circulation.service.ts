@@ -32,6 +32,7 @@ import {
   normalizeVulgo,
 } from "@/lib/circulation/vulgo";
 import { getServerSupabaseEnv } from "@/lib/env";
+import { getSaoPauloSeasonMonth } from "@/lib/dominio/season";
 import { resolvePublicSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
@@ -1011,6 +1012,96 @@ export async function getPublicParticipantBySlug(vulgoSlug: string): Promise<{
   const repo = new SupabaseCirculationRepository(adminClient);
   const profile = await repo.findParticipantProfileBySlug(vulgoSlug);
   return { source: "supabase", profile };
+}
+
+/**
+ * Top 3 obras publicadas com mais moral na temporada atual para destaque na órbita 3D da Home:
+ * - Usa exclusivamente dados reais do Supabase (em modo preview ou sem obras publicadas retorna `[]`
+ *   para que a órbita exiba os fallbacks locais durante a fase de testes);
+ * - Ordena por Moral Geral (`qr_scans` válidos na temporada atual), desempatando por Moral Territorial,
+ *   Faíscas ISKRA e data de publicação mais recente;
+ * - Nunca consulta nem expõe `session_hash` ou dados sensíveis.
+ */
+export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
+  Array<{
+    readonly id: string;
+    readonly title: string;
+    readonly vulgo: string;
+    readonly imageUrl: string;
+    readonly href: string;
+    readonly moral: number;
+    readonly rank: 1 | 2 | 3;
+  }>
+> {
+  const adminClient = createSupabaseAdminClient();
+  if (!adminClient) return [];
+
+  const { artworks } = await listPublicArtworks({ limit: 48 });
+  const withCover = artworks.filter(
+    (art) => typeof art.images[0]?.url === "string" && art.images[0].url.length > 0
+  );
+  if (withCover.length === 0) return [];
+
+  const seasonMonth = getSaoPauloSeasonMonth();
+  const moralByArtwork = new Map<string, { general: number; territorial: number }>();
+
+  try {
+    const { data, error } = await adminClient
+      .from("qr_scans")
+      .select("artwork_id, counted_for_dominio")
+      .eq("season_month", seasonMonth)
+      .eq("counted_for_general_influence", true);
+
+    if (!error && Array.isArray(data)) {
+      for (const row of data as Array<{
+        artwork_id: string;
+        counted_for_dominio: boolean;
+      }>) {
+        const current = moralByArtwork.get(row.artwork_id) ?? {
+          general: 0,
+          territorial: 0,
+        };
+        current.general += 1;
+        if (row.counted_for_dominio) {
+          current.territorial += 1;
+        }
+        moralByArtwork.set(row.artwork_id, current);
+      }
+    }
+  } catch {
+    // Mantém desempate seguro por faíscas e recência caso a leitura de scans falhe
+  }
+
+  const ranked = [...withCover].sort((a, b) => {
+    const moralA = moralByArtwork.get(a.id) ?? { general: 0, territorial: 0 };
+    const moralB = moralByArtwork.get(b.id) ?? { general: 0, territorial: 0 };
+
+    if (moralB.general !== moralA.general) return moralB.general - moralA.general;
+    if (moralB.territorial !== moralA.territorial) {
+      return moralB.territorial - moralA.territorial;
+    }
+
+    const sparksA = a.sparks?.total_sparks ?? 0;
+    const sparksB = b.sparks?.total_sparks ?? 0;
+    if (sparksB !== sparksA) return sparksB - sparksA;
+
+    return b.created_at.localeCompare(a.created_at);
+  });
+
+  const cap = Math.min(3, Math.max(0, limit));
+  return ranked.slice(0, cap).map((art, index) => {
+    const moral = moralByArtwork.get(art.id)?.general ?? 0;
+    const rank = (index + 1) as 1 | 2 | 3;
+    return {
+      id: art.id,
+      title: art.title,
+      vulgo: art.participant.vulgo,
+      imageUrl: art.images[0].url,
+      href: `/obra/${art.slug}`,
+      moral,
+      rank,
+    };
+  });
 }
 
 /**
