@@ -4,7 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { IskraLogo } from "@/components/brand";
 import { Button, Input } from "@/components/ui";
-import { ISKRA_BRAND_RATIONALE, ISKRA_NAV_ITEMS } from "@/lib/design-tokens";
+import {
+  ISKRA_BRAND_RATIONALE,
+  ISKRA_NAV_ITEMS,
+  ISKRA_SECONDARY_NAV_ITEMS,
+} from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
 export interface SiteFooterProps {
@@ -36,11 +40,11 @@ export function SiteFooter({ className }: SiteFooterProps) {
   return (
     <footer
       className={cn(
-        "border-t border-white/[0.08] bg-black text-[#F5F5F7]",
+        "border-t border-white/10 bg-[#0c0c0c] pb-20 text-[#f4f1ea] md:pb-0",
         className
       )}
     >
-      <div className="mx-auto w-full max-w-[1440px] px-6 py-14 md:px-12 lg:py-16">
+      <div className="mx-auto w-full max-w-6xl px-5 py-14 md:px-8 lg:py-16">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
             <IskraLogo variant="horizontal" tone="dark" size="md" />
@@ -59,16 +63,18 @@ export function SiteFooter({ className }: SiteFooterProps) {
                 Navegação
               </h2>
               <ul className="mt-4 space-y-2.5">
-                {ISKRA_NAV_ITEMS.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="font-sans text-sm text-[#F5F5F7]/75 transition-colors hover:text-white"
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
+                {[...ISKRA_NAV_ITEMS, ...ISKRA_SECONDARY_NAV_ITEMS].map(
+                  (item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="font-sans text-sm text-[#f4f1ea]/75 transition-colors hover:text-[#ff4d2e]"
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  )
+                )}
               </ul>
             </div>
 

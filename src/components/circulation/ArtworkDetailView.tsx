@@ -69,7 +69,7 @@ export function ArtworkDetailView({
     <article className="mx-auto w-full max-w-[1280px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/"
+          href="/obras"
           className="font-mono text-xs tracking-[0.14em] text-[#8E8E93] uppercase transition-colors hover:text-[#F5F5F7]"
         >
           ← Voltar às obras

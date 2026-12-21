@@ -3,25 +3,25 @@
 
 :root {
   /* Paleta Dark Mode Absoluto — Galeria Contemporânea ISKRA */
-  --iskra-canvas: #09090B;
+  --iskra-canvas: #0c0c0c;
   --iskra-black: #000000;
   --iskra-surface: #111113;
   --iskra-surface-elevated: #16161A;
-  --iskra-ink: #F5F5F7;
+  --iskra-ink: #f4f1ea;
   --iskra-muted: #8E8E93;
-  --iskra-border: rgba(255, 255, 255, 0.08);
-  --iskra-border-strong: rgba(255, 255, 255, 0.18);
-  --iskra-accent: #FFFFFF;
+  --iskra-border: rgba(255, 255, 255, 0.1);
+  --iskra-border-strong: rgba(255, 255, 255, 0.2);
+  --iskra-accent: #ff4d2e;
 
-  /* Mapeamento semântico unificado (zero resquícios de bege/off-white) */
-  --iskra-charcoal: #F5F5F7;
-  --iskra-paper: #09090B;
+  /* Mapeamento semântico unificado */
+  --iskra-charcoal: #f4f1ea;
+  --iskra-paper: #0c0c0c;
   --iskra-stone: rgba(255, 255, 255, 0.14);
-  --iskra-oxide: #FFFFFF;
-  --iskra-spark: #FFFFFF;
+  --iskra-oxide: #ff4d2e;
+  --iskra-spark: #ff4d2e;
 
-  --background: #09090B;
-  --foreground: #F5F5F7;
+  --background: #0c0c0c;
+  --foreground: #f4f1ea;
   --surface: #111113;
   --surface-elevated: #16161A;
   --muted-foreground: #8E8E93;
@@ -63,15 +63,15 @@
   }
 
   html {
-    background-color: #09090B;
-    color: #F5F5F7;
+    background-color: #0c0c0c;
+    color: #f4f1ea;
     color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #09090B;
-    color: #F5F5F7;
+    background-color: #0c0c0c;
+    color: #f4f1ea;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

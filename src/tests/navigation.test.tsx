@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SiteFooter, SiteHeader } from "@/components/layout";
 
@@ -8,26 +8,57 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("ISKRA navigation and layout shell", () => {
-  it("renders fixed dark glass navbar with z-50 and lean primary navigation", () => {
+  it("renders desktop topbar, minimal mobile topbar and fixed bottom navigation with lean primary routes", () => {
     const { container } = render(<SiteHeader />);
 
-    const header = container.querySelector("header");
-    expect(header).toHaveClass(
-      "fixed",
+    const headers = container.querySelectorAll("header");
+    expect(headers).toHaveLength(2);
+    expect(headers[0]).toHaveClass(
+      "sticky",
       "top-0",
-      "inset-x-0",
-      "z-50",
-      "bg-black/80",
+      "z-40",
+      "bg-[#0c0c0c]/80",
       "backdrop-blur-md"
     );
-    expect(header?.querySelector(".max-w-\\[1440px\\]")).toBeInTheDocument();
+    expect(headers[1]).toHaveClass("sticky", "top-0", "h-14", "md:hidden");
 
-    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
-    expect(nav).toBeInTheDocument();
+    const desktopNav = screen.getByRole("navigation", {
+      name: "Navegação principal",
+    });
+    expect(
+      within(desktopNav).getByRole("link", { name: "Início" })
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(desktopNav).getByRole("link", { name: "Obras" })
+    ).toHaveAttribute("href", "/obras");
+    expect(
+      within(desktopNav).getByRole("link", { name: "Domínio" })
+    ).toHaveAttribute("href", "/dominio");
 
-    expect(screen.getByRole("link", { name: "Início" })).toHaveAttribute(
-      "aria-current",
-      "page"
+    const mobileBottomNav = screen.getByRole("navigation", {
+      name: "Navegação principal mobile",
+    });
+    expect(mobileBottomNav).toHaveClass("fixed", "bottom-0", "z-50", "md:hidden");
+    expect(
+      within(mobileBottomNav).getByRole("link", { name: "Início" })
+    ).toHaveAttribute("href", "/");
+    expect(
+      within(mobileBottomNav).getByRole("link", { name: "Obras" })
+    ).toHaveAttribute("href", "/obras");
+    expect(
+      within(mobileBottomNav).getByRole("link", { name: "Domínio" })
+    ).toHaveAttribute("href", "/dominio");
+    expect(
+      within(mobileBottomNav).getByRole("link", { name: "Publicar" })
+    ).toHaveAttribute("href", "/enviar");
+  });
+
+  it("renders footer secondary routes, contact section and validates newsletter input", () => {
+    render(<SiteFooter />);
+
+    expect(screen.getByRole("link", { name: "Prints" })).toHaveAttribute(
+      "href",
+      "/prints"
     );
     expect(screen.getByRole("link", { name: "Explorar" })).toHaveAttribute(
       "href",
@@ -41,29 +72,6 @@ describe("ISKRA navigation and layout shell", () => {
       "href",
       "/sobre"
     );
-  });
-
-  it("opens and closes the native mobile navigation drawer", () => {
-    render(<SiteHeader />);
-
-    const toggle = screen.getByRole("button", {
-      name: "Abrir menu de navegação",
-    });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(toggle);
-    expect(
-      screen.getByRole("dialog", { name: "Menu principal ISKRA" })
-    ).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(
-      screen.queryByRole("dialog", { name: "Menu principal ISKRA" })
-    ).not.toBeInTheDocument();
-  });
-
-  it("renders footer contact section and validates newsletter input", () => {
-    render(<SiteFooter />);
 
     expect(
       screen.getByRole("link", { name: "atelie@iskra.art.br" })

@@ -59,13 +59,21 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
   {
     label: "Início",
     href: "/",
-    description: "Obras em circulação por vulgos e territórios",
+    description: "Editorial, processos e obras em circulação",
+  },
+  {
+    label: "Obras",
+    href: "/obras",
+    description: "Grade completa de obras em circulação com filtros territoriais",
   },
   {
     label: "Domínio",
     href: "/dominio",
-    description: "Mapa territorial em 2 camadas, rankings e expansão",
+    description: "Mapa territorial em 2 camadas, moral e expansão",
   },
+] as const;
+
+export const ISKRA_SECONDARY_NAV_ITEMS: readonly IskraNavItem[] = [
   {
     label: "Prints",
     href: "/prints",
@@ -89,7 +97,7 @@ export const ISKRA_NAV_ITEMS: readonly IskraNavItem[] = [
 ] as const;
 
 export const ISKRA_PRIMARY_ACTION: IskraNavItem = {
-  label: "Enviar",
+  label: "Publicar",
   href: "/enviar",
   description: "Publicar obra com vulgo, PIN e QR Code permanente",
 };

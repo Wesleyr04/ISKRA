@@ -104,29 +104,29 @@ export function CirculationHomeClient({
   }, [artworks, stateFilter, cityFilter, neighborhoodFilter, sortMode]);
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12 space-y-10">
-      {/* Abertura editorial mobile-first */}
-      <section className="flex flex-col gap-6 border-b border-white/[0.08] pb-8 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8 md:py-14 space-y-10">
+      {/* Abertura da listagem completa de obras */}
+      <section className="flex flex-col gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl space-y-3">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-[#8E8E93] uppercase">
+          <p className="font-mono text-[11px] tracking-[0.22em] text-[#ff4d2e] uppercase">
             Circulação Artística Físico-Digital · Brasil
           </p>
-          <h1 className="font-serif text-4xl leading-[1.06] tracking-tight text-[#F5F5F7] sm:text-5xl lg:text-6xl">
+          <h1 className="text-3xl font-light leading-[1.1] tracking-tight text-white sm:text-5xl">
             Obras em passagem, vulgos em circulação
           </h1>
-          <p className="text-sm leading-relaxed text-[#8E8E93] sm:text-base">
-            Publique sem cadastro tradicional, proteja seu vulgo com PIN e gere
-            um QR Code permanente para distribuir fisicamente pelas ruas.
+          <p className="text-sm leading-relaxed text-white/60 sm:text-base">
+            Filtre por estado, cidade e bairro ou ordene pelas obras com mais
+            faíscas acumuladas via QR Code.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/enviar"
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2 bg-white px-5 py-3 text-xs font-medium tracking-widest text-black uppercase transition hover:bg-[#ff4d2e] hover:text-white"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>Enviar obra</span>
+            <span>Publicar obra</span>
           </Link>
         </div>
       </section>

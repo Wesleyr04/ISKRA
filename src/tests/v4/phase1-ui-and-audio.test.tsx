@@ -203,15 +203,16 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     ).not.toBeInTheDocument();
   });
 
-  it("oculta o botão + Enviar na navbar quando o usuário já está em /enviar", () => {
+  it("oculta o botão Publicar na topbar desktop quando o usuário já está em /enviar", () => {
     mockPathname.current = "/";
-    const { rerender } = render(<SiteHeader />);
-    expect(screen.getByRole("link", { name: /enviar/i })).toBeInTheDocument();
+    const { container, rerender } = render(<SiteHeader />);
+    const desktopHeader = container.querySelector("header") as HTMLElement;
+    expect(desktopHeader.querySelector('a[href="/enviar"]')).toBeInTheDocument();
 
     mockPathname.current = "/enviar";
     rerender(<SiteHeader />);
     expect(
-      screen.queryByRole("link", { name: /enviar/i })
+      desktopHeader.querySelector('a[href="/enviar"]')
     ).not.toBeInTheDocument();
 
     mockPathname.current = "/";
