@@ -66,7 +66,7 @@ export class SupabaseDominioRepository implements DominioRepository {
 
   constructor(private readonly client: SupabaseClient, siteUrl?: string) {
     this.storage = new SupabaseCirculationStorage(client);
-    this.siteUrl = siteUrl ?? getPublicSupabaseEnv().siteUrl;
+    this.siteUrl = siteUrl || getPublicSupabaseEnv().siteUrl;
   }
 
   async findArtworkPreviewByQrCode(

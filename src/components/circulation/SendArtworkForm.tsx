@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
 
 export interface MunicipalCityOption {
@@ -55,6 +56,84 @@ interface SubmittedArtworkResult {
 }
 
 const PIN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
+
+const ALLOWED_IMAGE_MIMES = new Set<string>(V4_MEDIA_LIMITS.allowedImageMimeTypes);
+const ALLOWED_AUDIO_MIMES = new Set<string>(V4_MEDIA_LIMITS.allowedAudioMimeTypes);
+
+function formatFileSizeMb(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1).replace(".", ",");
+}
+
+function getLowerExtension(filename: string): string {
+  const idx = filename.lastIndexOf(".");
+  return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
+}
+
+function resolveDeclaredImageMime(file: File): string | null {
+  const mime = file.type.toLowerCase();
+  if (ALLOWED_IMAGE_MIMES.has(mime)) return mime;
+
+  const ext = getLowerExtension(file.name);
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  return null;
+}
+
+function validateSelectedImageFile(file: File): string | null {
+  const mime = file.type.toLowerCase();
+  const ext = getLowerExtension(file.name);
+
+  if (
+    mime === "image/heic" ||
+    mime === "image/heif" ||
+    ext === ".heic" ||
+    ext === ".heif"
+  ) {
+    return `A imagem "${file.name}" está em formato HEIC/HEIF (padrão de câmera do iPhone). Salve ou exporte como JPEG, PNG ou WebP antes de enviar.`;
+  }
+
+  if (!resolveDeclaredImageMime(file)) {
+    return `Formato não suportado em "${file.name}". Envie apenas imagens JPEG, PNG ou WebP.`;
+  }
+
+  if (file.size > V4_MEDIA_LIMITS.maxImageSizeBytes) {
+    return `A imagem "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite de 5 MB por foto. Reduza o tamanho ou a resolução antes de enviar.`;
+  }
+
+  if (file.size === 0) {
+    return `O arquivo "${file.name}" está vazio. Escolha outra imagem.`;
+  }
+
+  return null;
+}
+
+function resolveDeclaredAudioMime(file: File): string | null {
+  const mime = file.type.toLowerCase();
+  if (ALLOWED_AUDIO_MIMES.has(mime)) return mime;
+
+  const ext = getLowerExtension(file.name);
+  if (ext === ".mp3") return "audio/mpeg";
+  if (ext === ".ogg") return "audio/ogg";
+  if (ext === ".m4a") return "audio/x-m4a";
+  return null;
+}
+
+function validateSelectedAudioFile(file: File): string | null {
+  if (!resolveDeclaredAudioMime(file)) {
+    return `Formato de áudio não suportado em "${file.name}". Use MP3, OGG ou M4A.`;
+  }
+
+  if (file.size > V4_MEDIA_LIMITS.maxAudioSizeBytes) {
+    return `O áudio "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite de 10 MB.`;
+  }
+
+  if (file.size === 0) {
+    return `O arquivo de áudio "${file.name}" está vazio.`;
+  }
+
+  return null;
+}
 
 function generateBrowserPin(length = 8): string {
   const bytes = new Uint8Array(length * 2);
@@ -196,14 +275,59 @@ export function SendArtworkForm({
 
   const handleImagesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const list = Array.from(event.target.files ?? []);
-    if (list.length === 0) return;
-    const merged = [...images, ...list].slice(0, 3);
-    setImages(merged);
     event.target.value = "";
+    if (list.length === 0) return;
+
+    const validFiles: File[] = [];
+    const errors: string[] = [];
+
+    for (const file of list) {
+      const validationError = validateSelectedImageFile(file);
+      if (validationError) {
+        errors.push(validationError);
+      } else {
+        validFiles.push(file);
+      }
+    }
+
+    if (validFiles.length > 0) {
+      const remainingSlots = Math.max(0, V4_MEDIA_LIMITS.maxImages - images.length);
+      if (validFiles.length > remainingSlots) {
+        errors.push("Você pode enviar no máximo 3 imagens por obra.");
+      }
+      const nextImages = [...images, ...validFiles.slice(0, remainingSlots)];
+      setImages(nextImages);
+    }
+
+    if (errors.length > 0) {
+      setErrorMessage(errors[0]);
+    } else {
+      setErrorMessage(null);
+    }
   };
 
   const handleRemoveImage = (index: number) => {
     setImages((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleAudioSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (!file) return;
+
+    const validationError = validateSelectedAudioFile(file);
+    if (validationError) {
+      setErrorMessage(validationError);
+      return;
+    }
+
+    setAudioFile(file);
+    setErrorMessage(null);
+  };
+
+  const handleRemoveAudio = () => {
+    setAudioFile(null);
+    setAudioTitle("");
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -236,7 +360,7 @@ export function SendArtworkForm({
         ...images.map((file, idx) => ({
           slot: "image" as const,
           position: idx as 0 | 1 | 2,
-          mime_type: file.type || "image/jpeg",
+          mime_type: resolveDeclaredImageMime(file) ?? "image/jpeg",
           size_bytes: file.size,
           filename: file.name,
         })),
@@ -244,7 +368,7 @@ export function SendArtworkForm({
           ? [
               {
                 slot: "audio" as const,
-                mime_type: audioFile.type || "audio/mpeg",
+                mime_type: resolveDeclaredAudioMime(audioFile) ?? "audio/mpeg",
                 size_bytes: audioFile.size,
                 filename: audioFile.name,
               },
@@ -299,7 +423,9 @@ export function SendArtworkForm({
       }
 
       // ETAPA 2 — Vistoria binária, reprocessamento sharp (strip EXIF/GPS) e publicação transacional
-      setStepMessage("3/3 · Vistoria técnica, remoção de EXIF/GPS e geração do QR Code...");
+      setStepMessage(
+        "3/3 · Validando arquivos, removendo metadados de localização e gerando o QR Code..."
+      );
       const createRes = await fetch("/api/artworks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -643,7 +769,9 @@ export function SendArtworkForm({
               className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2.5 text-sm text-[#F5F5F7] disabled:cursor-not-allowed disabled:border-white/10 disabled:text-[#8E8E93] disabled:opacity-70 focus:border-white focus:outline-none"
             >
               <option value="">
-                {isCityOnlyFallback ? "Área Municipal (automático)" : "Selecione"}
+                {isCityOnlyFallback
+                  ? "Área geral da cidade (automático)"
+                  : "Selecione"}
               </option>
               {neighborhoodsForCity.map((nb) => (
                 <option key={nb.id} value={nb.id}>
@@ -698,20 +826,22 @@ export function SendArtworkForm({
 
         {/* Imagens (1 a 3) */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[#F5F5F7]">
+          <div className="space-y-1 text-xs">
+            <span className="block font-medium text-[#F5F5F7]">
               Imagens ({images.length}/3) *
             </span>
-            <span className="font-mono text-[11px] text-[#8E8E93]">
-              JPEG, PNG ou WebP · até 5 MB · EXIF/GPS removidos no servidor
-            </span>
+            <p className="font-mono text-[11px] leading-relaxed text-[#8E8E93]">
+              JPEG, PNG ou WebP · até 5 MB · metadados de localização removidos
+              ao enviar
+            </p>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#09090B] px-4 py-5 text-xs text-[#8E8E93] transition-colors hover:border-white/50 hover:text-[#F5F5F7]">
-            <ImagePlus className="size-4" aria-hidden="true" />
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#09090B] px-4 py-5 text-center text-xs text-[#8E8E93] transition-colors hover:border-white/50 hover:text-[#F5F5F7]">
+            <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
             <span>Selecionar imagens (1ª imagem será a capa)</span>
             <input
               type="file"
+              aria-label="Selecionar imagens da obra"
               accept="image/jpeg,image/png,image/webp"
               multiple
               disabled={images.length >= 3}
@@ -746,37 +876,69 @@ export function SendArtworkForm({
         </div>
 
         {/* Áudio opcional (0 ou 1) */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-xs">
+        <div className="space-y-3">
+          <div className="space-y-1 text-xs">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#F5F5F7]">
               <Music className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
-              <span>Áudio opcional (MP3, OGG, M4A · até 10 MB)</span>
+              <span>Áudio opcional</span>
+            </span>
+            <p className="font-mono text-[11px] leading-relaxed text-[#8E8E93]">
+              MP3, OGG ou M4A · até 10 MB · faixa complementar para ouvir junto
+              à obra
+            </p>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#09090B] px-4 py-4 text-center text-xs text-[#8E8E93] transition-colors hover:border-white/50 hover:text-[#F5F5F7]">
+            <Music className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {audioFile
+                ? "Trocar arquivo de áudio"
+                : "Selecionar arquivo de áudio (opcional)"}
             </span>
             <input
               type="file"
-              accept="audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a"
-              onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
-              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#8E8E93] file:mr-3 file:rounded file:border-0 file:bg-white/10 file:px-2.5 file:py-1 file:text-xs file:text-[#F5F5F7]"
+              aria-label="Selecionar arquivo de áudio opcional"
+              accept="audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.ogg,.m4a"
+              onChange={handleAudioSelected}
+              className="sr-only"
             />
           </label>
 
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-[#F5F5F7]">
-              Título do áudio (opcional)
-            </span>
-            <input
-              type="text"
-              maxLength={140}
-              disabled={!audioFile}
-              value={audioTitle}
-              onChange={(e) => setAudioTitle(e.target.value)}
-              placeholder="Ex.: Registro de ateliê"
-              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] disabled:opacity-40 focus:border-white focus:outline-none"
-            />
-          </label>
+          {audioFile ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#16161A] px-3 py-2 text-xs">
+                <span className="truncate font-mono text-[#F5F5F7]">
+                  [ÁUDIO] {audioFile.name} (
+                  {Math.max(1, Math.round(audioFile.size / 1024))} KB)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRemoveAudio}
+                  aria-label={`Remover áudio ${audioFile.name}`}
+                  className="text-[#8E8E93] hover:text-[#FB7185] cursor-pointer"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-[#F5F5F7]">
+                  Título do áudio (opcional)
+                </span>
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={audioTitle}
+                  onChange={(e) => setAudioTitle(e.target.value)}
+                  placeholder="Ex.: Registro de ateliê"
+                  className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+                />
+              </label>
+            </div>
+          ) : null}
         </div>
 
-        {/* Contato privado opcional (usado apenas pela moderação em caso de recuperação de PIN) */}
+        {/* Contato privado opcional (usado apenas pela equipe administrativa em caso de recuperação de PIN) */}
         <label className="block space-y-1.5 text-xs">
           <span className="font-medium text-[#F5F5F7]">
             Contato privado opcional (uso exclusivo administrativo)
@@ -786,12 +948,12 @@ export function SendArtworkForm({
             maxLength={240}
             value={contactValue}
             onChange={(e) => setContactValue(e.target.value)}
-            placeholder="Instagram, e-mail ou sinal privado para comprovar titularidade caso perca o PIN"
+            placeholder="Instagram, e-mail ou contato direto"
             className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
           />
-          <span className="block text-[11px] text-[#8E8E93]">
-            Nunca exibido publicamente. Armazenado isoladamente em{" "}
-            <code>artwork_contacts</code>.
+          <span className="block text-[11px] leading-relaxed text-[#8E8E93]">
+            Nunca exibido publicamente. Guardado em separado e visível apenas
+            pela equipe administrativa.
           </span>
         </label>
       </fieldset>

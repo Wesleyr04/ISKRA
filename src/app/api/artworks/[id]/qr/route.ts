@@ -4,7 +4,10 @@ import {
   generateArtworkQrPng,
   generateArtworkQrSvg,
 } from "@/lib/circulation/qr";
-import { getPublicSupabaseEnv } from "@/lib/env";
+import {
+  resolvePublicSiteUrl,
+  SiteUrlConfigurationError,
+} from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
 import { SupabaseCirculationRepository } from "@/repositories/supabase/supabase-circulation.repository";
@@ -56,7 +59,21 @@ export async function GET(
     slug = preview.slug;
   }
 
-  const { siteUrl } = getPublicSupabaseEnv();
+  let siteUrl: string;
+  try {
+    siteUrl = resolvePublicSiteUrl({
+      headers: request.headers,
+      requestUrl: request.url,
+    });
+  } catch (err) {
+    if (err instanceof SiteUrlConfigurationError) {
+      return NextResponse.json(
+        { error: err.code, message: err.message },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    throw err;
+  }
 
   if (parsedFormat.data.format === "png") {
     const pngBuffer = await generateArtworkQrPng(qrCode, siteUrl);

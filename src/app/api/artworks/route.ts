@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { listArtworksQuerySchema } from "@/domain/schemas/circulation.schema";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
+  resolvePublicSiteUrl,
+  SiteUrlConfigurationError,
+  tryResolvePublicSiteUrl,
+} from "@/lib/site-url";
+import {
   CirculationServiceError,
   createProductionCirculationService,
   listPublicArtworks,
@@ -28,7 +33,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await listPublicArtworks(parsed.data);
+    const siteUrl = tryResolvePublicSiteUrl({
+      headers: request.headers,
+      requestUrl: request.url,
+    });
+    const result = await listPublicArtworks(parsed.data, siteUrl);
     return NextResponse.json(result, {
       status: 200,
       headers: { "Cache-Control": "no-store" },
@@ -46,7 +55,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const service = createProductionCirculationService();
+    const siteUrl = resolvePublicSiteUrl({
+      headers: request.headers,
+      requestUrl: request.url,
+    });
+    const service = createProductionCirculationService({ siteUrl });
     if (!service) {
       return NextResponse.json(
         {
@@ -74,6 +87,13 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (err) {
+    if (err instanceof SiteUrlConfigurationError) {
+      return NextResponse.json(
+        { error: err.code, message: err.message },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     if (err instanceof CirculationServiceError) {
       const headers: Record<string, string> = { "Cache-Control": "no-store" };
       if (err.retryAfterSeconds) {

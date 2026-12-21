@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isProductionRuntime,
+  tryResolvePublicSiteUrl,
+} from "@/lib/site-url";
 
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
@@ -60,16 +64,20 @@ export function getPublicSupabaseEnv() {
     ),
   });
 
+  const resolvedSiteUrl =
+    tryResolvePublicSiteUrl() ??
+    (isProductionRuntime() ? "" : "http://localhost:3000");
+
   if (!parsed.success) {
     return {
-      siteUrl: "http://localhost:3000",
+      siteUrl: resolvedSiteUrl,
       supabaseUrl: undefined,
       supabaseAnonKey: undefined,
     };
   }
 
   return {
-    siteUrl: parsed.data.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    siteUrl: resolvedSiteUrl,
     supabaseUrl: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   };
@@ -96,9 +104,13 @@ export function getServerSupabaseEnv() {
       nonEmpty(process.env.ISKRA_GEOLOCATION_TIMEOUT_MS) ?? "10000",
   });
 
+  const resolvedSiteUrl =
+    tryResolvePublicSiteUrl() ??
+    (isProductionRuntime() ? "" : "http://localhost:3000");
+
   if (!parsed.success) {
     return {
-      siteUrl: "http://localhost:3000",
+      siteUrl: resolvedSiteUrl,
       supabaseUrl: undefined,
       supabaseAnonKey: undefined,
       serviceRoleKey: undefined,
@@ -112,7 +124,7 @@ export function getServerSupabaseEnv() {
   }
 
   return {
-    siteUrl: parsed.data.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    siteUrl: resolvedSiteUrl,
     supabaseUrl: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,

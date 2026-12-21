@@ -5,10 +5,16 @@ import { ArtworkAudioPlayer } from "@/components/circulation/ArtworkAudioPlayer"
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
 import { SendArtworkForm } from "@/components/circulation/SendArtworkForm";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import {
   PREVIEW_PUBLIC_ARTWORKS,
   SEED_NEIGHBORHOODS,
 } from "@/repositories/memory/in-memory-circulation.repository";
+
+const mockPathname = vi.hoisted(() => ({ current: "/" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname.current,
+}));
 
 describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e visualização mobile)", () => {
   it("renderiza ArtworkAudioPlayer com preload='none', sem autoplay e interrompe áudio ao desmontar ou trocar obra", () => {
@@ -134,5 +140,75 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     expect(screen.getByRole("button", { name: /copiar pin/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^ocultar$/i }));
     expect(pinInput.type).toBe("password");
+  });
+
+  it("valida fotos HEIC/maiores que 5 MB no client, exibe título do áudio apenas após selecionar arquivo e remove jargões em /enviar", () => {
+    render(
+      <SendArtworkForm
+        neighborhoods={SEED_NEIGHBORHOODS}
+        storageSource="preview"
+      />
+    );
+
+    // Sem nomes internos de tabela nem jargão EXIF/GPS na interface
+    expect(screen.queryByText(/artwork_contacts/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/EXIF\/GPS/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/metadados de localização removidos ao enviar/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Instagram, e-mail ou contato direto")
+    ).toBeInTheDocument();
+
+    // Título do áudio começa oculto antes de selecionar áudio
+    expect(
+      screen.queryByLabelText(/título do áudio/i)
+    ).not.toBeInTheDocument();
+
+    // Rejeita foto HEIC (câmera iOS) com mensagem orientativa clara
+    const imageInput = screen.getByLabelText("Selecionar imagens da obra");
+    const heicFile = new File(["fake-heic"], "IMG_0192.HEIC", {
+      type: "image/heic",
+    });
+    fireEvent.change(imageInput, { target: { files: [heicFile] } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/HEIC\/HEIF/i);
+
+    // Rejeita imagem acima de 5 MB com mensagem orientativa clara
+    const bigJpeg = new File([new Uint8Array(6 * 1024 * 1024)], "mural.jpg", {
+      type: "image/jpeg",
+    });
+    fireEvent.change(imageInput, { target: { files: [bigJpeg] } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/ultrapassa o limite de 5 MB/i);
+
+    // Ao selecionar áudio válido, exibe o arquivo selecionado e o campo Título do áudio
+    const audioInput = screen.getByLabelText("Selecionar arquivo de áudio opcional");
+    const validAudio = new File(["fake-mp3"], "rua-noite.mp3", {
+      type: "audio/mpeg",
+    });
+    fireEvent.change(audioInput, { target: { files: [validAudio] } });
+    expect(screen.getByText(/rua-noite\.mp3/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/título do áudio/i)).toBeInTheDocument();
+
+    // Ao remover o áudio, o campo Título do áudio volta a ficar oculto
+    fireEvent.click(
+      screen.getByRole("button", { name: /remover áudio rua-noite\.mp3/i })
+    );
+    expect(
+      screen.queryByLabelText(/título do áudio/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("oculta o botão + Enviar na navbar quando o usuário já está em /enviar", () => {
+    mockPathname.current = "/";
+    const { rerender } = render(<SiteHeader />);
+    expect(screen.getByRole("link", { name: /enviar/i })).toBeInTheDocument();
+
+    mockPathname.current = "/enviar";
+    rerender(<SiteHeader />);
+    expect(
+      screen.queryByRole("link", { name: /enviar/i })
+    ).not.toBeInTheDocument();
+
+    mockPathname.current = "/";
   });
 });

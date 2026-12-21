@@ -32,6 +32,7 @@ import {
   normalizeVulgo,
 } from "@/lib/circulation/vulgo";
 import { getServerSupabaseEnv } from "@/lib/env";
+import { resolvePublicSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   CirculationRepository,
@@ -75,7 +76,9 @@ export interface CirculationServiceDeps {
   readonly autoPublish: boolean;
 }
 
-export function createProductionCirculationService(): CirculationService | null {
+export function createProductionCirculationService(options?: {
+  readonly siteUrl?: string;
+}): CirculationService | null {
   const adminClient = createSupabaseAdminClient();
   if (!adminClient) return null;
 
@@ -89,10 +92,12 @@ export function createProductionCirculationService(): CirculationService | null 
     );
   }
 
+  const resolvedSiteUrl = options?.siteUrl || env.siteUrl || resolvePublicSiteUrl();
+
   return new CirculationService({
-    repository: new SupabaseCirculationRepository(adminClient, env.siteUrl),
+    repository: new SupabaseCirculationRepository(adminClient, resolvedSiteUrl),
     storage: new SupabaseCirculationStorage(adminClient),
-    siteUrl: env.siteUrl,
+    siteUrl: resolvedSiteUrl,
     networkSaltSecret,
     autoPublish: env.artworkAutoPublish,
   });
@@ -900,7 +905,8 @@ export async function listPublicMunicipalCities(): Promise<
 }
 
 export async function listPublicArtworks(
-  filter: ListPublishedArtworksFilter = {}
+  filter: ListPublishedArtworksFilter = {},
+  siteUrl?: string
 ): Promise<{
   source: "supabase" | "preview";
   artworks: PublicArtworkDTO[];
@@ -929,7 +935,7 @@ export async function listPublicArtworks(
     return { source: "preview", artworks: [...filtered] };
   }
 
-  const repo = new SupabaseCirculationRepository(adminClient);
+  const repo = new SupabaseCirculationRepository(adminClient, siteUrl);
   const artworks = await repo.listPublishedArtworks(filter);
   return { source: "supabase", artworks };
 }

@@ -157,7 +157,7 @@ export class SupabaseCirculationRepository implements CirculationRepository {
 
   constructor(private readonly client: SupabaseClient, siteUrl?: string) {
     this.storage = new SupabaseCirculationStorage(client);
-    this.siteUrl = siteUrl ?? getPublicSupabaseEnv().siteUrl;
+    this.siteUrl = siteUrl || getPublicSupabaseEnv().siteUrl;
   }
 
   private mapArtworkRowToPublicDTO(row: JoinedArtworkRow): PublicArtworkDTO {

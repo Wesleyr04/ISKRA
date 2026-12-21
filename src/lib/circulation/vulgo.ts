@@ -1,4 +1,9 @@
 import crypto from "node:crypto";
+import {
+  isLocalHostname,
+  isProductionRuntime,
+  resolvePublicSiteUrl,
+} from "@/lib/site-url";
 
 const BASE62_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -103,12 +108,25 @@ export function buildArtworkSlug(title: string, qrCode: string): string {
 }
 
 /**
- * Monta a URL definitiva do QR Code (`/q/[code]`) a partir da URL configurada do projeto.
+ * Monta a URL definitiva do QR Code (`/q/[code]`) a partir da URL pública resolvida do projeto.
+ * Em produção/Vercel, jamais permite emitir `localhost` no destino do QR Code.
  */
-export function buildQrPublicUrl(
-  qrCode: string,
-  siteUrl = "http://localhost:3000"
-): string {
-  const cleanBase = siteUrl.trim().replace(/\/+$/, "");
-  return `${cleanBase}/q/${encodeURIComponent(qrCode)}`;
+export function buildQrPublicUrl(qrCode: string, siteUrl?: string): string {
+  const trimmed = siteUrl?.trim().replace(/\/+$/, "");
+  let effectiveBase = trimmed;
+
+  if (!effectiveBase) {
+    effectiveBase = resolvePublicSiteUrl();
+  } else if (isProductionRuntime()) {
+    try {
+      const parsed = new URL(effectiveBase);
+      if (isLocalHostname(parsed.hostname) || parsed.protocol !== "https:") {
+        effectiveBase = resolvePublicSiteUrl();
+      }
+    } catch {
+      effectiveBase = resolvePublicSiteUrl();
+    }
+  }
+
+  return `${effectiveBase}/q/${encodeURIComponent(qrCode)}`;
 }

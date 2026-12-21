@@ -23,6 +23,10 @@ function isRouteActive(pathname: string, href: string): boolean {
 
 export function SiteHeader({ className }: SiteHeaderProps) {
   const pathname = usePathname() ?? "/";
+  const isOnPrimaryActionRoute = isRouteActive(
+    pathname,
+    ISKRA_PRIMARY_ACTION.href
+  );
   const [openForPathname, setOpenForPathname] = React.useState<string | null>(
     null
   );
@@ -99,23 +103,15 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         </nav>
 
         <div className="flex items-center gap-2.5">
-          <Link
-            href={ISKRA_PRIMARY_ACTION.href}
-            aria-current={
-              isRouteActive(pathname, ISKRA_PRIMARY_ACTION.href)
-                ? "page"
-                : undefined
-            }
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] uppercase transition-colors",
-              isRouteActive(pathname, ISKRA_PRIMARY_ACTION.href)
-                ? "bg-[#D0BD65] text-[#09090B]"
-                : "border border-white/25 bg-white text-[#09090B] hover:opacity-90"
-            )}
-          >
-            <Plus className="size-3" aria-hidden="true" />
-            <span>{ISKRA_PRIMARY_ACTION.label}</span>
-          </Link>
+          {!isOnPrimaryActionRoute ? (
+            <Link
+              href={ISKRA_PRIMARY_ACTION.href}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-[#09090B] uppercase transition-colors hover:opacity-90"
+            >
+              <Plus className="size-3" aria-hidden="true" />
+              <span>{ISKRA_PRIMARY_ACTION.label}</span>
+            </Link>
+          ) : null}
 
           <button
             type="button"
@@ -183,14 +179,16 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           </nav>
 
           <div className="mt-8 space-y-5 border-t border-white/[0.08] pt-5">
-            <Link
-              href={ISKRA_PRIMARY_ACTION.href}
-              onClick={() => setOpenForPathname(null)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase"
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              <span>Enviar obra</span>
-            </Link>
+            {!isOnPrimaryActionRoute ? (
+              <Link
+                href={ISKRA_PRIMARY_ACTION.href}
+                onClick={() => setOpenForPathname(null)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Enviar obra</span>
+              </Link>
+            ) : null}
             <p className="font-serif text-lg italic text-[#8E8E93]">
               {ISKRA_BRAND_RATIONALE.tagline}
             </p>
