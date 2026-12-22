@@ -1,184 +1,212 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
 import {
   inspectAndReprocessImage,
   MediaInspectionError,
 } from "@/lib/circulation/media-inspector";
 import { computeDominioOverview } from "@/lib/dominio/ranking";
-import {
-  signSparkPassToken,
-  verifySparkPassToken,
-} from "@/lib/sparks/token";
 import { SEED_NEIGHBORHOODS } from "@/repositories/memory/in-memory-circulation.repository";
 import { DEFAULT_CITY_MAPS } from "@/repositories/memory/in-memory-dominio.repository";
 import { InMemorySparksRepository } from "@/repositories/memory/in-memory-sparks.repository";
+import * as sparksServiceModule from "@/services/sparks.service";
 import {
+  MAX_SPARKS_PER_VISITOR,
   SparksService,
   SparksServiceError,
 } from "@/services/sparks.service";
 
-const HMAC_SECRET = "iskra-v4-spark-test-hmac-secret-32chars!!";
+const revalidatePathMock = vi.fn();
+const cookieGetMock = vi.fn();
+
+vi.mock("next/cache", () => ({
+  revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => cookieGetMock(name),
+  }),
+}));
+
+const VISITOR_SALT = "iskra-v4-spark-test-visitor-salt-32chars!!";
 const NETWORK_SECRET = "iskra-v4-spark-test-net-secret-32chars!!";
-const VISITOR_A = "a".repeat(64);
-const VISITOR_B = "b".repeat(64);
+const ARTWORK_UUID_1 = "11111111-1111-4111-8111-111111111111";
+const ARTWORK_UUID_2 = "22222222-2222-4222-8222-222222222222";
 
 function createSparksHarness() {
   const repository = new InMemorySparksRepository([
-    { id: "art-001", slug: "vigilia-na-barra-funda", status: "published" },
-    { id: "art-002", slug: "ecos-da-lapa", status: "published" },
+    {
+      id: ARTWORK_UUID_1,
+      slug: "vigilia-na-barra-funda",
+      status: "published",
+      sparks_count: 2,
+      moral: 5,
+    },
+    {
+      id: ARTWORK_UUID_2,
+      slug: "ecos-da-lapa",
+      status: "published",
+      sparks_count: 0,
+      moral: 0,
+    },
   ]);
   const service = new SparksService({
     repository,
-    sessionHmacSecret: HMAC_SECRET,
+    visitorSalt: VISITOR_SALT,
     networkSaltSecret: NETWORK_SECRET,
   });
   return { repository, service };
 }
 
-describe("ISKRA v4.4 — Faísca ISKRA (1..3) + Upload de JPEG Mobile Real", () => {
-  it("rejeita reação sem cookie HMAC ou com cookie válido de outra obra", async () => {
-    const { service } = createSparksHarness();
-
-    await expect(
-      service.setArtworkSparkLevel({
-        slug: "vigilia-na-barra-funda",
-        rawBody: { level: 1 },
-        sparkPassToken: undefined,
-        clientIp: "203.0.113.10",
-      })
-    ).rejects.toMatchObject({
-      status: 403,
-      code: "SPARK_TOKEN_REQUIRED",
-    });
-
-    // Token assinado para art-002 não pode reagir em art-001
-    const tokenOtherArtwork = signSparkPassToken(
-      {
-        artwork_id: "art-002",
-        qr_scan_id: "scan-other",
-        visitor_hash: VISITOR_A,
-        has_gps_verified: false,
-        location_scope: "general",
-      },
-      HMAC_SECRET
-    );
-
-    await expect(
-      service.setArtworkSparkLevel({
-        slug: "vigilia-na-barra-funda",
-        rawBody: { level: 2 },
-        sparkPassToken: tokenOtherArtwork,
-        clientIp: "203.0.113.10",
-      })
-    ).rejects.toMatchObject({
-      status: 403,
-      code: "SPARK_TOKEN_MISMATCH",
-    });
-
-    // Token adulterado ou expirado deve falhar na verificação
-    expect(
-      verifySparkPassToken(`${tokenOtherArtwork}00`, HMAC_SECRET)
-    ).toBeNull();
-    const expired = signSparkPassToken(
-      {
-        artwork_id: "art-001",
-        qr_scan_id: null,
-        visitor_hash: VISITOR_A,
-        has_gps_verified: false,
-        location_scope: "general",
-      },
-      HMAC_SECRET,
-      Date.now() - 40 * 60 * 1000,
-      30 * 60
-    );
-    expect(verifySparkPassToken(expired, HMAC_SECRET)).toBeNull();
+describe("ISKRA v4.4 — Ignição / Brasa Contida (0..10 atômica, idempotência, rota HTTP e Upload JPEG Mobile)", () => {
+  afterEach(() => {
+    revalidatePathMock.mockReset();
+    cookieGetMock.mockReset();
+    vi.restoreAllMocks();
   });
 
-  it("aceita scan sem GPS, executa ciclo UPSERT 1 -> 2 -> 3 -> 0 sem duplicar visitor_hash e soma total_sparks corretamente", async () => {
+  it("POST /api/obras/[slug]/spark persiste carga válida, define cookie HttpOnly iskra_vid, revalida rotas e retorna moral atualizada", async () => {
     const { service, repository } = createSparksHarness();
+    cookieGetMock.mockReturnValue(undefined);
+    vi.spyOn(
+      sparksServiceModule,
+      "createProductionSparksService"
+    ).mockReturnValue(service);
 
-    // Visitante A escaneou QR SEM GPS (`has_gps_verified: false`, `location_scope: "general"`)
-    const tokenA = signSparkPassToken(
+    const { POST } = await import("@/app/api/obras/[slug]/spark/route");
+    const req = new Request(
+      `http://localhost:3000/api/obras/${ARTWORK_UUID_1}/spark`,
       {
-        artwork_id: "art-001",
-        qr_scan_id: "scan-a-nogps",
-        visitor_hash: VISITOR_A,
-        has_gps_verified: false,
-        location_scope: "general",
-      },
-      HMAC_SECRET
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "203.0.113.10",
+        },
+        body: JSON.stringify({ targetCount: 4 }),
+      }
     );
 
-    const s1 = await service.setArtworkSparkLevel({
-      slug: "vigilia-na-barra-funda",
-      rawBody: { level: 1 },
-      sparkPassToken: tokenA,
-      clientIp: "203.0.113.11",
+    const res = await POST(req, {
+      params: Promise.resolve({ slug: ARTWORK_UUID_1 }),
     });
-    expect(s1.viewer_spark_level).toBe(1);
-    expect(s1.summary.total_sparks).toBe(1);
-    expect(s1.summary.unique_visitors).toBe(1);
-    expect(repository.sparks.size).toBe(1);
+    expect(res.status).toBe(200);
 
-    const s2 = await service.setArtworkSparkLevel({
+    const body = await res.json();
+    expect(body).toMatchObject({
+      ok: true,
+      artworkId: ARTWORK_UUID_1,
       slug: "vigilia-na-barra-funda",
-      rawBody: { level: 2 },
-      sparkPassToken: tokenA,
-      clientIp: "203.0.113.11",
+      visitorCount: 4,
+      maxPerVisitor: MAX_SPARKS_PER_VISITOR,
+      appliedDelta: 4,
+      sparksCount: 6,
+      moral: 9,
+      uniqueVisitors: 1,
     });
-    expect(s2.viewer_spark_level).toBe(2);
-    expect(s2.summary.total_sparks).toBe(2);
-    expect(s2.summary.unique_visitors).toBe(1);
-    expect(repository.sparks.size).toBe(1);
 
-    const s3 = await service.setArtworkSparkLevel({
-      slug: "vigilia-na-barra-funda",
-      rawBody: { level: 3 },
-      sparkPassToken: tokenA,
-      clientIp: "203.0.113.11",
-    });
-    expect(s3.viewer_spark_level).toBe(3);
-    expect(s3.summary.total_sparks).toBe(3);
-    expect(s3.summary.unique_visitors).toBe(1);
-    expect(repository.sparks.size).toBe(1);
+    // Cookie anônimo `iskra_vid` recém-gerado no servidor
+    const setCookie = res.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("iskra_vid=");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("Max-Age=31536000");
+    expect(setCookie.toLowerCase()).toContain("samesite=lax");
 
-    // Visitante B com GPS também acende nível 2 -> soma total = 5, unique_visitors = 2
-    const tokenB = signSparkPassToken(
-      {
-        artwork_id: "art-001",
-        qr_scan_id: "scan-b-gps",
-        visitor_hash: VISITOR_B,
-        has_gps_verified: true,
-        location_scope: "neighborhood",
-      },
-      HMAC_SECRET
+    // Revalidação imediata das rotas públicas afetadas (incluindo Top 3 da Home)
+    expect(revalidatePathMock).toHaveBeenCalledWith("/");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/obras");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/dominio");
+    expect(revalidatePathMock).toHaveBeenCalledWith(
+      "/obra/vigilia-na-barra-funda"
     );
-    const sB = await service.setArtworkSparkLevel({
-      slug: "vigilia-na-barra-funda",
-      rawBody: { level: 2 },
-      sparkPassToken: tokenB,
+
+    expect(repository.sparks.size).toBe(1);
+    expect(repository.artworksById.get(ARTWORK_UUID_1)?.moral).toBe(9);
+  });
+
+  it("regra monotônica trata requisições paralelas idênticas (4 e 4) e fora de ordem (5 depois 3) sem inflar moral e respeitando teto 10", async () => {
+    const { service, repository } = createSparksHarness();
+    const visitorCookieA = "a".repeat(64);
+    const visitorCookieB = "b".repeat(64);
+
+    // Duas requisições idênticas com targetCount: 4 em paralelo -> delta total aplicado = 4 (nunca 8)
+    const [r1, r2] = await Promise.all([
+      service.applyArtworkIgnition({
+        identifier: ARTWORK_UUID_2,
+        rawBody: { targetCount: 4 },
+        visitorCookieValue: visitorCookieA,
+        clientIp: "203.0.113.11",
+      }),
+      service.applyArtworkIgnition({
+        identifier: ARTWORK_UUID_2,
+        rawBody: { targetCount: 4 },
+        visitorCookieValue: visitorCookieA,
+        clientIp: "203.0.113.11",
+      }),
+    ]);
+
+    expect(r1.state.appliedDelta + r2.state.appliedDelta).toBe(4);
+    expect(repository.artworksById.get(ARTWORK_UUID_2)?.moral).toBe(4);
+    expect(repository.artworksById.get(ARTWORK_UUID_2)?.sparks_count).toBe(4);
+
+    // Fora de ordem: chega 5 e depois chega um pacote atrasado com 3 -> 3 é ignorado (appliedDelta = 0)
+    const r5 = await service.applyArtworkIgnition({
+      identifier: "ecos-da-lapa",
+      rawBody: { targetCount: 5 },
+      visitorCookieValue: visitorCookieA,
+      clientIp: "203.0.113.11",
+    });
+    expect(r5.state.visitorCount).toBe(5);
+    expect(r5.state.appliedDelta).toBe(1);
+    expect(r5.state.moral).toBe(5);
+
+    const r3Late = await service.applyArtworkIgnition({
+      identifier: "ecos-da-lapa",
+      rawBody: { targetCount: 3 },
+      visitorCookieValue: visitorCookieA,
+      clientIp: "203.0.113.11",
+    });
+    expect(r3Late.state.visitorCount).toBe(5);
+    expect(r3Late.state.appliedDelta).toBe(0);
+    expect(r3Late.state.moral).toBe(5);
+
+    // Evolui até o teto 10 e tenta repetir 10 -> aplicado apenas delta restante (5) e depois 0
+    const r10 = await service.applyArtworkIgnition({
+      identifier: ARTWORK_UUID_2,
+      rawBody: { targetCount: 10 },
+      visitorCookieValue: visitorCookieA,
+      clientIp: "203.0.113.11",
+    });
+    expect(r10.state.visitorCount).toBe(10);
+    expect(r10.state.appliedDelta).toBe(5);
+    expect(r10.state.moral).toBe(10);
+
+    const r10Repeat = await service.applyArtworkIgnition({
+      identifier: ARTWORK_UUID_2,
+      rawBody: { targetCount: 10 },
+      visitorCookieValue: visitorCookieA,
+      clientIp: "203.0.113.11",
+    });
+    expect(r10Repeat.state.visitorCount).toBe(10);
+    expect(r10Repeat.state.appliedDelta).toBe(0);
+    expect(r10Repeat.state.moral).toBe(10);
+
+    // Segundo visitante independente soma normalmente até 10 sobre a mesma obra
+    const rVisitorB = await service.applyArtworkIgnition({
+      identifier: ARTWORK_UUID_2,
+      rawBody: { targetCount: 7 },
+      visitorCookieValue: visitorCookieB,
       clientIp: "203.0.113.12",
     });
-    expect(sB.summary.total_sparks).toBe(5);
-    expect(sB.summary.unique_visitors).toBe(2);
-    expect(sB.summary.by_level).toEqual({ 1: 0, 2: 1, 3: 1 });
+    expect(rVisitorB.state.visitorCount).toBe(7);
+    expect(rVisitorB.state.appliedDelta).toBe(7);
+    expect(rVisitorB.state.sparksCount).toBe(17);
+    expect(rVisitorB.state.moral).toBe(17);
+    expect(rVisitorB.state.uniqueVisitors).toBe(2);
 
-    // Visitante A toca novamente após nível 3 -> nível 0 remove sua linha
-    const s0 = await service.setArtworkSparkLevel({
-      slug: "vigilia-na-barra-funda",
-      rawBody: { level: 0 },
-      sparkPassToken: tokenA,
-      clientIp: "203.0.113.11",
-    });
-    expect(s0.viewer_spark_level).toBe(0);
-    expect(s0.summary.total_sparks).toBe(2);
-    expect(s0.summary.unique_visitors).toBe(1);
-    expect(repository.sparks.size).toBe(1);
-
-    // Isolamento territorial: faíscas jamais alteram o cálculo do DOMÍNIO
+    // Isolamento territorial: ignições jamais alteram o cálculo geográfico do DOMÍNIO
     const dominioOverview = computeDominioOverview({
       month: "2026-12",
       scope: "br",
@@ -189,29 +217,102 @@ describe("ISKRA v4.4 — Faísca ISKRA (1..3) + Upload de JPEG Mobile Real", () 
       source: "preview",
     });
     expect(dominioOverview.influence_summary.territorial_influence).toBe(0);
-    expect(dominioOverview.influence_summary.total_general_influence).toBe(0);
     expect(dominioOverview.rankings).toHaveLength(0);
   });
 
-  it("valida segurança da migration SQL de public.artwork_sparks (UNIQUE, CHECK 1..3, bloqueio anon 42501 e sem IP bruto)", () => {
-    const sqlPath = path.resolve(
+  it("rejeita payloads inválidos (targetCount 99, 0, negativo ou campos extras como visitorHash/moral) com HTTP 400", async () => {
+    const { service } = createSparksHarness();
+    cookieGetMock.mockReturnValue(undefined);
+    vi.spyOn(
+      sparksServiceModule,
+      "createProductionSparksService"
+    ).mockReturnValue(service);
+
+    const { POST } = await import("@/app/api/obras/[slug]/spark/route");
+
+    const invalidBodies = [
+      { targetCount: 99 },
+      { targetCount: 0 },
+      { targetCount: -3 },
+      { targetCount: 2.5 },
+      { targetCount: 3, visitorHash: "forged-hash" },
+      { targetCount: 3, moral: 9999 },
+      { targetCount: 3, delta: 10 },
+    ];
+
+    for (const payload of invalidBodies) {
+      const req = new Request(
+        `http://localhost:3000/api/obras/${ARTWORK_UUID_1}/spark`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const res = await POST(req, {
+        params: Promise.resolve({ slug: ARTWORK_UUID_1 }),
+      });
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+    }
+
+    // Obra inexistente retorna HTTP 404
+    await expect(
+      service.applyArtworkIgnition({
+        identifier: "obra-inexistente-xyz",
+        rawBody: { targetCount: 2 },
+        visitorCookieValue: undefined,
+        clientIp: "203.0.113.10",
+      })
+    ).rejects.toBeInstanceOf(SparksServiceError);
+  });
+
+  it("valida segurança e atomicidade da migration SQL de Ignição (202612210001) e da migration base (202612200005)", () => {
+    const legacySqlPath = path.resolve(
       import.meta.dirname,
       "../../../supabase/migrations/202612200005_iskra_v4_artwork_sparks.sql"
     );
-    const sql = fs.readFileSync(sqlPath, "utf8");
+    const legacySql = fs.readFileSync(legacySqlPath, "utf8");
+    expect(legacySql).toContain("CREATE TABLE IF NOT EXISTS public.artwork_sparks");
+    expect(legacySql).toContain("ALTER TABLE public.artwork_sparks ENABLE ROW LEVEL SECURITY;");
 
-    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.artwork_sparks");
-    expect(sql).toContain("spark_level smallint NOT NULL CHECK (spark_level BETWEEN 1 AND 3)");
-    expect(sql).toContain("UNIQUE (artwork_id, visitor_hash)");
-    expect(sql).toContain("ALTER TABLE public.artwork_sparks ENABLE ROW LEVEL SECURITY;");
-    expect(sql).toContain("REVOKE ALL ON TABLE public.artwork_sparks FROM PUBLIC, anon, authenticated;");
-    expect(sql).toContain("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.artwork_sparks TO service_role;");
-    expect(sql).toContain("USING (false)");
-    expect(sql).not.toMatch(/\bip_address\b/i);
+    const atomicSqlPath = path.resolve(
+      import.meta.dirname,
+      "../../../supabase/migrations/202612210001_iskra_v4_ignition_sparks_atomic.sql"
+    );
+    const atomicSql = fs.readFileSync(atomicSqlPath, "utf8");
+
+    expect(atomicSql).toContain("ADD COLUMN IF NOT EXISTS sparks_count");
+    expect(atomicSql).toContain("ADD COLUMN IF NOT EXISTS moral");
+    expect(atomicSql).toContain("CHECK (spark_count >= 0 AND spark_count <= 10)");
+    expect(atomicSql).toContain("UNIQUE (artwork_id, visitor_hash)");
+    expect(atomicSql).toContain(
+      "CREATE OR REPLACE FUNCTION public.set_artwork_visitor_sparks"
+    );
+    expect(atomicSql).toContain("SECURITY DEFINER");
+    expect(atomicSql).toContain("SET search_path = public");
+    expect(atomicSql).toContain("FOR UPDATE;");
+    expect(atomicSql).toContain(
+      "v_clamped_target := LEAST(GREATEST(COALESCE(p_target_count, 0), 0), 10);"
+    );
+    expect(atomicSql).toContain(
+      "v_new_count := GREATEST(v_current_count, v_clamped_target);"
+    );
+    expect(atomicSql).toContain(
+      "REVOKE ALL ON TABLE public.artwork_sparks FROM PUBLIC, anon, authenticated;"
+    );
+    expect(atomicSql).toContain(
+      "REVOKE INSERT, UPDATE, DELETE ON TABLE public.artworks FROM PUBLIC, anon;"
+    );
+    expect(atomicSql).toContain(
+      "REVOKE ALL ON FUNCTION public.set_artwork_visitor_sparks(uuid, text, integer)"
+    );
+    expect(atomicSql).toContain("TO service_role;");
+    expect(atomicSql).not.toMatch(/\bip_address\b/i);
   });
 
   it("aceita JPEG real de alta resolução de celular (>4096px, progressivo, com EXIF e bytes finais extras) sem falso positivo e rejeita >20 MB", async () => {
-    // Simula foto real de câmera Android ~17,3 MP (4800 x 3600) progressiva + EXIF + trailing MPF bytes após FF D9
     const highResJpeg = await sharp({
       create: {
         width: 4800,
@@ -239,7 +340,7 @@ describe("ISKRA v4.4 — Faísca ISKRA (1..3) + Upload de JPEG Mobile Real", () 
 
     const result = await inspectAndReprocessImage({
       buffer: jpegWithTrailingMotionData,
-      declaredMime: "IMAGE/JPG", // case-insensitive + alias image/jpg
+      declaredMime: "IMAGE/JPG",
     });
 
     expect(result.mimeType).toBe("image/webp");
@@ -258,39 +359,14 @@ describe("ISKRA v4.4 — Faísca ISKRA (1..3) + Upload de JPEG Mobile Real", () 
       "SENSITIVE-LOCATION-TAG"
     );
 
-    // Arquivo acima do teto de 20 MB é rejeitado claramente com FILE_TOO_LARGE
     const over20Mb = Buffer.alloc(V4_MEDIA_LIMITS.maxImageSizeBytes + 16, 0xff);
     await expect(
       inspectAndReprocessImage({ buffer: over20Mb, declaredMime: "image/jpeg" })
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
 
-    // JPEG truncado real continua sendo rejeitado com segurança
     const truncated = highResJpeg.subarray(0, 64);
     await expect(
       inspectAndReprocessImage({ buffer: truncated, declaredMime: "image/jpeg" })
     ).rejects.toBeInstanceOf(MediaInspectionError);
-  });
-
-  it("rejeita níveis de faísca fora de 0..3 via validação Zod", async () => {
-    const { service } = createSparksHarness();
-    const tokenA = signSparkPassToken(
-      {
-        artwork_id: "art-001",
-        qr_scan_id: null,
-        visitor_hash: VISITOR_A,
-        has_gps_verified: false,
-        location_scope: "general",
-      },
-      HMAC_SECRET
-    );
-
-    await expect(
-      service.setArtworkSparkLevel({
-        slug: "vigilia-na-barra-funda",
-        rawBody: { level: 4 },
-        sparkPassToken: tokenA,
-        clientIp: "203.0.113.11",
-      })
-    ).rejects.toBeInstanceOf(SparksServiceError);
   });
 });

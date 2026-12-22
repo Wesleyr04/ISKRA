@@ -24,6 +24,7 @@ const serverEnvSchema = publicEnvSchema.extend({
     .default(50),
   ISKRA_SESSION_HMAC_SECRET: z.string().min(16).optional(),
   ISKRA_NETWORK_SALT_SECRET: z.string().min(16).optional(),
+  ISKRA_VISITOR_SALT: z.string().min(16).optional(),
   ISKRA_GEOLOCATION_MAX_ACCURACY_METERS: z.coerce
     .number()
     .int()
@@ -98,6 +99,7 @@ export function getServerSupabaseEnv() {
       nonEmpty(process.env.MAX_FORCE_PER_ARTWORK_PER_MONTH) ?? "50",
     ISKRA_SESSION_HMAC_SECRET: nonEmpty(process.env.ISKRA_SESSION_HMAC_SECRET),
     ISKRA_NETWORK_SALT_SECRET: nonEmpty(process.env.ISKRA_NETWORK_SALT_SECRET),
+    ISKRA_VISITOR_SALT: nonEmpty(process.env.ISKRA_VISITOR_SALT),
     ISKRA_GEOLOCATION_MAX_ACCURACY_METERS:
       nonEmpty(process.env.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS) ?? "500",
     ISKRA_GEOLOCATION_TIMEOUT_MS:
@@ -118,6 +120,7 @@ export function getServerSupabaseEnv() {
       maxForcePerArtworkPerMonth: 50,
       sessionHmacSecret: undefined,
       networkSaltSecret: undefined,
+      visitorSalt: undefined,
       geolocationMaxAccuracyMeters: 500,
       geolocationTimeoutMs: 10000,
     };
@@ -132,6 +135,7 @@ export function getServerSupabaseEnv() {
     maxForcePerArtworkPerMonth: parsed.data.MAX_FORCE_PER_ARTWORK_PER_MONTH,
     sessionHmacSecret: parsed.data.ISKRA_SESSION_HMAC_SECRET,
     networkSaltSecret: parsed.data.ISKRA_NETWORK_SALT_SECRET,
+    visitorSalt: parsed.data.ISKRA_VISITOR_SALT,
     geolocationMaxAccuracyMeters:
       parsed.data.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS,
     geolocationTimeoutMs: parsed.data.ISKRA_GEOLOCATION_TIMEOUT_MS,

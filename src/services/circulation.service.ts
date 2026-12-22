@@ -947,10 +947,21 @@ export async function listPublicArtworks(
 
   return {
     source: "supabase",
-    artworks: artworks.map((art) => ({
-      ...art,
-      sparks: sparkMap.get(art.id) ?? EMPTY_ARTWORK_SPARK_SUMMARY,
-    })),
+    artworks: artworks.map((art) => {
+      const sparkSummary = sparkMap.get(art.id) ?? EMPTY_ARTWORK_SPARK_SUMMARY;
+      const totalSparks = Math.max(
+        art.sparks?.total_sparks ?? 0,
+        sparkSummary.total_sparks
+      );
+      return {
+        ...art,
+        moral: Math.max(art.moral ?? 0, totalSparks),
+        sparks: {
+          ...sparkSummary,
+          total_sparks: totalSparks,
+        },
+      };
+    }),
   };
 }
 
@@ -975,11 +986,20 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
     .getArtworkSparkSummary(artwork.id)
     .catch(() => EMPTY_ARTWORK_SPARK_SUMMARY);
 
+  const totalSparks = Math.max(
+    artwork.sparks?.total_sparks ?? 0,
+    summary.total_sparks
+  );
+
   return {
     source: "supabase",
     artwork: {
       ...artwork,
-      sparks: summary,
+      moral: Math.max(artwork.moral ?? 0, totalSparks),
+      sparks: {
+        ...summary,
+        total_sparks: totalSparks,
+      },
     },
   };
 }
@@ -1073,16 +1093,19 @@ export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
   }
 
   const ranked = [...withCover].sort((a, b) => {
-    const moralA = moralByArtwork.get(a.id) ?? { general: 0, territorial: 0 };
-    const moralB = moralByArtwork.get(b.id) ?? { general: 0, territorial: 0 };
-
-    if (moralB.general !== moralA.general) return moralB.general - moralA.general;
-    if (moralB.territorial !== moralA.territorial) {
-      return moralB.territorial - moralA.territorial;
-    }
-
+    const scanA = moralByArtwork.get(a.id) ?? { general: 0, territorial: 0 };
+    const scanB = moralByArtwork.get(b.id) ?? { general: 0, territorial: 0 };
     const sparksA = a.sparks?.total_sparks ?? 0;
     const sparksB = b.sparks?.total_sparks ?? 0;
+
+    // Moral real da obra: prioriza `artworks.moral` persistido atomicamente (com fallback seguro)
+    const totalMoralA = Math.max(a.moral ?? 0, sparksA + scanA.general);
+    const totalMoralB = Math.max(b.moral ?? 0, sparksB + scanB.general);
+
+    if (totalMoralB !== totalMoralA) return totalMoralB - totalMoralA;
+    if (scanB.territorial !== scanA.territorial) {
+      return scanB.territorial - scanA.territorial;
+    }
     if (sparksB !== sparksA) return sparksB - sparksA;
 
     return b.created_at.localeCompare(a.created_at);
@@ -1090,7 +1113,9 @@ export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
 
   const cap = Math.min(3, Math.max(0, limit));
   return ranked.slice(0, cap).map((art, index) => {
-    const moral = moralByArtwork.get(art.id)?.general ?? 0;
+    const scanGeneral = moralByArtwork.get(art.id)?.general ?? 0;
+    const sparksTotal = art.sparks?.total_sparks ?? 0;
+    const moral = Math.max(art.moral ?? 0, sparksTotal + scanGeneral);
     const rank = (index + 1) as 1 | 2 | 3;
     return {
       id: art.id,

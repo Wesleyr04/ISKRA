@@ -4,19 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, MapPin, Share2 } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
-import {
-  EMPTY_ARTWORK_SPARK_SUMMARY,
-  type ArtworkSparkSummary,
-  type SparkLevel,
-} from "@/domain/types/sparks";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
 import { IskraSparkControl } from "./IskraSparkControl";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
-  initialSparkSummary?: ArtworkSparkSummary;
-  initialCanSpark?: boolean;
-  initialViewerSparkLevel?: SparkLevel;
+  initialVisitorCount?: number;
+  initialSparksCount?: number;
+  initialMoral?: number;
+  initialUniqueVisitors?: number;
 }
 
 function formatPriceBRL(cents: number | null): string {
@@ -33,9 +29,10 @@ function formatPriceBRL(cents: number | null): string {
  */
 export function ArtworkDetailView({
   artwork,
-  initialSparkSummary,
-  initialCanSpark = false,
-  initialViewerSparkLevel = 0,
+  initialVisitorCount = 0,
+  initialSparksCount,
+  initialMoral,
+  initialUniqueVisitors,
 }: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
@@ -185,14 +182,18 @@ export function ArtworkDetailView({
           ) : null}
 
           <IskraSparkControl
+            artworkId={artwork.id}
             artworkSlug={artwork.slug}
-            initialSummary={
-              initialSparkSummary ??
-              artwork.sparks ??
-              EMPTY_ARTWORK_SPARK_SUMMARY
+            initialVisitorCount={initialVisitorCount}
+            initialSparksCount={
+              initialSparksCount ?? artwork.sparks?.total_sparks ?? 0
             }
-            canSpark={initialCanSpark}
-            initialViewerLevel={initialViewerSparkLevel}
+            initialMoral={
+              initialMoral ?? artwork.moral ?? artwork.sparks?.total_sparks ?? 0
+            }
+            initialUniqueVisitors={
+              initialUniqueVisitors ?? artwork.sparks?.unique_visitors ?? 0
+            }
           />
 
           {artwork.audio ? (

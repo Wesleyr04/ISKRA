@@ -5,15 +5,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SiteShell } from "@/components/layout";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
-import {
-  EMPTY_ARTWORK_SPARK_SUMMARY,
-  type SparkLevel,
-} from "@/domain/types/sparks";
 import { getServerSupabaseEnv } from "@/lib/env";
 import {
-  ISKRA_SPARK_PASS_COOKIE_NAME,
-  verifySparkPassToken,
-} from "@/lib/sparks/token";
+  deriveIgnitionVisitorHash,
+  ISKRA_VISITOR_COOKIE_NAME,
+  isValidIgnitionVisitorCookie,
+  resolveVisitorHashSalt,
+} from "@/lib/sparks/visitor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SupabaseSparksRepository } from "@/repositories/supabase/supabase-sparks.repository";
 import { getPublicArtworkBySlug } from "@/services/circulation.service";
@@ -36,42 +34,63 @@ async function ArtworkPageContent({
     notFound();
   }
 
-  let canSpark = false;
-  let viewerSparkLevel: SparkLevel = 0;
+  let initialVisitorCount = 0;
+  let initialSparksCount = artwork.sparks?.total_sparks ?? 0;
+  let initialMoral = artwork.moral ?? initialSparksCount;
+  let initialUniqueVisitors = artwork.sparks?.unique_visitors ?? 0;
 
-  const env = getServerSupabaseEnv();
-  if (env.sessionHmacSecret) {
+  const adminClient = createSupabaseAdminClient();
+  if (adminClient) {
+    const env = getServerSupabaseEnv();
     const cookieStore = await cookies();
-    const rawPass = cookieStore.get(ISKRA_SPARK_PASS_COOKIE_NAME)?.value;
-    const verified = verifySparkPassToken(rawPass, env.sessionHmacSecret);
-    if (verified && verified.artwork_id === artwork.id) {
-      canSpark = true;
-      const adminClient = createSupabaseAdminClient();
-      if (adminClient) {
-        const sparksRepo = new SupabaseSparksRepository(adminClient);
-        viewerSparkLevel = await sparksRepo
-          .getVisitorSparkLevel({
-            artworkId: artwork.id,
-            visitorHash: verified.visitor_hash,
-          })
-          .catch(() => 0 as SparkLevel);
+    const rawVisitorCookie = cookieStore.get(ISKRA_VISITOR_COOKIE_NAME)?.value;
+
+    let visitorHash: string | null = null;
+    if (isValidIgnitionVisitorCookie(rawVisitorCookie)) {
+      try {
+        const salt = resolveVisitorHashSalt(
+          env.visitorSalt ?? env.sessionHmacSecret
+        );
+        visitorHash = deriveIgnitionVisitorHash(rawVisitorCookie, salt);
+      } catch {
+        visitorHash = null;
       }
+    }
+
+    const sparksRepo = new SupabaseSparksRepository(adminClient);
+    const snapshot = await sparksRepo
+      .getArtworkIgnitionSnapshot({
+        artworkId: artwork.id,
+        visitorHash,
+      })
+      .catch(() => null);
+
+    if (snapshot) {
+      initialVisitorCount = snapshot.visitorCount;
+      initialSparksCount = Math.max(initialSparksCount, snapshot.sparksCount);
+      initialMoral = Math.max(initialMoral, snapshot.moral);
+      initialUniqueVisitors = Math.max(
+        initialUniqueVisitors,
+        snapshot.uniqueVisitors
+      );
     }
   }
 
   return (
     <ArtworkDetailView
       artwork={artwork}
-      initialSparkSummary={artwork.sparks ?? EMPTY_ARTWORK_SPARK_SUMMARY}
-      initialCanSpark={canSpark}
-      initialViewerSparkLevel={viewerSparkLevel}
+      initialVisitorCount={initialVisitorCount}
+      initialSparksCount={initialSparksCount}
+      initialMoral={initialMoral}
+      initialUniqueVisitors={initialUniqueVisitors}
     />
   );
 }
 
 /**
  * Rota `/obra/[slug]` (Seção 5.1):
- * REGRA ABSOLUTA — nunca gera pontuação para o DOMÍNIO.
+ * REGRA ABSOLUTA — a visualização simples nunca gera pontuação territorial no DOMÍNIO;
+ * a ignição (Brasa Contida) persiste atomicamente via `/api/obras/[id]/spark`.
  */
 export default function ObraPage({
   params,

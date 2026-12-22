@@ -163,7 +163,9 @@ export interface PublicArtworkDTO {
     readonly price_cents: number | null;
     readonly info: string | null;
   } | null;
-  /** Agregados públicos da Faísca ISKRA (nunca expõe visitor_hash nem dados individuais). */
+  /** Moral acumulada real persistida em `public.artworks.moral`. */
+  readonly moral?: number;
+  /** Agregados públicos de ignição/faíscas (nunca expõe visitor_hash nem dados individuais). */
   readonly sparks?: ArtworkSparkSummary;
 }
 

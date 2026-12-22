@@ -2,197 +2,157 @@
 
 import * as React from "react";
 import {
-  EMPTY_ARTWORK_SPARK_SUMMARY,
-  type ArtworkSparkStateDTO,
-  type ArtworkSparkSummary,
-  type SparkLevel,
+  MAX_SPARKS_PER_VISITOR,
+  type ArtworkIgnitionStateDTO,
 } from "@/domain/types/sparks";
 import { cn } from "@/lib/utils";
 
+const HOLD_DELAY_MS = 220;
+const HOLD_STEP_INTERVAL_MS = 175;
+const TAP_DEBOUNCE_MS = 260;
+const RING_RADIUS = 14;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 export interface IskraSparkControlProps {
+  /** ID (UUID) da obra usado na rota `/api/obras/[id]/spark` (fallback para `artworkSlug`). */
+  artworkId?: string;
   artworkSlug: string;
-  initialSummary?: ArtworkSparkSummary;
-  canSpark: boolean;
-  initialViewerLevel?: SparkLevel;
-  onStateChange?: (state: ArtworkSparkStateDTO) => void;
-}
-
-const NEXT_LEVEL: Record<SparkLevel, SparkLevel> = {
-  0: 1,
-  1: 2,
-  2: 3,
-  3: 0,
-};
-
-function computeOptimisticSummary(
-  current: ArtworkSparkSummary,
-  previousLevel: SparkLevel,
-  nextLevel: SparkLevel
-): ArtworkSparkSummary {
-  const deltaTotal = nextLevel - previousLevel;
-  const deltaVisitors =
-    (previousLevel === 0 ? 0 : -1) + (nextLevel === 0 ? 0 : 1);
-
-  const byLevel = {
-    1: current.by_level[1] - (previousLevel === 1 ? 1 : 0) + (nextLevel === 1 ? 1 : 0),
-    2: current.by_level[2] - (previousLevel === 2 ? 1 : 0) + (nextLevel === 2 ? 1 : 0),
-    3: current.by_level[3] - (previousLevel === 3 ? 1 : 0) + (nextLevel === 3 ? 1 : 0),
-  };
-
-  return {
-    total_sparks: Math.max(0, current.total_sparks + deltaTotal),
-    unique_visitors: Math.max(0, current.unique_visitors + deltaVisitors),
-    recent_sparks: Math.max(0, current.recent_sparks + deltaTotal),
-    by_level: {
-      1: Math.max(0, byLevel[1]),
-      2: Math.max(0, byLevel[2]),
-      3: Math.max(0, byLevel[3]),
-    },
-  };
+  initialVisitorCount?: number;
+  initialSparksCount?: number;
+  initialMoral?: number;
+  initialUniqueVisitors?: number;
+  maxPerVisitor?: number;
+  onStateChange?: (state: ArtworkIgnitionStateDTO) => void;
 }
 
 /**
- * Símbolo geométrico proprietário do ISKRA em 4 estados de carga (0, 1, 2, 3).
- * Zero emoji, zero coração, zero estrela, zero texto de julgamento.
+ * Mini marcador editorial Brasa Contida (usado nos cards de listagem de `/obras`).
  */
 export function IskraSparkGlyph({
+  active = false,
   level,
-  size = 24,
-  bursting = false,
+  size = 14,
   className,
 }: {
-  level: SparkLevel;
+  active?: boolean;
+  /** Compatibilidade opcional com chamadas anteriores baseadas em nível numérico. */
+  level?: number;
   size?: number;
-  bursting?: boolean;
   className?: string;
 }) {
-  const isLit = level >= 1;
-  const bodyFill =
-    level === 3
-      ? "#F7E280"
-      : level === 2
-        ? "#E4CE6F"
-        : level === 1
-          ? "#D0BD65"
-          : "none";
-  const bodyStroke =
-    level === 0 ? "#8E8E93" : level === 3 ? "#FFF8D6" : "#D0BD65";
-  const coreFill =
-    level === 3
-      ? "#FFFFFF"
-      : level === 2
-        ? "#FFF4C2"
-        : level === 1
-          ? "#F5E7A1"
-          : "none";
+  const isLit = active || (typeof level === "number" && level > 0);
 
   return (
-    <span className={cn("relative inline-flex items-center justify-center", className)}>
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        data-spark-level={level}
-        className="shrink-0 transition-transform duration-200"
-      >
-        <path
-          d="M2 2H22.5L13 11.5H2V2Z"
-          fill={bodyFill}
-          stroke={bodyStroke}
-          strokeWidth={isLit ? 0.9 : 1.5}
-          strokeLinejoin="miter"
-        />
-        <path
-          d="M30 30H9.5L19 20.5H30V30Z"
-          fill={bodyFill}
-          stroke={bodyStroke}
-          strokeWidth={isLit ? 0.9 : 1.5}
-          strokeLinejoin="miter"
-        />
-        <circle
-          cx="16"
-          cy="16"
-          r={level === 3 ? 3.8 : 3.3}
-          fill={coreFill}
-          stroke={isLit ? bodyStroke : "#8E8E93"}
-          strokeWidth={isLit ? 0.6 : 1.4}
-        />
-      </svg>
-
-      {bursting && level === 3 ? (
-        <svg
-          width={size + 18}
-          height={size + 18}
-          viewBox="0 0 50 50"
-          fill="none"
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-[9px] motion-safe:animate-ping"
-          style={{ animationIterationCount: 1, animationDuration: "520ms" }}
-        >
-          <line x1="25" y1="2" x2="25" y2="8" stroke="#F7E280" strokeWidth="1.6" strokeLinecap="round" />
-          <line x1="25" y1="42" x2="25" y2="48" stroke="#F7E280" strokeWidth="1.6" strokeLinecap="round" />
-          <line x1="2" y1="25" x2="8" y2="25" stroke="#F7E280" strokeWidth="1.6" strokeLinecap="round" />
-          <line x1="42" y1="25" x2="48" y2="25" stroke="#F7E280" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="9" cy="10" r="1.4" fill="#FFF8D6" />
-          <circle cx="41" cy="40" r="1.4" fill="#FFF8D6" />
-          <circle cx="40" cy="10" r="1.1" fill="#D0BD65" />
-          <circle cx="10" cy="40" r="1.1" fill="#D0BD65" />
-        </svg>
-      ) : null}
-    </span>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={cn("shrink-0", className)}
+    >
+      <circle
+        cx="8"
+        cy="8"
+        r="6.25"
+        stroke={isLit ? "rgba(255,77,46,0.55)" : "rgba(244,241,234,0.22)"}
+        strokeWidth="1.25"
+      />
+      <circle
+        cx="8"
+        cy="8"
+        r="2.5"
+        fill={isLit ? "#ff4d2e" : "rgba(244,241,234,0.45)"}
+      />
+    </svg>
   );
 }
 
-function buildSparkAriaLabel(level: SparkLevel, canSpark: boolean): string {
-  if (!canSpark) {
-    return "Faísca ISKRA — reação aberta apenas no QR Code da obra";
+function safeVibrate(durationMs: number) {
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.vibrate === "function"
+  ) {
+    try {
+      navigator.vibrate(durationMs);
+    } catch {
+      // Silencioso em navegadores sem suporte a vibração
+    }
   }
-  if (level === 0) {
-    return "Faísca ISKRA apagada (nível 0 de 3) — tocar para acender no nível 1";
-  }
-  if (level === 3) {
-    return "Faísca ISKRA incandescente (nível 3 de 3) — tocar para apagar";
-  }
-  return `Faísca ISKRA nível ${level} de 3 — tocar para carregar ao nível ${level + 1}`;
 }
 
+function buildIgnitionAriaLabel(
+  visitorCount: number,
+  maxPerVisitor: number,
+  moral: number
+): string {
+  if (visitorCount >= maxPerVisitor) {
+    return `Ignição concluída (${visitorCount} de ${maxPerVisitor}). Moral total da obra: ${moral}.`;
+  }
+  if (visitorCount === 0) {
+    return `Ignição da obra (0 de ${maxPerVisitor}). Toque para somar 1 ou segure para carregar. Moral total: ${moral}.`;
+  }
+  return `Ignição da obra (${visitorCount} de ${maxPerVisitor}). Toque para somar 1 ou segure para carregar até ${maxPerVisitor}. Moral total: ${moral}.`;
+}
+
+/**
+ * Ignição / Brasa Contida — Reação editorial proprietária do ISKRA:
+ * - Anel SVG circular fino com progresso suave de `0` a `10` + núcleo de brasa central;
+ * - Toque rápido (< 220ms): `+1` imediato com debounce curto (~260ms) agrupado;
+ * - Segurar (>= 220ms): carga contínua `+1` a cada 175ms até `10`, com envio em lote ao soltar/atingir o teto;
+ * - Badge flutuante acima do polegar (`-top-11`) durante a carga;
+ * - Sem falso sucesso: rollback completo para o último estado confirmado pelo servidor em caso de erro.
+ */
 export function IskraSparkControl({
+  artworkId,
   artworkSlug,
-  initialSummary = EMPTY_ARTWORK_SPARK_SUMMARY,
-  canSpark,
-  initialViewerLevel = 0,
+  initialVisitorCount = 0,
+  initialSparksCount = 0,
+  initialMoral,
+  initialUniqueVisitors = 0,
+  maxPerVisitor = MAX_SPARKS_PER_VISITOR,
   onStateChange,
 }: IskraSparkControlProps) {
-  const [summary, setSummary] = React.useState<ArtworkSparkSummary>(initialSummary);
-  const [level, setLevel] = React.useState<SparkLevel>(initialViewerLevel);
-  const [hasInteracted, setHasInteracted] = React.useState(
-    initialViewerLevel > 0
+  const clampedInitialVisitor = Math.max(
+    0,
+    Math.min(maxPerVisitor, Math.trunc(initialVisitorCount))
   );
-  const [bursting, setBursting] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
+  const resolvedInitialMoral = Math.max(
+    0,
+    Math.trunc(initialMoral ?? initialSparksCount)
+  );
+
+  const [visitorCount, setVisitorCount] = React.useState(clampedInitialVisitor);
+  const [moral, setMoral] = React.useState(resolvedInitialMoral);
+  const [uniqueVisitors, setUniqueVisitors] = React.useState(
+    Math.max(0, Math.trunc(initialUniqueVisitors))
+  );
+  const [isPressing, setIsPressing] = React.useState(false);
+  const [isHolding, setIsHolding] = React.useState(false);
+  const [showFloatingBadge, setShowFloatingBadge] = React.useState(false);
+  const [syncing, setSyncing] = React.useState(false);
   const [errorText, setErrorText] = React.useState<string | null>(null);
 
-  const levelRef = React.useRef<SparkLevel>(initialViewerLevel);
-  const summaryRef = React.useRef<ArtworkSparkSummary>(initialSummary);
-  const holdTimerRef = React.useRef<number | null>(null);
+  const visitorCountRef = React.useRef(clampedInitialVisitor);
+  const confirmedVisitorRef = React.useRef(clampedInitialVisitor);
+  const confirmedMoralRef = React.useRef(resolvedInitialMoral);
+
+  const isPressingRef = React.useRef(false);
+  const enteredHoldRef = React.useRef(false);
+  const holdStartTimerRef = React.useRef<number | null>(null);
   const holdIntervalRef = React.useRef<number | null>(null);
-  const consumedByHoldRef = React.useRef(false);
+  const debounceTimerRef = React.useRef<number | null>(null);
+  const badgeTimerRef = React.useRef<number | null>(null);
 
-  React.useEffect(() => {
-    levelRef.current = level;
-  }, [level]);
-
-  React.useEffect(() => {
-    summaryRef.current = summary;
-  }, [summary]);
+  const inFlightRef = React.useRef(false);
+  const queuedTargetRef = React.useRef<number | null>(null);
+  const endpointKey = artworkId?.trim() || artworkSlug;
 
   const clearHoldTimers = React.useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
+    if (holdStartTimerRef.current !== null) {
+      window.clearTimeout(holdStartTimerRef.current);
+      holdStartTimerRef.current = null;
     }
     if (holdIntervalRef.current !== null) {
       window.clearInterval(holdIntervalRef.current);
@@ -200,214 +160,385 @@ export function IskraSparkControl({
     }
   }, []);
 
-  React.useEffect(() => () => clearHoldTimers(), [clearHoldTimers]);
+  const clearDebounceTimer = React.useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
 
-  const commitLevel = React.useCallback(
-    async (nextLevel: SparkLevel) => {
-      if (!canSpark) return;
+  const clearBadgeTimer = React.useCallback(() => {
+    if (badgeTimerRef.current !== null) {
+      window.clearTimeout(badgeTimerRef.current);
+      badgeTimerRef.current = null;
+    }
+  }, []);
 
-      const prevLevel = levelRef.current;
-      const prevSummary = summaryRef.current;
+  const hideBadgeSoon = React.useCallback(
+    (delayMs = 520) => {
+      clearBadgeTimer();
+      badgeTimerRef.current = window.setTimeout(() => {
+        setShowFloatingBadge(false);
+        badgeTimerRef.current = null;
+      }, delayMs);
+    },
+    [clearBadgeTimer]
+  );
 
-      setHasInteracted(true);
-      setErrorText(null);
-      setLevel(nextLevel);
-      levelRef.current = nextLevel;
+  React.useEffect(() => {
+    return () => {
+      clearHoldTimers();
+      clearDebounceTimer();
+      clearBadgeTimer();
+    };
+  }, [clearHoldTimers, clearDebounceTimer, clearBadgeTimer]);
 
-      const optimistic = computeOptimisticSummary(
-        prevSummary,
-        prevLevel,
-        nextLevel
+  const flushTargetCount = async (initialTarget: number) => {
+    const firstClamped = Math.min(
+      maxPerVisitor,
+      Math.max(0, Math.trunc(initialTarget))
+    );
+
+    if (firstClamped <= confirmedVisitorRef.current) {
+      return;
+    }
+
+    if (inFlightRef.current) {
+      queuedTargetRef.current = Math.max(
+        queuedTargetRef.current ?? 0,
+        firstClamped
       );
-      setSummary(optimistic);
-      summaryRef.current = optimistic;
+      return;
+    }
 
-      if (nextLevel === 3) {
-        setBursting(true);
-        window.setTimeout(() => setBursting(false), 620);
-        if (
-          typeof navigator !== "undefined" &&
-          typeof navigator.vibrate === "function"
-        ) {
-          try {
-            navigator.vibrate(25);
-          } catch {
-            // Silencioso em navegadores sem suporte
-          }
-        }
-      } else {
-        setBursting(false);
-      }
+    inFlightRef.current = true;
+    setSyncing(true);
 
-      setBusy(true);
-      try {
+    let targetToSend: number | null = firstClamped;
+    try {
+      while (
+        targetToSend !== null &&
+        targetToSend > confirmedVisitorRef.current
+      ) {
         const res = await fetch(
-          `/api/obras/${encodeURIComponent(artworkSlug)}/faisca`,
+          `/api/obras/${encodeURIComponent(endpointKey)}/spark`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             cache: "no-store",
-            body: JSON.stringify({ level: nextLevel }),
+            body: JSON.stringify({ targetCount: targetToSend }),
           }
         );
 
-        const data = await res.json().catch(() => null);
-        if (!res.ok || !data?.summary) {
-          // Rollback em caso de rejeição do servidor
-          setLevel(prevLevel);
-          levelRef.current = prevLevel;
-          setSummary(prevSummary);
-          summaryRef.current = prevSummary;
+        const data = (await res.json().catch(() => null)) as
+          | (ArtworkIgnitionStateDTO & { message?: string })
+          | { ok?: false; message?: string }
+          | null;
+
+        if (!res.ok || !data || data.ok !== true) {
+          // Rollback completo para os últimos valores confirmados pelo servidor
+          queuedTargetRef.current = null;
+          visitorCountRef.current = confirmedVisitorRef.current;
+          setVisitorCount(confirmedVisitorRef.current);
+          setMoral(confirmedMoralRef.current);
+          setShowFloatingBadge(false);
           setErrorText(
-            data?.message ?? "Não foi possível atualizar a faísca agora."
+            data && "message" in data && typeof data.message === "string"
+              ? data.message
+              : "Não foi possível salvar sua ignição agora."
           );
-          return;
+          break;
         }
 
-        const serverState = data as ArtworkSparkStateDTO;
-        setLevel(serverState.viewer_spark_level);
-        levelRef.current = serverState.viewer_spark_level;
-        setSummary(serverState.summary);
-        summaryRef.current = serverState.summary;
-        onStateChange?.(serverState);
-      } catch {
-        setLevel(prevLevel);
-        levelRef.current = prevLevel;
-        setSummary(prevSummary);
-        summaryRef.current = prevSummary;
-        setErrorText("Erro de conexão ao registrar a faísca.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [artworkSlug, canSpark, onStateChange]
-  );
+        confirmedVisitorRef.current = data.visitorCount;
+        confirmedMoralRef.current = data.moral;
+        setUniqueVisitors(data.uniqueVisitors);
+        setErrorText(null);
 
-  const handleClick = () => {
-    if (!canSpark) return;
-    if (consumedByHoldRef.current) {
-      consumedByHoldRef.current = false;
-      return;
+        const nextLocalVisitor = Math.max(
+          visitorCountRef.current,
+          data.visitorCount
+        );
+        const optimisticExtra = Math.max(
+          0,
+          nextLocalVisitor - data.visitorCount
+        );
+        visitorCountRef.current = nextLocalVisitor;
+        setVisitorCount(nextLocalVisitor);
+        setMoral(data.moral + optimisticExtra);
+
+        onStateChange?.(data);
+
+        const nextQueued = queuedTargetRef.current;
+        queuedTargetRef.current = null;
+        targetToSend =
+          nextQueued !== null && nextQueued > confirmedVisitorRef.current
+            ? nextQueued
+            : null;
+      }
+    } catch {
+      queuedTargetRef.current = null;
+      visitorCountRef.current = confirmedVisitorRef.current;
+      setVisitorCount(confirmedVisitorRef.current);
+      setMoral(confirmedMoralRef.current);
+      setShowFloatingBadge(false);
+      setErrorText("Erro de conexão ao registrar sua ignição.");
+    } finally {
+      inFlightRef.current = false;
+      setSyncing(false);
     }
-    const next = NEXT_LEVEL[levelRef.current];
-    void commitLevel(next);
   };
 
-  const handlePointerDown = () => {
-    if (!canSpark) return;
-    consumedByHoldRef.current = false;
-    clearHoldTimers();
+  const scheduleDebouncedFlush = (targetCount: number) => {
+    clearDebounceTimer();
+    if (targetCount >= maxPerVisitor) {
+      void flushTargetCount(targetCount);
+      return;
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void flushTargetCount(visitorCountRef.current);
+    }, TAP_DEBOUNCE_MS);
+  };
 
-    // Segurar carrega progressivamente 0 -> 1 -> 2 -> 3
-    holdTimerRef.current = window.setTimeout(() => {
-      consumedByHoldRef.current = true;
-      const stepUp = () => {
-        const cur = levelRef.current;
-        if (cur >= 3) {
+  const incrementLocalOnce = React.useCallback((): number => {
+    const current = visitorCountRef.current;
+    if (current >= maxPerVisitor) return current;
+
+    const next = current + 1;
+    visitorCountRef.current = next;
+    setVisitorCount(next);
+    setMoral(
+      confirmedMoralRef.current + Math.max(0, next - confirmedVisitorRef.current)
+    );
+    setErrorText(null);
+    setShowFloatingBadge(true);
+    clearBadgeTimer();
+
+    safeVibrate(next >= maxPerVisitor ? 18 : 8);
+    return next;
+  }, [clearBadgeTimer, maxPerVisitor]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (visitorCountRef.current >= maxPerVisitor) return;
+
+    clearHoldTimers();
+    clearDebounceTimer();
+    isPressingRef.current = true;
+    enteredHoldRef.current = false;
+    setIsPressing(true);
+    setIsHolding(false);
+    setErrorText(null);
+
+    holdStartTimerRef.current = window.setTimeout(() => {
+      holdStartTimerRef.current = null;
+      if (!isPressingRef.current) return;
+
+      enteredHoldRef.current = true;
+      setIsHolding(true);
+
+      const firstNext = incrementLocalOnce();
+      if (firstNext >= maxPerVisitor) {
+        clearHoldTimers();
+        isPressingRef.current = false;
+        setIsPressing(false);
+        setIsHolding(false);
+        hideBadgeSoon(680);
+        void flushTargetCount(firstNext);
+        return;
+      }
+
+      holdIntervalRef.current = window.setInterval(() => {
+        if (!isPressingRef.current) {
           clearHoldTimers();
           return;
         }
-        const next = (cur + 1) as SparkLevel;
-        void commitLevel(next);
-      };
-      stepUp();
-      holdIntervalRef.current = window.setInterval(stepUp, 420);
-    }, 380);
+        const stepped = incrementLocalOnce();
+        if (stepped >= maxPerVisitor) {
+          clearHoldTimers();
+          isPressingRef.current = false;
+          setIsPressing(false);
+          setIsHolding(false);
+          hideBadgeSoon(680);
+          void flushTargetCount(stepped);
+        }
+      }, HOLD_STEP_INTERVAL_MS);
+    }, HOLD_DELAY_MS);
   };
 
-  const handlePointerUpOrLeave = () => {
+  const finishPress = (cancelled: boolean) => {
+    if (!isPressingRef.current) return;
+
+    const wasHold = enteredHoldRef.current;
+    isPressingRef.current = false;
+    enteredHoldRef.current = false;
     clearHoldTimers();
+    setIsPressing(false);
+    setIsHolding(false);
+
+    if (wasHold) {
+      hideBadgeSoon(520);
+      if (visitorCountRef.current > confirmedVisitorRef.current) {
+        void flushTargetCount(visitorCountRef.current);
+      }
+      return;
+    }
+
+    if (!cancelled) {
+      const next = incrementLocalOnce();
+      hideBadgeSoon(620);
+      scheduleDebouncedFlush(next);
+    }
   };
 
-  const sparksLabel =
-    summary.total_sparks === 1 ? "faísca" : "faíscas";
-  const visitorsLabel =
-    summary.unique_visitors === 1 ? "pessoa" : "pessoas";
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    if (visitorCountRef.current >= maxPerVisitor) return;
 
-  const buttonVisualClasses =
-    level === 3
-      ? "border-[#F7E280]/70 bg-[#231F10] shadow-[0_0_26px_rgba(247,226,128,0.52)]"
-      : level === 2
-        ? "border-[#D0BD65]/55 bg-[#1B1910] shadow-[0_0_16px_rgba(208,189,101,0.32)]"
-        : level === 1
-          ? "border-[#D0BD65]/40 bg-[#161510]"
-          : "border-white/15 bg-[#09090B] hover:border-white/35";
+    const next = incrementLocalOnce();
+    hideBadgeSoon(620);
+    scheduleDebouncedFlush(next);
+  };
+
+  const isMaxed = visitorCount >= maxPerVisitor;
+  const isActive = visitorCount > 0 || isPressing;
+  const progressRatio = Math.min(1, Math.max(0, visitorCount / maxPerVisitor));
+  const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
+
+  const emberGlow = isActive
+    ? `0 0 ${Math.round(6 + progressRatio * 10)}px rgba(255, 77, 46, ${(
+        0.38 +
+        progressRatio * 0.42
+      ).toFixed(2)})`
+    : "none";
 
   return (
     <section
-      aria-label="Faísca ISKRA"
-      className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-2.5"
+      aria-label="Ignição da obra"
+      className="border border-white/10 bg-[#141414]/80 p-4 space-y-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="relative flex items-center gap-3.5">
+          {/* Micro-badge flutuante acima do polegar durante o toque/carregamento */}
+          {showFloatingBadge && visitorCount > 0 ? (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="ignition-floating-badge"
+              className={cn(
+                "pointer-events-none absolute -top-11 left-3 z-20 whitespace-nowrap rounded-sm border px-2 py-0.5 font-mono text-[11px] font-medium tracking-[0.12em] tabular-nums shadow-lg transition-all",
+                isMaxed
+                  ? "border-[#ff4d2e]/70 bg-[#141414] text-[#ff4d2e]"
+                  : "border-white/20 bg-[#0c0c0c] text-[#f4f1ea]"
+              )}
+            >
+              {isMaxed ? `+${maxPerVisitor} MAX` : `+${visitorCount}`}
+            </div>
+          ) : null}
+
           <button
             type="button"
-            disabled={!canSpark}
-            aria-label={buildSparkAriaLabel(level, canSpark)}
-            aria-pressed={level > 0}
-            aria-busy={busy}
-            data-spark-level={level}
-            onClick={handleClick}
+            disabled={isMaxed}
+            aria-label={buildIgnitionAriaLabel(
+              visitorCount,
+              maxPerVisitor,
+              moral
+            )}
+            aria-pressed={visitorCount > 0}
+            aria-busy={syncing}
+            data-visitor-count={visitorCount}
+            data-max-per-visitor={maxPerVisitor}
+            data-igniting={isHolding ? "true" : "false"}
             onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerUpOrLeave}
-            onPointerCancel={handlePointerUpOrLeave}
-            onPointerLeave={handlePointerUpOrLeave}
+            onPointerUp={() => finishPress(false)}
+            onPointerCancel={() => finishPress(true)}
+            onPointerLeave={() => {
+              if (isPressingRef.current) finishPress(true);
+            }}
+            onKeyDown={handleKeyDown}
+            onContextMenu={(e) => e.preventDefault()}
             className={cn(
-              "inline-flex items-center gap-2.5 rounded-full border px-3.5 py-2.5 transition-all select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-              buttonVisualClasses,
-              canSpark
-                ? "cursor-pointer active:scale-[0.97]"
-                : "cursor-default opacity-80"
+              "group relative inline-flex items-center gap-3 rounded-full border bg-[#141414] py-1.5 pr-4 pl-1.5 select-none [touch-action:manipulation] [-webkit-touch-callout:none] transition-all duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff4d2e]",
+              isActive
+                ? "border-[#ff4d2e]/50"
+                : "border-white/15 hover:border-white/35",
+              isPressing && !isMaxed ? "scale-[0.96]" : "scale-100",
+              isMaxed ? "cursor-default" : "cursor-pointer"
             )}
           >
-            <IskraSparkGlyph level={level} size={22} bursting={bursting} />
+            {/* Anel SVG fino de progresso + Núcleo de brasa central */}
+            <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center">
+              <svg
+                viewBox="0 0 36 36"
+                width={36}
+                height={36}
+                aria-hidden="true"
+                className="h-9 w-9 -rotate-90"
+              >
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="rgba(244, 241, 234, 0.14)"
+                  strokeWidth="1.75"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="#ff4d2e"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeDasharray={RING_CIRCUMFERENCE.toFixed(2)}
+                  strokeDashoffset={strokeDashoffset.toFixed(2)}
+                  className="transition-[stroke-dashoffset] duration-150 ease-out"
+                />
+              </svg>
 
-            {canSpark && !hasInteracted && level === 0 ? (
-              <span className="font-mono text-[11px] tracking-[0.14em] text-[#8E8E93] uppercase">
-                Acender
-              </span>
-            ) : (
               <span
                 aria-hidden="true"
-                className="inline-flex items-center gap-1"
-              >
-                {[1, 2, 3].map((dot) => (
-                  <span
-                    key={dot}
-                    className={cn(
-                      "size-1.5 rounded-full transition-all",
-                      level >= dot
-                        ? level === 3
-                          ? "bg-[#FFF4C2] shadow-[0_0_6px_rgba(247,226,128,0.9)]"
-                          : "bg-[#D0BD65]"
-                        : "bg-white/15"
-                    )}
-                  />
-                ))}
+                className={cn(
+                  "absolute h-[7px] w-[7px] rounded-full transition-all duration-150",
+                  isActive ? "bg-[#ff4d2e]" : "bg-[#f4f1ea]/45",
+                  isHolding ? "scale-125" : "scale-100"
+                )}
+                style={{ boxShadow: emberGlow }}
+              />
+            </span>
+
+            {/* Contador editorial em mono tabular */}
+            <span className="flex flex-col items-start text-left leading-tight">
+              <span className="font-mono text-sm font-medium text-[#f4f1ea] tabular-nums">
+                <span data-testid="ignition-moral-value">{moral}</span>{" "}
+                <span className="text-[11px] font-normal tracking-[0.14em] text-[#f4f1ea]/55 uppercase">
+                  moral
+                </span>
               </span>
-            )}
+              <span className="font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/50 uppercase tabular-nums">
+                {isMaxed
+                  ? `${maxPerVisitor}/${maxPerVisitor} · Máx`
+                  : visitorCount > 0
+                    ? `+${visitorCount}/${maxPerVisitor}`
+                    : "Toque ou segure"}
+              </span>
+            </span>
           </button>
 
-          <div className="space-y-0.5">
-            <p className="font-mono text-sm text-[#F5F5F7]">
-              <strong className="font-semibold">{summary.total_sparks}</strong>{" "}
-              {sparksLabel} ·{" "}
-              <strong className="font-semibold">
-                {summary.unique_visitors}
-              </strong>{" "}
-              {visitorsLabel}
+          {uniqueVisitors > 0 ? (
+            <p className="font-mono text-[11px] text-[#f4f1ea]/45 tabular-nums">
+              {uniqueVisitors}{" "}
+              {uniqueVisitors === 1 ? "visitante" : "visitantes"}
             </p>
-            {!canSpark ? (
-              <p className="font-mono text-[11px] text-[#8E8E93]">
-                Reação aberta apenas no QR Code da obra.
-              </p>
-            ) : null}
-          </div>
+          ) : null}
         </div>
       </div>
 
       {errorText ? (
-        <p role="alert" className="font-mono text-[11px] text-[#FB7185]">
+        <p role="alert" className="font-mono text-[11px] text-[#ff4d2e]">
           {errorText}
         </p>
       ) : null}

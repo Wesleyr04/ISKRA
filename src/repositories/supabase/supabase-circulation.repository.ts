@@ -51,6 +51,8 @@ interface JoinedArtworkRow {
   print_available: boolean;
   print_price_cents: number | null;
   print_info: string | null;
+  sparks_count?: number | null;
+  moral?: number | null;
   created_at: string;
   participants: {
     vulgo: string;
@@ -210,6 +212,15 @@ export class SupabaseCirculationRepository implements CirculationRepository {
             info: row.print_info,
           }
         : null,
+      moral: typeof row.moral === "number" ? row.moral : undefined,
+      sparks:
+        typeof row.sparks_count === "number"
+          ? {
+              total_sparks: row.sparks_count,
+              unique_visitors: 0,
+              recent_sparks: 0,
+            }
+          : undefined,
     };
   }
 
@@ -526,51 +537,77 @@ export class SupabaseCirculationRepository implements CirculationRepository {
   async listPublishedArtworks(
     filter: ListPublishedArtworksFilter = {}
   ): Promise<PublicArtworkDTO[]> {
-    const query = this.client
-      .from("artworks")
-      .select(
-        `
+    const buildQuery = (withMoralCols: boolean) => {
+      const selectCols = withMoralCols
+        ? `
+        id, slug, qr_code, title, description, status,
+        audio_bucket, audio_path, audio_title,
+        print_available, print_price_cents, print_info,
+        sparks_count, moral, created_at,
+        participants!inner(vulgo, vulgo_slug, accent_color),
+        neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
+        artwork_images(id, bucket, path, position, width, height)
+      `
+        : `
         id, slug, qr_code, title, description, status,
         audio_bucket, audio_path, audio_title,
         print_available, print_price_cents, print_info, created_at,
         participants!inner(vulgo, vulgo_slug, accent_color),
         neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
         artwork_images(id, bucket, path, position, width, height)
-      `
-      )
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(filter.limit ?? 24);
+      `;
 
-    if (filter.state) {
-      query.eq("neighborhoods.state_code", filter.state.toUpperCase());
-    }
-    if (filter.city) {
-      query.eq("neighborhoods.city_slug", filter.city);
-    }
-    if (filter.neighborhood) {
-      query.eq("neighborhoods.slug", filter.neighborhood);
-    }
-    if (filter.vulgo) {
-      query.eq("participants.vulgo_slug", filter.vulgo);
+      const query = this.client
+        .from("artworks")
+        .select(selectCols)
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(filter.limit ?? 24);
+
+      if (filter.state) {
+        query.eq("neighborhoods.state_code", filter.state.toUpperCase());
+      }
+      if (filter.city) {
+        query.eq("neighborhoods.city_slug", filter.city);
+      }
+      if (filter.neighborhood) {
+        query.eq("neighborhoods.slug", filter.neighborhood);
+      }
+      if (filter.vulgo) {
+        query.eq("participants.vulgo_slug", filter.vulgo);
+      }
+      return query;
+    };
+
+    const primary = await buildQuery(true);
+    if (
+      primary.error &&
+      (primary.error.code === "42703" ||
+        (primary.error.message ?? "").toLowerCase().includes("does not exist"))
+    ) {
+      const legacy = await buildQuery(false);
+      if (legacy.error) throw new Error(legacy.error.message);
+      return ((legacy.data ?? []) as unknown as JoinedArtworkRow[]).map((row) =>
+        this.mapArtworkRowToPublicDTO(row)
+      );
     }
 
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
+    if (primary.error) throw new Error(primary.error.message);
 
-    return ((data ?? []) as unknown as JoinedArtworkRow[]).map((row) =>
+    return ((primary.data ?? []) as unknown as JoinedArtworkRow[]).map((row) =>
       this.mapArtworkRowToPublicDTO(row)
     );
   }
 
   async findPublicArtworkBySlug(slug: string): Promise<PublicArtworkDTO | null> {
-    const { data, error } = await this.client
+    const primary = await this.client
       .from("artworks")
       .select(
         `
         id, slug, qr_code, title, description, status,
         audio_bucket, audio_path, audio_title,
-        print_available, print_price_cents, print_info, created_at,
+        print_available, print_price_cents, print_info,
+        sparks_count, moral, created_at,
         participants!inner(vulgo, vulgo_slug, accent_color),
         neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
         artwork_images(id, bucket, path, position, width, height)
@@ -580,10 +617,40 @@ export class SupabaseCirculationRepository implements CirculationRepository {
       .eq("status", "published")
       .maybeSingle();
 
-    if (error) throw new Error(error.message);
-    if (!data) return null;
+    if (
+      primary.error &&
+      (primary.error.code === "42703" ||
+        (primary.error.message ?? "").toLowerCase().includes("does not exist"))
+    ) {
+      const legacy = await this.client
+        .from("artworks")
+        .select(
+          `
+          id, slug, qr_code, title, description, status,
+          audio_bucket, audio_path, audio_title,
+          print_available, print_price_cents, print_info, created_at,
+          participants!inner(vulgo, vulgo_slug, accent_color),
+          neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
+          artwork_images(id, bucket, path, position, width, height)
+        `
+        )
+        .eq("slug", slug)
+        .eq("status", "published")
+        .maybeSingle();
 
-    return this.mapArtworkRowToPublicDTO(data as unknown as JoinedArtworkRow);
+      if (legacy.error) throw new Error(legacy.error.message);
+      if (!legacy.data) return null;
+      return this.mapArtworkRowToPublicDTO(
+        legacy.data as unknown as JoinedArtworkRow
+      );
+    }
+
+    if (primary.error) throw new Error(primary.error.message);
+    if (!primary.data) return null;
+
+    return this.mapArtworkRowToPublicDTO(
+      primary.data as unknown as JoinedArtworkRow
+    );
   }
 
   async findArtworkById(id: string): Promise<{

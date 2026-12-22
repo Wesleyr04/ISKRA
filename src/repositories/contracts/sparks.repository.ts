@@ -1,8 +1,6 @@
-import type { LocationScope } from "@/domain/types/dominio";
 import type {
-  ActiveSparkLevel,
   ArtworkSparkSummary,
-  SparkLevel,
+  AtomicSparkMutationResult,
 } from "@/domain/types/sparks";
 import type { RateLimitCheckResult } from "./circulation.repository";
 
@@ -10,31 +8,40 @@ export interface SparkArtworkLookup {
   readonly id: string;
   readonly slug: string;
   readonly status: string;
+  readonly sparks_count: number;
+  readonly moral: number;
+}
+
+export interface ArtworkIgnitionSnapshot {
+  readonly visitorCount: number;
+  readonly sparksCount: number;
+  readonly moral: number;
+  readonly uniqueVisitors: number;
+}
+
+export class SparksRepositoryNotFoundError extends Error {
+  constructor(message = "Obra não encontrada.") {
+    super(message);
+    this.name = "SparksRepositoryNotFoundError";
+  }
 }
 
 export interface SparksRepository {
-  findPublishedArtworkBySlug(slug: string): Promise<SparkArtworkLookup | null>;
+  findPublishedArtworkByIdOrSlug(
+    identifier: string
+  ): Promise<SparkArtworkLookup | null>;
 
-  upsertArtworkSpark(params: {
+  setArtworkVisitorSparksAtomic(params: {
     readonly artworkId: string;
-    readonly qrScanId: string | null;
     readonly visitorHash: string;
-    readonly sparkLevel: ActiveSparkLevel;
-    readonly hasGpsVerified: boolean;
-    readonly locationScope: LocationScope | null;
-    readonly seasonMonth: string;
+    readonly targetCount: number;
     readonly now?: Date;
-  }): Promise<void>;
+  }): Promise<AtomicSparkMutationResult>;
 
-  deleteArtworkSpark(params: {
+  getArtworkIgnitionSnapshot(params: {
     readonly artworkId: string;
-    readonly visitorHash: string;
-  }): Promise<void>;
-
-  getVisitorSparkLevel(params: {
-    readonly artworkId: string;
-    readonly visitorHash: string;
-  }): Promise<SparkLevel>;
+    readonly visitorHash?: string | null;
+  }): Promise<ArtworkIgnitionSnapshot>;
 
   getArtworkSparkSummary(
     artworkId: string,

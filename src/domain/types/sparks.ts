@@ -1,13 +1,12 @@
 import type { LocationScope } from "./dominio";
 
-export type SparkLevel = 0 | 1 | 2 | 3;
-export type ActiveSparkLevel = 1 | 2 | 3;
+export const MAX_SPARKS_PER_VISITOR = 10 as const;
 
 export interface ArtworkSparkSummary {
   readonly total_sparks: number;
   readonly unique_visitors: number;
   readonly recent_sparks: number;
-  readonly by_level: {
+  readonly by_level?: {
     readonly 1: number;
     readonly 2: number;
     readonly 3: number;
@@ -24,16 +23,33 @@ export const EMPTY_ARTWORK_SPARK_SUMMARY: ArtworkSparkSummary = {
 export interface ArtworkSparkRecord {
   readonly id: string;
   readonly artwork_id: string;
-  readonly qr_scan_id: string | null;
-  readonly spark_level: ActiveSparkLevel;
   readonly visitor_hash: string;
-  readonly has_gps_verified: boolean;
-  readonly location_scope: LocationScope | null;
-  readonly season_month: string;
+  readonly spark_count: number;
   readonly created_at: string;
   readonly updated_at: string;
 }
 
+export interface AtomicSparkMutationResult {
+  readonly visitorCount: number;
+  readonly appliedDelta: number;
+  readonly maxPerVisitor: number;
+  readonly sparksCount: number;
+  readonly moral: number;
+}
+
+export interface ArtworkIgnitionStateDTO {
+  readonly ok: true;
+  readonly artworkId: string;
+  readonly slug: string;
+  readonly visitorCount: number;
+  readonly maxPerVisitor: number;
+  readonly appliedDelta: number;
+  readonly sparksCount: number;
+  readonly moral: number;
+  readonly uniqueVisitors: number;
+}
+
+/** Mantido para compatibilidade com o fluxo de passe QR em `/api/qr/[code]/interaction`. */
 export interface SparkPassPayload {
   readonly artwork_id: string;
   readonly qr_scan_id: string | null;
@@ -42,12 +58,4 @@ export interface SparkPassPayload {
   readonly location_scope: LocationScope;
   readonly iat: number;
   readonly exp: number;
-}
-
-export interface ArtworkSparkStateDTO {
-  readonly artwork_id: string;
-  readonly slug: string;
-  readonly summary: ArtworkSparkSummary;
-  readonly can_spark: boolean;
-  readonly viewer_spark_level: SparkLevel;
 }

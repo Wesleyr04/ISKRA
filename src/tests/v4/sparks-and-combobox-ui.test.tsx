@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IskraLogo } from "@/components/brand";
 import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
@@ -26,79 +26,165 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     vi.restoreAllMocks();
   });
 
-  it("renderiza IskraSparkControl somente leitura fora do QR Code com aviso discreto", () => {
-    render(
-      <IskraSparkControl
-        artworkSlug="vigilia-na-barra-funda"
-        canSpark={false}
-        initialSummary={{
-          total_sparks: 42,
-          unique_visitors: 18,
-          recent_sparks: 12,
-          by_level: { 1: 4, 2: 8, 3: 6 },
-        }}
-      />
-    );
-
-    const btn = screen.getByRole("button", { name: /Faísca ISKRA/i });
-    expect(btn).toBeDisabled();
-    expect(screen.getByText(/42/)).toBeInTheDocument();
-    expect(screen.getByText(/18/)).toBeInTheDocument();
-    expect(
-      screen.getByText("Reação aberta apenas no QR Code da obra.")
-    ).toBeInTheDocument();
-  });
-
-  it("permite ciclar 0 -> 1 -> 2 -> 3 -> 0 via POST /api/obras/[slug]/faisca quando elegível pelo QR Code", async () => {
-    const calls: number[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      const parsed = JSON.parse(String(init?.body ?? "{}")) as { level: 0 | 1 | 2 | 3 };
-      calls.push(parsed.level);
-      return new Response(
+  it("Ignição / Brasa Contida: toque rápido soma +1 com badge flutuante e debounce agrupado em POST /api/obras/[id]/spark", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
         JSON.stringify({
-          artwork_id: "art-1",
+          ok: true,
+          artworkId: "11111111-1111-4111-8111-111111111111",
           slug: "vigilia-na-barra-funda",
-          can_spark: true,
-          viewer_spark_level: parsed.level,
-          summary: {
-            total_sparks: parsed.level,
-            unique_visitors: parsed.level > 0 ? 1 : 0,
-            recent_sparks: parsed.level,
-            by_level: {
-              1: parsed.level === 1 ? 1 : 0,
-              2: parsed.level === 2 ? 1 : 0,
-              3: parsed.level === 3 ? 1 : 0,
-            },
-          },
+          visitorCount: 2,
+          maxPerVisitor: 10,
+          appliedDelta: 2,
+          sparksCount: 12,
+          moral: 12,
+          uniqueVisitors: 4,
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    });
-
-    render(
-      <IskraSparkControl
-        artworkSlug="vigilia-na-barra-funda"
-        canSpark={true}
-        initialViewerLevel={0}
-      />
+      )
     );
 
-    expect(screen.getByText("Acender")).toBeInTheDocument();
+    try {
+      render(
+        <IskraSparkControl
+          artworkId="11111111-1111-4111-8111-111111111111"
+          artworkSlug="vigilia-na-barra-funda"
+          initialVisitorCount={0}
+          initialSparksCount={10}
+          initialMoral={10}
+          initialUniqueVisitors={3}
+        />
+      );
 
-    const btn = screen.getByRole("button", { name: /Faísca ISKRA/i });
-    fireEvent.click(btn);
-    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "1"));
+      const btn = screen.getByRole("button", { name: /Ignição da obra/i });
+      expect(btn).toHaveClass("select-none");
+      expect(screen.getByTestId("ignition-moral-value")).toHaveTextContent("10");
 
-    fireEvent.click(btn);
-    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "2"));
+      // Dois toques rápidos consecutivos (< 220ms) agrupados em uma única chamada HTTP
+      fireEvent.pointerDown(btn, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+      fireEvent.pointerUp(btn, { pointerType: "touch" });
 
-    fireEvent.click(btn);
-    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "3"));
+      expect(btn).toHaveAttribute("data-visitor-count", "1");
+      expect(screen.getByTestId("ignition-floating-badge")).toHaveTextContent("+1");
+      expect(screen.getByTestId("ignition-moral-value")).toHaveTextContent("11");
 
-    fireEvent.click(btn);
-    await waitFor(() => expect(btn).toHaveAttribute("data-spark-level", "0"));
+      fireEvent.pointerDown(btn, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      fireEvent.pointerUp(btn, { pointerType: "touch" });
 
-    expect(calls).toEqual([1, 2, 3, 0]);
+      expect(btn).toHaveAttribute("data-visitor-count", "2");
+      expect(screen.getByTestId("ignition-floating-badge")).toHaveTextContent("+2");
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Após debounce (~260ms), dispara uma única requisição em lote com targetCount: 2
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(280);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+        "/api/obras/11111111-1111-4111-8111-111111111111/spark"
+      );
+      expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({
+        targetCount: 2,
+      });
+      expect(screen.getByTestId("ignition-moral-value")).toHaveTextContent("12");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Ignição / Brasa Contida: segurar acumula em lote até o teto/soltura, exibe badge flutuante e faz rollback completo em erro de API", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            artworkId: "11111111-1111-4111-8111-111111111111",
+            slug: "vigilia-na-barra-funda",
+            visitorCount: 4,
+            maxPerVisitor: 10,
+            appliedDelta: 4,
+            sparksCount: 14,
+            moral: 14,
+            uniqueVisitors: 2,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: "SPARK_UPDATE_FAILED",
+            message: "Falha simulada no servidor.",
+          }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    try {
+      render(
+        <IskraSparkControl
+          artworkId="11111111-1111-4111-8111-111111111111"
+          artworkSlug="vigilia-na-barra-funda"
+          initialVisitorCount={0}
+          initialSparksCount={10}
+          initialMoral={10}
+          initialUniqueVisitors={1}
+        />
+      );
+
+      const btn = screen.getByRole("button", { name: /Ignição da obra/i });
+
+      // Segurar: 220ms (+1), 395ms (+2), 570ms (+3), 745ms (+4) — zero requisições durante o gesto
+      fireEvent.pointerDown(btn, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(760);
+      });
+      expect(btn).toHaveAttribute("data-igniting", "true");
+      expect(btn).toHaveAttribute("data-visitor-count", "4");
+      expect(screen.getByTestId("ignition-floating-badge")).toHaveTextContent("+4");
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Ao soltar, envia UMA única requisição com { targetCount: 4 }
+      fireEvent.pointerUp(btn, { pointerType: "touch" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({
+        targetCount: 4,
+      });
+      expect(screen.getByTestId("ignition-moral-value")).toHaveTextContent("14");
+
+      // Próxima tentativa falha com HTTP 500 -> rollback completo para 4 / 14 e alerta discreto
+      fireEvent.pointerDown(btn, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      fireEvent.pointerUp(btn, { pointerType: "touch" });
+      expect(btn).toHaveAttribute("data-visitor-count", "5");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(280);
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(btn).toHaveAttribute("data-visitor-count", "4");
+      expect(screen.getByTestId("ignition-moral-value")).toHaveTextContent("14");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Falha simulada no servidor."
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("CityCombobox busca ignorando acentos/maiúsculas (ribeirao -> Ribeirão Preto, guaira -> Guaíra) e suporta teclado + scroll", () => {

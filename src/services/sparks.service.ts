@@ -1,21 +1,30 @@
 import "server-only";
 import {
-  artworkSlugParamSchema,
-  sparkLevelInputSchema,
+  artworkIdentifierParamSchema,
+  ignitionSparkInputSchema,
+  MAX_SPARKS_PER_VISITOR,
 } from "@/domain/schemas/sparks.schema";
 import {
   EMPTY_ARTWORK_SPARK_SUMMARY,
-  type ArtworkSparkStateDTO,
+  type ArtworkIgnitionStateDTO,
   type ArtworkSparkSummary,
-  type SparkLevel,
 } from "@/domain/types/sparks";
 import { computeDailyNetworkHash } from "@/lib/circulation/network-hash";
-import { getSaoPauloSeasonMonth } from "@/lib/dominio/season";
 import { getServerSupabaseEnv } from "@/lib/env";
-import { verifySparkPassToken } from "@/lib/sparks/token";
+import {
+  deriveIgnitionVisitorHash,
+  isValidIgnitionVisitorCookie,
+  resolveOrCreateVisitorIdentity,
+  resolveVisitorHashSalt,
+} from "@/lib/sparks/visitor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import type { SparksRepository } from "@/repositories/contracts/sparks.repository";
+import {
+  SparksRepositoryNotFoundError,
+  type SparksRepository,
+} from "@/repositories/contracts/sparks.repository";
 import { SupabaseSparksRepository } from "@/repositories/supabase/supabase-sparks.repository";
+
+export { MAX_SPARKS_PER_VISITOR };
 
 export class SparksServiceError extends Error {
   readonly status: number;
@@ -38,7 +47,7 @@ export class SparksServiceError extends Error {
 
 export interface SparksServiceDeps {
   readonly repository: SparksRepository;
-  readonly sessionHmacSecret: string;
+  readonly visitorSalt: string;
   readonly networkSaltSecret: string;
 }
 
@@ -47,133 +56,152 @@ export function createProductionSparksService(): SparksService | null {
   if (!adminClient) return null;
 
   const env = getServerSupabaseEnv();
-  if (!env.sessionHmacSecret || !env.networkSaltSecret) {
+  let visitorSalt: string;
+  try {
+    visitorSalt = resolveVisitorHashSalt(
+      env.visitorSalt ?? env.sessionHmacSecret
+    );
+  } catch (err) {
     throw new SparksServiceError(
       503,
       "MISSING_SECURITY_SECRETS",
-      "ISKRA_SESSION_HMAC_SECRET e ISKRA_NETWORK_SALT_SECRET são obrigatórios no servidor."
+      err instanceof Error
+        ? err.message
+        : "Salt de visitante não configurado no servidor."
+    );
+  }
+
+  const networkSaltSecret =
+    env.networkSaltSecret ??
+    (process.env.NODE_ENV !== "production" || process.env.VITEST
+      ? "iskra-dev-network-salt-local-only-32chars"
+      : undefined);
+
+  if (!networkSaltSecret) {
+    throw new SparksServiceError(
+      503,
+      "MISSING_SECURITY_SECRETS",
+      "ISKRA_NETWORK_SALT_SECRET é obrigatório no servidor em produção."
     );
   }
 
   return new SparksService({
     repository: new SupabaseSparksRepository(adminClient),
-    sessionHmacSecret: env.sessionHmacSecret,
-    networkSaltSecret: env.networkSaltSecret,
+    visitorSalt,
+    networkSaltSecret,
   });
 }
 
 export class SparksService {
   constructor(private readonly deps: SparksServiceDeps) {}
 
-  async getPublicSparkState(params: {
-    readonly slug: string;
-    readonly sparkPassToken: string | null | undefined;
-    readonly now?: Date;
-  }): Promise<ArtworkSparkStateDTO> {
-    const slugCheck = artworkSlugParamSchema.safeParse(params.slug);
-    if (!slugCheck.success) {
-      throw new SparksServiceError(400, "INVALID_SLUG", "Slug de obra inválido.");
+  async getArtworkIgnitionState(params: {
+    readonly identifier: string;
+    readonly visitorCookieValue: string | null | undefined;
+  }): Promise<ArtworkIgnitionStateDTO> {
+    const idCheck = artworkIdentifierParamSchema.safeParse(params.identifier);
+    if (!idCheck.success) {
+      throw new SparksServiceError(
+        400,
+        "INVALID_ARTWORK_IDENTIFIER",
+        "Identificador de obra inválido."
+      );
     }
 
-    const artwork = await this.deps.repository.findPublishedArtworkBySlug(
-      slugCheck.data
+    const artwork = await this.deps.repository.findPublishedArtworkByIdOrSlug(
+      idCheck.data
     );
     if (!artwork) {
-      throw new SparksServiceError(404, "ARTWORK_NOT_FOUND", "Obra não encontrada.");
+      throw new SparksServiceError(
+        404,
+        "ARTWORK_NOT_FOUND",
+        "Obra não encontrada."
+      );
     }
 
-    const now = params.now ?? new Date();
-    const summary = await this.deps.repository.getArtworkSparkSummary(
-      artwork.id,
-      now
-    );
+    const visitorHash = isValidIgnitionVisitorCookie(params.visitorCookieValue)
+      ? deriveIgnitionVisitorHash(
+          params.visitorCookieValue,
+          this.deps.visitorSalt
+        )
+      : null;
 
-    const token = verifySparkPassToken(
-      params.sparkPassToken,
-      this.deps.sessionHmacSecret,
-      now.getTime()
-    );
-    const canSpark = token !== null && token.artwork_id === artwork.id;
-
-    let viewerLevel: SparkLevel = 0;
-    if (canSpark && token) {
-      viewerLevel = await this.deps.repository.getVisitorSparkLevel({
-        artworkId: artwork.id,
-        visitorHash: token.visitor_hash,
-      });
-    }
+    const snapshot = await this.deps.repository.getArtworkIgnitionSnapshot({
+      artworkId: artwork.id,
+      visitorHash,
+    });
 
     return {
-      artwork_id: artwork.id,
+      ok: true,
+      artworkId: artwork.id,
       slug: artwork.slug,
-      summary,
-      can_spark: canSpark,
-      viewer_spark_level: viewerLevel,
+      visitorCount: snapshot.visitorCount,
+      maxPerVisitor: MAX_SPARKS_PER_VISITOR,
+      appliedDelta: 0,
+      sparksCount: snapshot.sparksCount,
+      moral: snapshot.moral,
+      uniqueVisitors: snapshot.uniqueVisitors,
     };
   }
 
-  async setArtworkSparkLevel(params: {
-    readonly slug: string;
+  async applyArtworkIgnition(params: {
+    readonly identifier: string;
     readonly rawBody: unknown;
-    readonly sparkPassToken: string | null | undefined;
+    readonly visitorCookieValue: string | null | undefined;
     readonly clientIp: string;
     readonly now?: Date;
-  }): Promise<ArtworkSparkStateDTO> {
-    const slugCheck = artworkSlugParamSchema.safeParse(params.slug);
-    if (!slugCheck.success) {
-      throw new SparksServiceError(400, "INVALID_SLUG", "Slug de obra inválido.");
+  }): Promise<{
+    readonly state: ArtworkIgnitionStateDTO;
+    readonly newVisitorCookieValue?: string;
+  }> {
+    const idCheck = artworkIdentifierParamSchema.safeParse(params.identifier);
+    if (!idCheck.success) {
+      throw new SparksServiceError(
+        400,
+        "INVALID_ARTWORK_IDENTIFIER",
+        "Identificador de obra inválido."
+      );
     }
 
-    const bodyCheck = sparkLevelInputSchema.safeParse(params.rawBody);
+    const bodyCheck = ignitionSparkInputSchema.safeParse(params.rawBody);
     if (!bodyCheck.success) {
       throw new SparksServiceError(
         400,
-        "INVALID_SPARK_LEVEL",
-        "Informe um nível de faísca válido (0, 1, 2 ou 3)."
+        "INVALID_SPARK_TARGET",
+        bodyCheck.error.issues[0]?.message ??
+          `Informe uma carga inteira válida entre 1 e ${MAX_SPARKS_PER_VISITOR}.`
+      );
+    }
+
+    const artwork = await this.deps.repository.findPublishedArtworkByIdOrSlug(
+      idCheck.data
+    );
+    if (!artwork) {
+      throw new SparksServiceError(
+        404,
+        "ARTWORK_NOT_FOUND",
+        "Obra não encontrada."
       );
     }
 
     const now = params.now ?? new Date();
-    const token = verifySparkPassToken(
-      params.sparkPassToken,
-      this.deps.sessionHmacSecret,
-      now.getTime()
-    );
-    if (!token) {
-      throw new SparksServiceError(
-        403,
-        "SPARK_TOKEN_REQUIRED",
-        "Reação aberta apenas no QR Code da obra."
-      );
-    }
-
-    const artwork = await this.deps.repository.findPublishedArtworkBySlug(
-      slugCheck.data
-    );
-    if (!artwork) {
-      throw new SparksServiceError(404, "ARTWORK_NOT_FOUND", "Obra não encontrada.");
-    }
-
-    if (token.artwork_id !== artwork.id) {
-      throw new SparksServiceError(
-        403,
-        "SPARK_TOKEN_MISMATCH",
-        "Reação aberta apenas no QR Code da obra."
-      );
-    }
+    const identity = resolveOrCreateVisitorIdentity({
+      rawCookieValue: params.visitorCookieValue,
+      salt: this.deps.visitorSalt,
+    });
 
     // Rate limit duplo (por visitante + por rede rotativa diária) em `security_rate_limits`
     const visitorRate = await this.deps.repository.consumeRateLimit(
       "artwork_spark:visitor",
-      token.visitor_hash,
+      identity.visitorHash,
       60,
-      40
+      45
     );
     if (!visitorRate.allowed) {
       throw new SparksServiceError(
         429,
         "RATE_LIMITED",
-        "Muitas alterações de faísca em sequência. Aguarde alguns instantes.",
+        "Muitas interações em sequência. Aguarde alguns instantes.",
         visitorRate.retryAfterSeconds
       );
     }
@@ -187,47 +215,63 @@ export class SparksService {
       "artwork_spark:network",
       networkHash,
       60,
-      120
+      180
     );
     if (!networkRate.allowed) {
       throw new SparksServiceError(
         429,
         "RATE_LIMITED",
-        "Muitas reações a partir desta rede. Aguarde alguns instantes.",
+        "Muitas interações a partir desta rede. Aguarde alguns instantes.",
         networkRate.retryAfterSeconds
       );
     }
 
-    const level = bodyCheck.data.level;
-    if (level === 0) {
-      await this.deps.repository.deleteArtworkSpark({
+    let mutation;
+    try {
+      mutation = await this.deps.repository.setArtworkVisitorSparksAtomic({
         artworkId: artwork.id,
-        visitorHash: token.visitor_hash,
-      });
-    } else {
-      await this.deps.repository.upsertArtworkSpark({
-        artworkId: artwork.id,
-        qrScanId: token.qr_scan_id,
-        visitorHash: token.visitor_hash,
-        sparkLevel: level,
-        hasGpsVerified: token.has_gps_verified,
-        locationScope: token.location_scope,
-        seasonMonth: getSaoPauloSeasonMonth(now),
+        visitorHash: identity.visitorHash,
+        targetCount: bodyCheck.data.targetCount,
         now,
       });
+    } catch (err) {
+      if (err instanceof SparksRepositoryNotFoundError) {
+        throw new SparksServiceError(
+          404,
+          "ARTWORK_NOT_FOUND",
+          "Obra não encontrada."
+        );
+      }
+      throw err;
     }
 
-    const summary = await this.deps.repository.getArtworkSparkSummary(
-      artwork.id,
-      now
-    );
+    const snapshot = await this.deps.repository
+      .getArtworkIgnitionSnapshot({
+        artworkId: artwork.id,
+        visitorHash: identity.visitorHash,
+      })
+      .catch(() => ({
+        visitorCount: mutation.visitorCount,
+        sparksCount: mutation.sparksCount,
+        moral: mutation.moral,
+        uniqueVisitors: mutation.visitorCount > 0 ? 1 : 0,
+      }));
 
     return {
-      artwork_id: artwork.id,
-      slug: artwork.slug,
-      summary,
-      can_spark: true,
-      viewer_spark_level: level,
+      state: {
+        ok: true,
+        artworkId: artwork.id,
+        slug: artwork.slug,
+        visitorCount: mutation.visitorCount,
+        maxPerVisitor: mutation.maxPerVisitor,
+        appliedDelta: mutation.appliedDelta,
+        sparksCount: mutation.sparksCount,
+        moral: mutation.moral,
+        uniqueVisitors: snapshot.uniqueVisitors,
+      },
+      newVisitorCookieValue: identity.isNewCookie
+        ? identity.visitorId
+        : undefined,
     };
   }
 }
