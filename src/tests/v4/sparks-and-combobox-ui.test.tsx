@@ -269,7 +269,7 @@ describe("ISKRA v4.4 — UI da Faísca ISKRA, CityCombobox pesquisável, ordena�
     const headingsTrending = screen.getAllByRole("heading", { level: 2 });
     expect(headingsTrending[0]).toHaveTextContent(artTrending.title);
 
-    expect(screen.getByLabelText("35 faíscas")).toBeInTheDocument();
+    expect(screen.getByLabelText("35 moral")).toBeInTheDocument();
   });
 
   it("renderiza IskraLogo compact no tema escuro com alto contraste (#F5F5F7) para header mobile", () => {

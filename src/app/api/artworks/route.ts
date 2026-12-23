@@ -1,5 +1,10 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { listArtworksQuerySchema } from "@/domain/schemas/circulation.schema";
+import {
+  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+  listArtworksQuerySchema,
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+} from "@/domain/schemas/circulation.schema";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
   resolvePublicSiteUrl,
@@ -82,6 +87,14 @@ export async function POST(request: Request) {
     const clientIp = extractTrustedClientIp(request.headers);
     const created = await service.finalizeArtworkSubmission(body, clientIp);
 
+    revalidatePath("/");
+    revalidatePath("/obras");
+    revalidatePath("/dominio");
+    revalidatePath(`/obra/${created.slug}`);
+    if (created.participant?.vulgo_slug) {
+      revalidatePath(`/vulgo/${created.participant.vulgo_slug}`);
+    }
+
     return NextResponse.json(created, {
       status: 201,
       headers: { "Cache-Control": "no-store" },
@@ -99,8 +112,22 @@ export async function POST(request: Request) {
       if (err.retryAfterSeconds) {
         headers["Retry-After"] = String(err.retryAfterSeconds);
       }
+      if (err.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+            error: err.message,
+            message: err.message,
+            limit: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+          },
+          { status: 409, headers }
+        );
+      }
       return NextResponse.json(
         {
+          ok: false,
+          code: err.code,
           error: err.code,
           message: err.message,
           retry_after_seconds: err.retryAfterSeconds,

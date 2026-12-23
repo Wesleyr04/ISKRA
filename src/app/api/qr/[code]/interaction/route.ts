@@ -10,6 +10,11 @@ import {
 } from "@/lib/dominio/session";
 import { getServerSupabaseEnv } from "@/lib/env";
 import {
+  buildStreetPassCookieOptions,
+  ISKRA_STREET_PASS_COOKIE_NAME,
+  signStreetPassToken,
+} from "@/lib/coins/street-pass";
+import {
   buildSparkPassCookieOptions,
   ISKRA_SPARK_PASS_COOKIE_NAME,
   signSparkPassToken,
@@ -132,6 +137,20 @@ export async function POST(
           ISKRA_SPARK_PASS_COOKIE_NAME,
           sparkToken,
           buildSparkPassCookieOptions()
+        );
+
+        const streetPassToken = signStreetPassToken(
+          {
+            artwork_id: target.artwork.id,
+            slug: target.artwork.slug,
+            visitor_id: visitorCookieValue,
+          },
+          env.sessionHmacSecret
+        );
+        response.cookies.set(
+          ISKRA_STREET_PASS_COOKIE_NAME,
+          streetPassToken,
+          buildStreetPassCookieOptions()
         );
       }
     }

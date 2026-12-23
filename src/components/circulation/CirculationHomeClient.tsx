@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, MapPin, Plus, Volume2 } from "lucide-react";
 import type { Neighborhood, PublicArtworkDTO } from "@/domain/types/circulation";
 import { CityCombobox } from "@/components/ui/CityCombobox";
-import { IskraSparkGlyph } from "./IskraSparkControl";
+import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
+import { VulgoSearchBar } from "./VulgoSearchBar";
 
 export interface HomeMunicipalCityOption {
   readonly state_code: string;
@@ -81,9 +82,9 @@ export function CirculationHomeClient({
 
     if (sortMode === "most_sparks") {
       return [...filtered].sort((a, b) => {
-        const diff =
-          (b.sparks?.total_sparks ?? 0) - (a.sparks?.total_sparks ?? 0);
-        if (diff !== 0) return diff;
+        const moralA = Math.max(a.moral ?? 0, a.sparks?.total_sparks ?? 0);
+        const moralB = Math.max(b.moral ?? 0, b.sparks?.total_sparks ?? 0);
+        if (moralB !== moralA) return moralB - moralA;
         return Date.parse(b.created_at) - Date.parse(a.created_at);
       });
     }
@@ -116,7 +117,7 @@ export function CirculationHomeClient({
           </h1>
           <p className="hidden text-sm leading-relaxed text-white/60 sm:block">
             Filtre por estado, cidade e bairro ou ordene pelas obras com mais
-            faíscas acumuladas via QR Code.
+            moral acumulada na rua.
           </p>
         </div>
 
@@ -138,11 +139,13 @@ export function CirculationHomeClient({
         </div>
       ) : null}
 
-      {/* Filtros compactos em grid 2x2 no mobile e barra linear no desktop */}
+      {/* Pesquisa editorial de artista por vulgo + filtros territoriais compactos */}
       <section
-        aria-label="Filtrar obras por território"
-        className="space-y-2"
+        aria-label="Filtrar obras por vulgo e território"
+        className="space-y-3"
       >
+        <VulgoSearchBar />
+
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
           <select
             aria-label="Filtrar por estado"
@@ -210,7 +213,7 @@ export function CirculationHomeClient({
               Ordenar: Recentes
             </option>
             <option value="most_sparks" className="bg-[#0c0c0c]">
-              Ordenar: Mais faíscas
+              Ordenar: Mais moral
             </option>
             <option value="trending" className="bg-[#0c0c0c]">
               Ordenar: Em alta
@@ -269,6 +272,10 @@ export function CirculationHomeClient({
         >
           {filteredArtworks.map((artwork) => {
             const cover = artwork.images[0];
+            const safeVulgoSlug = resolveSafeVulgoSlug(
+              artwork.participant.vulgo_slug,
+              artwork.participant.vulgo
+            );
             return (
               <article
                 key={artwork.id}
@@ -297,19 +304,32 @@ export function CirculationHomeClient({
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/vulgo/${artwork.participant.vulgo_slug}`}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F5F5F7] hover:underline"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-2 rounded-full"
-                          style={{
-                            backgroundColor: artwork.participant.accent_color,
-                          }}
-                        />
-                        <span>{artwork.participant.vulgo}</span>
-                      </Link>
+                      {safeVulgoSlug ? (
+                        <Link
+                          href={`/vulgo/${safeVulgoSlug}`}
+                          className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full"
+                            style={{
+                              backgroundColor: artwork.participant.accent_color,
+                            }}
+                          />
+                          <span>{artwork.participant.vulgo}</span>
+                        </Link>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F5F5F7]">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full"
+                            style={{
+                              backgroundColor: artwork.participant.accent_color,
+                            }}
+                          />
+                          <span>{artwork.participant.vulgo}</span>
+                        </span>
+                      )}
 
                       <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
                         {artwork.neighborhood.state_code}
@@ -342,15 +362,12 @@ export function CirculationHomeClient({
                     </span>
                     <div className="flex shrink-0 items-center gap-3">
                       <span
-                        title={`${artwork.sparks?.total_sparks ?? 0} faíscas`}
-                        aria-label={`${artwork.sparks?.total_sparks ?? 0} faíscas`}
-                        className="inline-flex items-center gap-1 text-[#F5F5F7]/90"
+                        title={`${Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)} moral`}
+                        aria-label={`${Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)} moral`}
+                        className="inline-flex items-center gap-1 font-mono text-[#F5F5F7]/90 tabular-nums"
                       >
-                        <IskraSparkGlyph
-                          level={(artwork.sparks?.total_sparks ?? 0) > 0 ? 1 : 0}
-                          size={13}
-                        />
-                        <span>{artwork.sparks?.total_sparks ?? 0}</span>
+                        <span>{Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)}</span>
+                        <span className="text-[10px] text-[#8E8E93]">moral</span>
                       </span>
                       <Link
                         href={`/obra/${artwork.slug}`}

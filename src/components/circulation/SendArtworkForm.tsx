@@ -14,7 +14,12 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
+import {
+  ARTIST_ARTWORK_LIMIT_MESSAGE,
+  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  V4_MEDIA_LIMITS,
+} from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
 import { optimizeImageForUpload } from "@/lib/circulation/client-image-optimizer";
 import { CityCombobox } from "@/components/ui/CityCombobox";
@@ -36,6 +41,8 @@ interface VulgoCheckState {
   readonly vulgo_slug: string;
   readonly available: boolean;
   readonly restricted: boolean;
+  readonly visible_artworks_count?: number;
+  readonly max_visible_artworks?: number;
   readonly suggested_accent_color: string;
 }
 
@@ -232,6 +239,13 @@ export function SendArtworkForm({
     Boolean(selectedState && selectedCitySlug) &&
     neighborhoodsForCity.length === 0;
 
+  const maxVisibleArtworks =
+    vulgoCheck?.max_visible_artworks ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST;
+  const visibleArtworksCount = vulgoCheck?.visible_artworks_count ?? 0;
+  const isQuotaReached =
+    Boolean(vulgoCheck && !vulgoCheck.available) &&
+    visibleArtworksCount >= maxVisibleArtworks;
+
   const handleCheckVulgo = async () => {
     const trimmed = vulgo.trim();
     if (trimmed.length < 2) {
@@ -399,8 +413,24 @@ export function SendArtworkForm({
 
       const authData = await authRes.json();
       if (!authRes.ok) {
+        if (
+          authRes.status === 409 &&
+          authData.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE
+        ) {
+          setVulgoCheck((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  available: false,
+                  visible_artworks_count: authData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                  max_visible_artworks: authData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                }
+              : prev
+          );
+          throw new Error(authData.error ?? authData.message ?? ARTIST_ARTWORK_LIMIT_MESSAGE);
+        }
         throw new Error(
-          authData.message ?? "Não foi possível autorizar o envio."
+          authData.message ?? authData.error ?? "Não foi possível autorizar o envio."
         );
       }
 
@@ -464,7 +494,29 @@ export function SendArtworkForm({
 
       const createData = await createRes.json();
       if (!createRes.ok) {
-        throw new Error(createData.message ?? "Falha ao finalizar publicação.");
+        if (
+          createRes.status === 409 &&
+          createData.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE
+        ) {
+          setVulgoCheck((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  available: false,
+                  visible_artworks_count:
+                    createData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                  max_visible_artworks:
+                    createData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                }
+              : prev
+          );
+          throw new Error(
+            createData.error ?? createData.message ?? ARTIST_ARTWORK_LIMIT_MESSAGE
+          );
+        }
+        throw new Error(
+          createData.message ?? createData.error ?? "Falha ao finalizar publicação."
+        );
       }
 
       setSubmitted(createData as SubmittedArtworkResult);
@@ -615,24 +667,52 @@ export function SendArtworkForm({
           </p>
 
           {vulgoCheck ? (
-            <p className="font-mono text-[11px] text-[#8E8E93]">
-              Identificador:{" "}
-              <strong className="text-[#F5F5F7]">
-                @{vulgoCheck.vulgo_slug}
-              </strong>{" "}
-              —{" "}
-              {vulgoCheck.restricted ? (
-                <span className="text-[#FB7185]">vulgo restrito pela moderação</span>
-              ) : vulgoCheck.available ? (
-                <span className="text-[#4ADE80]">
-                  disponível (criará um novo vulgo protegido por PIN)
-                </span>
-              ) : (
-                <span className="text-[#D0BD65]">
-                  vulgo já existente (informe o seu PIN para publicar)
-                </span>
-              )}
-            </p>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#8E8E93]">
+                <p>
+                  Identificador:{" "}
+                  <strong className="text-[#F5F5F7]">
+                    @{vulgoCheck.vulgo_slug}
+                  </strong>{" "}
+                  —{" "}
+                  {vulgoCheck.restricted ? (
+                    <span className="text-[#FB7185]">
+                      vulgo restrito pela moderação
+                    </span>
+                  ) : vulgoCheck.available ? (
+                    <span className="text-[#4ADE80]">
+                      disponível (criará um novo vulgo protegido por PIN)
+                    </span>
+                  ) : (
+                    <span className="text-[#D0BD65]">
+                      vulgo já existente (informe o seu PIN para publicar)
+                    </span>
+                  )}
+                </p>
+
+                {!vulgoCheck.available ? (
+                  <span
+                    data-testid="artist-artwork-quota"
+                    className={
+                      isQuotaReached
+                        ? "rounded-sm border border-[#ff4d2e]/50 bg-[#ff4d2e]/10 px-2 py-0.5 font-mono text-[11px] text-[#ff4d2e] tabular-nums"
+                        : "rounded-sm border border-white/15 bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-[#f4f1ea]/80 tabular-nums"
+                    }
+                  >
+                    {visibleArtworksCount}/{maxVisibleArtworks} obras visíveis
+                  </span>
+                ) : null}
+              </div>
+
+              {isQuotaReached ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[#f4f1ea]"
+                >
+                  {ARTIST_ARTWORK_LIMIT_MESSAGE}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
 
@@ -987,10 +1067,14 @@ export function SendArtworkForm({
 
       <button
         type="submit"
-        disabled={submitting || vulgoCheck?.restricted}
+        disabled={submitting || vulgoCheck?.restricted || isQuotaReached}
         className="w-full rounded-xl bg-white px-5 py-3.5 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
       >
-        {submitting ? "Processando envio..." : "Enviar obra e gerar QR Code"}
+        {submitting
+          ? "Processando envio..."
+          : isQuotaReached
+            ? "Limite de 10 obras visíveis atingido"
+            : "Enviar obra e gerar QR Code"}
       </button>
     </form>
   );

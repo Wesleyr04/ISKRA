@@ -53,6 +53,7 @@ export class InMemorySparksRepository implements SparksRepository {
       status: string;
       sparks_count: number;
       moral: number;
+      vulgo_slug?: string;
     }
   >();
   private readonly rateLimits = new Map<
@@ -64,6 +65,7 @@ export class InMemorySparksRepository implements SparksRepository {
     initialArtworks: readonly (Pick<SparkArtworkLookup, "id" | "slug" | "status"> & {
       sparks_count?: number;
       moral?: number;
+      vulgo_slug?: string;
     })[] = []
   ) {
     for (const art of initialArtworks) {
@@ -73,6 +75,7 @@ export class InMemorySparksRepository implements SparksRepository {
         status: art.status,
         sparks_count: art.sparks_count ?? 0,
         moral: art.moral ?? 0,
+        vulgo_slug: art.vulgo_slug,
       });
     }
   }

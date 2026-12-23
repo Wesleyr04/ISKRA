@@ -41,6 +41,7 @@ export interface ArtworkIgnitionStateDTO {
   readonly ok: true;
   readonly artworkId: string;
   readonly slug: string;
+  readonly vulgoSlug?: string;
   readonly visitorCount: number;
   readonly maxPerVisitor: number;
   readonly appliedDelta: number;

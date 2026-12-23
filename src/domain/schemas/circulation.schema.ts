@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export const MAX_VISIBLE_ARTWORKS_PER_ARTIST = 10 as const;
+export const ARTIST_ARTWORK_LIMIT_REACHED_CODE =
+  "ARTIST_ARTWORK_LIMIT_REACHED" as const;
+export const ARTIST_ARTWORK_LIMIT_MESSAGE =
+  "Você atingiu o limite de 10 obras visíveis. Remova uma obra antiga para publicar uma nova." as const;
+
 export const V4_MEDIA_LIMITS = {
   minImages: 1,
   maxImages: 3,
@@ -217,3 +223,10 @@ export const qrFormatQuerySchema = z.object({
 export const participantCheckQuerySchema = z.object({
   vulgo: vulgoInputSchema,
 });
+
+export const removeArtistArtworkSchema = z
+  .object({
+    vulgo: vulgoInputSchema,
+    pin: pinInputSchema,
+  })
+  .strict();

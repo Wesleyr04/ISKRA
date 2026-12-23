@@ -44,23 +44,52 @@ export class SupabaseSparksRepository implements SparksRepository {
 
     const { data, error } = await this.client
       .from("artworks")
-      .select("id, slug, status, sparks_count, moral")
+      .select("id, slug, status, sparks_count, moral, participants(vulgo_slug)")
       .eq(column, identifier)
       .eq("status", "published")
       .maybeSingle();
 
+    const extractVulgoSlug = (
+      participants:
+        | { vulgo_slug?: string | null }
+        | Array<{ vulgo_slug?: string | null }>
+        | null
+        | undefined
+    ): string | undefined => {
+      if (!participants) return undefined;
+      if (Array.isArray(participants)) {
+        return participants[0]?.vulgo_slug ?? undefined;
+      }
+      return participants.vulgo_slug ?? undefined;
+    };
+
     if (error && isMissingSchemaError(error)) {
       const legacy = await this.client
         .from("artworks")
-        .select("id, slug, status")
+        .select("id, slug, status, participants(vulgo_slug)")
         .eq(column, identifier)
         .eq("status", "published")
         .maybeSingle();
 
       if (legacy.error) throw new Error(legacy.error.message);
       if (!legacy.data) return null;
-      const row = legacy.data as { id: string; slug: string; status: string };
-      return { ...row, sparks_count: 0, moral: 0 };
+      const row = legacy.data as {
+        id: string;
+        slug: string;
+        status: string;
+        participants?:
+          | { vulgo_slug?: string | null }
+          | Array<{ vulgo_slug?: string | null }>
+          | null;
+      };
+      return {
+        id: row.id,
+        slug: row.slug,
+        status: row.status,
+        sparks_count: 0,
+        moral: 0,
+        vulgo_slug: extractVulgoSlug(row.participants),
+      };
     }
 
     if (error) throw new Error(error.message);
@@ -72,6 +101,10 @@ export class SupabaseSparksRepository implements SparksRepository {
       status: string;
       sparks_count?: number | null;
       moral?: number | null;
+      participants?:
+        | { vulgo_slug?: string | null }
+        | Array<{ vulgo_slug?: string | null }>
+        | null;
     };
 
     return {
@@ -80,6 +113,7 @@ export class SupabaseSparksRepository implements SparksRepository {
       status: row.status,
       sparks_count: Number(row.sparks_count ?? 0),
       moral: Number(row.moral ?? 0),
+      vulgo_slug: extractVulgoSlug(row.participants),
     };
   }
 

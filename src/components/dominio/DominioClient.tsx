@@ -9,6 +9,7 @@ import type {
   VisitorPassportResponse,
 } from "@/domain/types/dominio";
 import { formatSeasonMonthLabel } from "@/lib/dominio/season";
+import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import {
   BRAZIL_NATIONAL_SVG_MAP,
   getMunicipalSvgMap,
@@ -519,16 +520,34 @@ export function DominioClient({
 
                         <div className="font-mono text-[11px] text-[#8E8E93]">
                           {reg.leader ? (
-                            <span>
-                              Líder:{" "}
-                              <strong
-                                style={{ color: reg.leader.accent_color }}
-                              >
-                                {reg.leader.vulgo}
-                              </strong>{" "}
-                              · {reg.leader.force}/{reg.total_force} (
-                              {reg.dominance_pct}%)
-                            </span>
+                            (() => {
+                              const leaderSlug = resolveSafeVulgoSlug(
+                                reg.leader.vulgo_slug,
+                                reg.leader.vulgo
+                              );
+                              return (
+                                <span>
+                                  Líder:{" "}
+                                  {leaderSlug ? (
+                                    <Link
+                                      href={`/vulgo/${leaderSlug}`}
+                                      className="font-semibold underline-offset-4 hover:underline"
+                                      style={{ color: reg.leader.accent_color }}
+                                    >
+                                      {reg.leader.vulgo}
+                                    </Link>
+                                  ) : (
+                                    <strong
+                                      style={{ color: reg.leader.accent_color }}
+                                    >
+                                      {reg.leader.vulgo}
+                                    </strong>
+                                  )}{" "}
+                                  · {reg.leader.force}/{reg.total_force} (
+                                  {reg.dominance_pct}%)
+                                </span>
+                              );
+                            })()
                           ) : (
                             <span>Sem atividade no mês</span>
                           )}
@@ -553,9 +572,24 @@ export function DominioClient({
                           className="size-2 rounded-full"
                           style={{ backgroundColor: entry.accent_color }}
                         />
-                        <span className="font-medium text-[#F5F5F7]">
-                          {entry.vulgo}
-                        </span>
+                        {(() => {
+                          const entrySlug = resolveSafeVulgoSlug(
+                            entry.vulgo_slug,
+                            entry.vulgo
+                          );
+                          return entrySlug ? (
+                            <Link
+                              href={`/vulgo/${entrySlug}`}
+                              className="font-medium text-[#F5F5F7] underline-offset-4 hover:text-[#ff4d2e] hover:underline"
+                            >
+                              {entry.vulgo}
+                            </Link>
+                          ) : (
+                            <span className="font-medium text-[#F5F5F7]">
+                              {entry.vulgo}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="font-mono text-[11px] text-[#8E8E93]">
                         <strong className="text-[#F5F5F7]">
@@ -586,21 +620,39 @@ export function DominioClient({
                 </p>
                 <p className="font-mono text-xs text-[#8E8E93]">
                   {selectedRegionSummary.leader ? (
-                    <>
-                      Líder:{" "}
-                      <Link
-                        href={`/vulgo/${selectedRegionSummary.leader.vulgo_slug}`}
-                        className="underline"
-                        style={{
-                          color: selectedRegionSummary.leader.accent_color,
-                        }}
-                      >
-                        {selectedRegionSummary.leader.vulgo}
-                      </Link>{" "}
-                      · {selectedRegionSummary.leader.force} de{" "}
-                      {selectedRegionSummary.total_force} pts (
-                      {selectedRegionSummary.dominance_pct}%)
-                    </>
+                    (() => {
+                      const selSlug = resolveSafeVulgoSlug(
+                        selectedRegionSummary.leader.vulgo_slug,
+                        selectedRegionSummary.leader.vulgo
+                      );
+                      return (
+                        <>
+                          Líder:{" "}
+                          {selSlug ? (
+                            <Link
+                              href={`/vulgo/${selSlug}`}
+                              className="underline underline-offset-4 hover:opacity-85"
+                              style={{
+                                color: selectedRegionSummary.leader.accent_color,
+                              }}
+                            >
+                              {selectedRegionSummary.leader.vulgo}
+                            </Link>
+                          ) : (
+                            <strong
+                              style={{
+                                color: selectedRegionSummary.leader.accent_color,
+                              }}
+                            >
+                              {selectedRegionSummary.leader.vulgo}
+                            </strong>
+                          )}{" "}
+                          · {selectedRegionSummary.leader.force} de{" "}
+                          {selectedRegionSummary.total_force} pts (
+                          {selectedRegionSummary.dominance_pct}%)
+                        </>
+                      );
+                    })()
                   ) : (
                     "Nenhuma interação territorial validada nesta região na temporada."
                   )}
@@ -739,12 +791,24 @@ export function DominioClient({
                         style={{ backgroundColor: entry.accent_color }}
                       />
                       <div className="min-w-0">
-                        <Link
-                          href={`/vulgo/${entry.vulgo_slug}`}
-                          className="block truncate font-medium text-sm text-[#F5F5F7] hover:underline"
-                        >
-                          {entry.vulgo}
-                        </Link>
+                        {(() => {
+                          const entrySlug = resolveSafeVulgoSlug(
+                            entry.vulgo_slug,
+                            entry.vulgo
+                          );
+                          return entrySlug ? (
+                            <Link
+                              href={`/vulgo/${entrySlug}`}
+                              className="block truncate font-medium text-sm text-[#F5F5F7] underline-offset-4 hover:text-[#ff4d2e] hover:underline"
+                            >
+                              {entry.vulgo}
+                            </Link>
+                          ) : (
+                            <span className="block truncate font-medium text-sm text-[#F5F5F7]">
+                              {entry.vulgo}
+                            </span>
+                          );
+                        })()}
                         <span className="font-mono text-[10px] text-[#8E8E93]">
                           {entry.distinct_artworks}{" "}
                           {entry.distinct_artworks === 1 ? "obra" : "obras"} ·{" "}

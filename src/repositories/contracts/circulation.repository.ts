@@ -109,6 +109,20 @@ export interface CirculationRepository {
     params: AtomicArtworkCreationParams
   ): Promise<AtomicArtworkCreationResult>;
 
+  countVisibleArtworksByParticipant(participantId: string): Promise<number>;
+
+  deleteArtworkByArtistAtomic(params: {
+    readonly artworkId: string;
+    readonly participantId: string;
+  }): Promise<{
+    readonly slug: string;
+    readonly vulgoSlug: string;
+    readonly mediaFiles: readonly {
+      readonly bucket: ArtworkMediaBucket;
+      readonly path: string;
+    }[];
+  } | null>;
+
   listPublishedArtworks(
     filter?: ListPublishedArtworksFilter
   ): Promise<PublicArtworkDTO[]>;

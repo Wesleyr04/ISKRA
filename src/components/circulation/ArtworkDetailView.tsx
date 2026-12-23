@@ -4,15 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, MapPin, Share2 } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import {
+  STREET_COIN_VALUES,
+  type StreetCoinWalletDTO,
+} from "@/domain/types/coins";
+import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
-import { IskraSparkControl } from "./IskraSparkControl";
+import { StreetCoinsControl } from "./StreetCoinsControl";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
-  initialVisitorCount?: number;
-  initialSparksCount?: number;
-  initialMoral?: number;
-  initialUniqueVisitors?: number;
+  initialWallet?: StreetCoinWalletDTO;
 }
 
 function formatPriceBRL(cents: number | null): string {
@@ -29,15 +31,24 @@ function formatPriceBRL(cents: number | null): string {
  */
 export function ArtworkDetailView({
   artwork,
-  initialVisitorCount = 0,
-  initialSparksCount,
-  initialMoral,
-  initialUniqueVisitors,
+  initialWallet,
 }: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
 
   const activeImage = artwork.images[activeIndex] ?? artwork.images[0];
+  const safeVulgoSlug = resolveSafeVulgoSlug(
+    artwork.participant.vulgo_slug,
+    artwork.participant.vulgo
+  );
+  const resolvedWallet: StreetCoinWalletDTO = initialWallet ?? {
+    dayBrt: "",
+    availableCoins: [...STREET_COIN_VALUES],
+    usedCoins: [],
+    thrownOnArtwork: null,
+    hasStreetPass: false,
+    moral: artwork.moral ?? artwork.sparks?.total_sparks ?? 0,
+  };
 
   const handleShare = async () => {
     const shareUrl =
@@ -140,17 +151,28 @@ export function ArtworkDetailView({
         <div className="space-y-6">
           <div className="space-y-3 border-b border-white/[0.08] pb-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/vulgo/${artwork.participant.vulgo_slug}`}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3 py-1 font-mono text-xs text-[#F5F5F7] transition-colors hover:border-white/40"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: artwork.participant.accent_color }}
-                />
-                <span>{artwork.participant.vulgo}</span>
-              </Link>
+              {safeVulgoSlug ? (
+                <Link
+                  href={`/vulgo/${safeVulgoSlug}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-3 py-1 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: artwork.participant.accent_color }}
+                  />
+                  <span>{artwork.participant.vulgo}</span>
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-3 py-1 font-mono text-xs text-[#f4f1ea]">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: artwork.participant.accent_color }}
+                  />
+                  <span>{artwork.participant.vulgo}</span>
+                </span>
+              )}
 
               {artwork.print?.available ? (
                 <Link
@@ -181,19 +203,10 @@ export function ArtworkDetailView({
             </p>
           ) : null}
 
-          <IskraSparkControl
+          <StreetCoinsControl
             artworkId={artwork.id}
             artworkSlug={artwork.slug}
-            initialVisitorCount={initialVisitorCount}
-            initialSparksCount={
-              initialSparksCount ?? artwork.sparks?.total_sparks ?? 0
-            }
-            initialMoral={
-              initialMoral ?? artwork.moral ?? artwork.sparks?.total_sparks ?? 0
-            }
-            initialUniqueVisitors={
-              initialUniqueVisitors ?? artwork.sparks?.unique_visitors ?? 0
-            }
+            initialWallet={resolvedWallet}
           />
 
           {artwork.audio ? (

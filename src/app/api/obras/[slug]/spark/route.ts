@@ -106,6 +106,9 @@ export async function POST(
     revalidatePath("/obras");
     revalidatePath("/dominio");
     revalidatePath(`/obra/${state.slug}`);
+    if (state.vulgoSlug) {
+      revalidatePath(`/vulgo/${state.vulgoSlug}`);
+    }
 
     const response = NextResponse.json(state, {
       status: 200,

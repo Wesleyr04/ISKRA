@@ -14,6 +14,10 @@ import type {
   V4ArtworkImage,
   V4MediaBucket,
 } from "@/domain/types/circulation";
+import {
+  ARTIST_ARTWORK_LIMIT_MESSAGE,
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+} from "@/domain/schemas/circulation.schema";
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import type {
   AtomicArtworkCreationParams,
@@ -575,6 +579,22 @@ export class InMemoryCirculationRepository implements CirculationRepository {
         if (!existing) throw new Error("PARTICIPANT_NOT_FOUND");
         if (existing.status !== "active") throw new Error("PARTICIPANT_RESTRICTED");
         participantId = existing.id;
+
+        let visibleCount = 0;
+        for (const art of this.artworks.values()) {
+          if (
+            art.participant_id === participantId &&
+            (art.status === "published" || art.status === "pending")
+          ) {
+            visibleCount += 1;
+          }
+        }
+        if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+          throw new RepositoryConflictError(
+            "ARTIST_ARTWORK_LIMIT_REACHED",
+            ARTIST_ARTWORK_LIMIT_MESSAGE
+          );
+        }
       }
 
       if (this.failArtworkInsertOnce) {
@@ -654,6 +674,65 @@ export class InMemoryCirculationRepository implements CirculationRepository {
       contactsSnap.forEach((v, k) => this.artworkContacts.set(k, v));
       throw err;
     }
+  }
+
+  async countVisibleArtworksByParticipant(
+    participantId: string
+  ): Promise<number> {
+    let count = 0;
+    for (const art of this.artworks.values()) {
+      if (
+        art.participant_id === participantId &&
+        (art.status === "published" || art.status === "pending")
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  async deleteArtworkByArtistAtomic(params: {
+    readonly artworkId: string;
+    readonly participantId: string;
+  }): Promise<{
+    readonly slug: string;
+    readonly vulgoSlug: string;
+    readonly mediaFiles: readonly {
+      readonly bucket: ArtworkMediaBucket;
+      readonly path: string;
+    }[];
+  } | null> {
+    const art = this.artworks.get(params.artworkId);
+    if (
+      !art ||
+      art.participant_id !== params.participantId ||
+      (art.status !== "published" && art.status !== "pending")
+    ) {
+      return null;
+    }
+
+    const participant = this.participants.get(params.participantId);
+    const images = this.artworkImages.get(params.artworkId) ?? [];
+    const mediaFiles: Array<{ bucket: ArtworkMediaBucket; path: string }> =
+      images.map((img) => ({ bucket: img.bucket, path: img.path }));
+
+    if (art.audio_bucket && art.audio_path) {
+      mediaFiles.push({ bucket: art.audio_bucket, path: art.audio_path });
+    }
+
+    this.artworks.set(params.artworkId, {
+      ...art,
+      status: "deleted",
+      audio_bucket: null,
+      audio_path: null,
+      updated_at: new Date().toISOString(),
+    });
+
+    return {
+      slug: art.slug,
+      vulgoSlug: participant?.vulgo_slug ?? "",
+      mediaFiles,
+    };
   }
 
   private toPublicDTO(artwork: V4Artwork): PublicArtworkDTO | null {

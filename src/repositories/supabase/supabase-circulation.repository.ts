@@ -29,7 +29,12 @@ import type {
 } from "@/repositories/contracts/circulation.repository";
 
 export class RepositoryConflictError extends Error {
-  readonly code: "VULGO_ALREADY_EXISTS" | "QR_COLLISION" | "SLUG_COLLISION" | "NEIGHBORHOOD_INACTIVE";
+  readonly code:
+    | "VULGO_ALREADY_EXISTS"
+    | "QR_COLLISION"
+    | "SLUG_COLLISION"
+    | "NEIGHBORHOOD_INACTIVE"
+    | "ARTIST_ARTWORK_LIMIT_REACHED";
 
   constructor(code: RepositoryConflictError["code"], message: string) {
     super(message);
@@ -518,6 +523,12 @@ export class SupabaseCirculationRepository implements CirculationRepository {
           "Colisão no slug da obra."
         );
       }
+      if (msg.includes("ARTIST_ARTWORK_LIMIT_REACHED")) {
+        throw new RepositoryConflictError(
+          "ARTIST_ARTWORK_LIMIT_REACHED",
+          "Você atingiu o limite de 10 obras visíveis. Remova uma obra antiga para publicar uma nova."
+        );
+      }
       if (msg.includes("NEIGHBORHOOD_INACTIVE_OR_MISSING")) {
         throw new RepositoryConflictError(
           "NEIGHBORHOOD_INACTIVE",
@@ -532,6 +543,100 @@ export class SupabaseCirculationRepository implements CirculationRepository {
     }
 
     return data[0] as AtomicArtworkCreationResult;
+  }
+
+  async countVisibleArtworksByParticipant(
+    participantId: string
+  ): Promise<number> {
+    const { count, error } = await this.client
+      .from("artworks")
+      .select("id", { count: "exact", head: true })
+      .eq("participant_id", participantId)
+      .in("status", ["published", "pending"]);
+
+    if (error) throw new Error(error.message);
+    return typeof count === "number" ? count : 0;
+  }
+
+  async deleteArtworkByArtistAtomic(params: {
+    readonly artworkId: string;
+    readonly participantId: string;
+  }): Promise<{
+    readonly slug: string;
+    readonly vulgoSlug: string;
+    readonly mediaFiles: readonly {
+      readonly bucket: ArtworkMediaBucket;
+      readonly path: string;
+    }[];
+  } | null> {
+    const { data: artData, error: artError } = await this.client
+      .from("artworks")
+      .select(
+        "id, slug, status, participant_id, audio_bucket, audio_path, participants!inner(vulgo_slug)"
+      )
+      .eq("id", params.artworkId)
+      .eq("participant_id", params.participantId)
+      .in("status", ["published", "pending"])
+      .maybeSingle();
+
+    if (artError) throw new Error(artError.message);
+    if (!artData) return null;
+
+    const artRow = artData as unknown as {
+      id: string;
+      slug: string;
+      audio_bucket: ArtworkMediaBucket | null;
+      audio_path: string | null;
+      participants:
+        | { vulgo_slug: string }
+        | Array<{ vulgo_slug: string }>;
+    };
+
+    const { data: imgData, error: imgError } = await this.client
+      .from("artwork_images")
+      .select("bucket, path")
+      .eq("artwork_id", params.artworkId);
+
+    if (imgError) throw new Error(imgError.message);
+
+    const mediaFiles: Array<{ bucket: ArtworkMediaBucket; path: string }> = [];
+    for (const img of (imgData ?? []) as Array<{
+      bucket: ArtworkMediaBucket;
+      path: string;
+    }>) {
+      if (img.bucket && img.path) {
+        mediaFiles.push({ bucket: img.bucket, path: img.path });
+      }
+    }
+    if (artRow.audio_bucket && artRow.audio_path) {
+      mediaFiles.push({
+        bucket: artRow.audio_bucket,
+        path: artRow.audio_path,
+      });
+    }
+
+    const { error: updError } = await this.client
+      .from("artworks")
+      .update({
+        status: "deleted",
+        audio_bucket: null,
+        audio_path: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", params.artworkId)
+      .eq("participant_id", params.participantId);
+
+    if (updError) throw new Error(updError.message);
+
+    const vulgoSlug = Array.isArray(artRow.participants)
+      ? artRow.participants[0]?.vulgo_slug ?? ""
+      : artRow.participants.vulgo_slug;
+
+    return {
+      slug: artRow.slug,
+      vulgoSlug,
+      mediaFiles,
+    };
   }
 
   async listPublishedArtworks(

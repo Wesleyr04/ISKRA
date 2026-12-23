@@ -1,7 +1,11 @@
 import "server-only";
 import crypto from "node:crypto";
 import {
+  ARTIST_ARTWORK_LIMIT_MESSAGE,
+  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
   createArtworkRequestSchema,
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  removeArtistArtworkSchema,
   uploadAuthorizeRequestSchema,
   V4_MEDIA_LIMITS,
 } from "@/domain/schemas/circulation.schema";
@@ -122,11 +126,17 @@ export class CirculationService {
     const existing =
       await this.deps.repository.findParticipantByVulgoSlug(vulgoSlug);
 
+    const visibleArtworksCount = existing
+      ? await this.deps.repository.countVisibleArtworksByParticipant(existing.id)
+      : 0;
+
     return {
       display_vulgo: displayVulgo,
       vulgo_slug: vulgoSlug,
       available: existing === null,
       restricted: existing?.status === "restricted",
+      visible_artworks_count: visibleArtworksCount,
+      max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
       suggested_accent_color:
         existing?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
     };
@@ -273,7 +283,21 @@ export class CirculationService {
         );
       }
     } else {
-      await this.verifyExistingParticipantPin(vulgoSlug, parsed.data.pin);
+      const verified = await this.verifyExistingParticipantPin(
+        vulgoSlug,
+        parsed.data.pin
+      );
+      const visibleCount =
+        await this.deps.repository.countVisibleArtworksByParticipant(
+          verified.participantId
+        );
+      if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+        throw new CirculationServiceError(
+          409,
+          ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+          ARTIST_ARTWORK_LIMIT_MESSAGE
+        );
+      }
     }
 
     const sessionId = crypto.randomUUID();
@@ -470,6 +494,25 @@ export class CirculationService {
       );
       existingParticipantId = verified.participantId;
       accentColor = verified.accentColor;
+
+      // Fail-fast ANTES de processar imagens com sharp ou gravar no bucket final
+      const visibleCount =
+        await this.deps.repository.countVisibleArtworksByParticipant(
+          verified.participantId
+        );
+      if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+        await this.deps.storage
+          .removeFiles("iskra-media-quarantine", quarantinePaths)
+          .catch(() => {});
+        await this.deps.repository
+          .markUploadSessionStatus(session.id, "aborted")
+          .catch(() => {});
+        throw new CirculationServiceError(
+          409,
+          ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+          ARTIST_ARTWORK_LIMIT_MESSAGE
+        );
+      }
     }
 
     const shouldAutoPublish = autoPublishOverride ?? this.deps.autoPublish;
@@ -682,6 +725,99 @@ export class CirculationService {
           : "Falha inesperada ao processar o envio da obra."
       );
     }
+  }
+
+  /**
+   * Remoção de obra pelo próprio artista (autenticado por Vulgo + PIN):
+   * - Libera imediatamente a vaga na cota de 10 obras visíveis;
+   * - Apaga fisicamente os arquivos de mídia associados no Storage
+   *   (`iskra-media-public` / `iskra-media-private`) para evitar acúmulo de órfãos.
+   */
+  async removeArtworkByArtist(params: {
+    readonly artworkId: string;
+    readonly rawBody: unknown;
+    readonly clientIp: string;
+  }) {
+    const parsed = removeArtistArtworkSchema.safeParse(params.rawBody);
+    if (!parsed.success) {
+      throw new CirculationServiceError(
+        400,
+        "VALIDATION_ERROR",
+        parsed.error.issues[0]?.message ?? "Informe vulgo e PIN válidos."
+      );
+    }
+
+    const { vulgoSlug } = normalizeVulgo(parsed.data.vulgo);
+    if (vulgoSlug.length < 2) {
+      throw new CirculationServiceError(400, "INVALID_VULGO", "Vulgo inválido.");
+    }
+
+    const networkHash = computeDailyNetworkHash(
+      params.clientIp,
+      this.deps.networkSaltSecret
+    );
+    const rateCheck = await this.deps.repository.consumeRateLimit(
+      "artwork_delete:network",
+      networkHash,
+      60,
+      30
+    );
+    if (!rateCheck.allowed) {
+      throw new CirculationServiceError(
+        429,
+        "RATE_LIMITED",
+        "Muitas solicitações de remoção. Tente novamente em instantes.",
+        rateCheck.retryAfterSeconds
+      );
+    }
+
+    const verified = await this.verifyExistingParticipantPin(
+      vulgoSlug,
+      parsed.data.pin
+    );
+
+    const deleted = await this.deps.repository.deleteArtworkByArtistAtomic({
+      artworkId: params.artworkId,
+      participantId: verified.participantId,
+    });
+
+    if (!deleted) {
+      throw new CirculationServiceError(
+        404,
+        "ARTWORK_NOT_FOUND",
+        "Obra não encontrada ou não pertence a este vulgo."
+      );
+    }
+
+    // Limpeza física no Storage agrupada por bucket
+    const publicPaths = deleted.mediaFiles
+      .filter((f) => f.bucket === "iskra-media-public")
+      .map((f) => f.path);
+    const privatePaths = deleted.mediaFiles
+      .filter((f) => f.bucket === "iskra-media-private")
+      .map((f) => f.path);
+
+    if (publicPaths.length > 0) {
+      await this.deps.storage.removeFiles("iskra-media-public", publicPaths);
+    }
+    if (privatePaths.length > 0) {
+      await this.deps.storage.removeFiles("iskra-media-private", privatePaths);
+    }
+
+    const remainingVisibleCount =
+      await this.deps.repository.countVisibleArtworksByParticipant(
+        verified.participantId
+      );
+
+    return {
+      ok: true as const,
+      artwork_id: params.artworkId,
+      slug: deleted.slug,
+      vulgo_slug: deleted.vulgoSlug || vulgoSlug,
+      removed_files_count: deleted.mediaFiles.length,
+      visible_artworks_count: remainingVisibleCount,
+      max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+    };
   }
 
   /**

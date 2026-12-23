@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 
 export interface PrintsCatalogViewProps {
   prints: readonly PublicArtworkDTO[];
@@ -67,6 +68,10 @@ export function PrintsCatalogView({ prints }: PrintsCatalogViewProps) {
         >
           {prints.map((artwork) => {
             const cover = artwork.images[0];
+            const safeVulgoSlug = resolveSafeVulgoSlug(
+              artwork.participant.vulgo_slug,
+              artwork.participant.vulgo
+            );
             return (
               <article
                 key={artwork.id}
@@ -93,19 +98,32 @@ export function PrintsCatalogView({ prints }: PrintsCatalogViewProps) {
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/vulgo/${artwork.participant.vulgo_slug}`}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F5F5F7] hover:underline"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-2 rounded-full"
-                          style={{
-                            backgroundColor: artwork.participant.accent_color,
-                          }}
-                        />
-                        <span>{artwork.participant.vulgo}</span>
-                      </Link>
+                      {safeVulgoSlug ? (
+                        <Link
+                          href={`/vulgo/${safeVulgoSlug}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full"
+                            style={{
+                              backgroundColor: artwork.participant.accent_color,
+                            }}
+                          />
+                          <span>{artwork.participant.vulgo}</span>
+                        </Link>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F5F5F7]">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full"
+                            style={{
+                              backgroundColor: artwork.participant.accent_color,
+                            }}
+                          />
+                          <span>{artwork.participant.vulgo}</span>
+                        </span>
+                      )}
 
                       <span className="font-mono text-xs font-medium text-[#D0BD65]">
                         {formatPriceBRL(artwork.print?.price_cents ?? null)}

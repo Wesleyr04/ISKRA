@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { participantCheckQuerySchema } from "@/domain/schemas/circulation.schema";
+import {
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  participantCheckQuerySchema,
+} from "@/domain/schemas/circulation.schema";
 import {
   deriveParticipantAccentColor,
   normalizeVulgo,
@@ -42,9 +45,10 @@ export async function GET(request: Request) {
         );
       }
 
-      const existsInPreview = PREVIEW_PUBLIC_ARTWORKS.some(
+      const previewCount = PREVIEW_PUBLIC_ARTWORKS.filter(
         (a) => a.participant.vulgo_slug === vulgoSlug
-      );
+      ).length;
+      const existsInPreview = previewCount > 0;
 
       return NextResponse.json(
         {
@@ -52,6 +56,8 @@ export async function GET(request: Request) {
           vulgo_slug: vulgoSlug,
           available: !existsInPreview,
           restricted: false,
+          visible_artworks_count: previewCount,
+          max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
           suggested_accent_color: deriveParticipantAccentColor(vulgoSlug),
           source: "preview",
         },

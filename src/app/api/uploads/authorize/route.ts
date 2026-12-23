@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+} from "@/domain/schemas/circulation.schema";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
   CirculationServiceError,
@@ -40,8 +44,22 @@ export async function POST(request: Request) {
       if (err.retryAfterSeconds) {
         headers["Retry-After"] = String(err.retryAfterSeconds);
       }
+      if (err.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+            error: err.message,
+            message: err.message,
+            limit: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+          },
+          { status: 409, headers }
+        );
+      }
       return NextResponse.json(
         {
+          ok: false,
+          code: err.code,
           error: err.code,
           message: err.message,
           retry_after_seconds: err.retryAfterSeconds,
@@ -52,6 +70,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
+        ok: false,
+        code: "UPLOAD_AUTHORIZE_FAILED",
         error: "UPLOAD_AUTHORIZE_FAILED",
         message: "Não foi possível autorizar o envio dos arquivos.",
       },

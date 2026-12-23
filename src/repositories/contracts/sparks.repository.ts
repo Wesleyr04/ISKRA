@@ -10,6 +10,7 @@ export interface SparkArtworkLookup {
   readonly status: string;
   readonly sparks_count: number;
   readonly moral: number;
+  readonly vulgo_slug?: string;
 }
 
 export interface ArtworkIgnitionSnapshot {
