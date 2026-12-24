@@ -42,6 +42,7 @@ const serverEnvSchema = publicEnvSchema.extend({
     .default(50),
   ISKRA_SESSION_HMAC_SECRET: z.string().min(16).optional(),
   ISKRA_NETWORK_SALT_SECRET: z.string().min(16).optional(),
+  ISKRA_ADMIN_SETUP_SECRET: z.string().min(16).optional(),
   ISKRA_GEOLOCATION_MAX_ACCURACY_METERS: z.coerce
     .number()
     .int()
@@ -122,6 +123,7 @@ export function getServerSupabaseEnv() {
       nonEmpty(process.env.MAX_AUDIO_FILE_SIZE_MB) ?? "50",
     ISKRA_SESSION_HMAC_SECRET: nonEmpty(process.env.ISKRA_SESSION_HMAC_SECRET),
     ISKRA_NETWORK_SALT_SECRET: nonEmpty(process.env.ISKRA_NETWORK_SALT_SECRET),
+    ISKRA_ADMIN_SETUP_SECRET: nonEmpty(process.env.ISKRA_ADMIN_SETUP_SECRET),
     ISKRA_GEOLOCATION_MAX_ACCURACY_METERS:
       nonEmpty(process.env.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS) ?? "500",
     ISKRA_GEOLOCATION_TIMEOUT_MS:
@@ -146,6 +148,7 @@ export function getServerSupabaseEnv() {
       maxAudioFileSizeBytes: 50 * 1024 * 1024,
       sessionHmacSecret: undefined,
       networkSaltSecret: undefined,
+      adminSetupSecret: undefined,
       geolocationMaxAccuracyMeters: 500,
       geolocationTimeoutMs: 10000,
     };
@@ -166,6 +169,7 @@ export function getServerSupabaseEnv() {
     maxAudioFileSizeBytes: parsed.data.MAX_AUDIO_FILE_SIZE_MB * 1024 * 1024,
     sessionHmacSecret: parsed.data.ISKRA_SESSION_HMAC_SECRET,
     networkSaltSecret: parsed.data.ISKRA_NETWORK_SALT_SECRET,
+    adminSetupSecret: parsed.data.ISKRA_ADMIN_SETUP_SECRET,
     geolocationMaxAccuracyMeters:
       parsed.data.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS,
     geolocationTimeoutMs: parsed.data.ISKRA_GEOLOCATION_TIMEOUT_MS,

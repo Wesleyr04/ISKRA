@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, MapPin, Share2 } from "lucide-react";
+import { Check, Download, MapPin, Share2 } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
+import { ArtworkQrKitSection } from "./ArtworkQrKitSection";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
+  qrTemplates?: readonly PublicQrPromoTemplateDTO[];
 }
 
 const TECHNICAL_SHEET_LABELS: ReadonlyArray<{
@@ -35,7 +38,10 @@ function formatPriceBRL(cents: number | null): string {
  * Visualização pública da obra (`/obra/[slug]` — Seção 5.1).
  * REGRA ABSOLUTA: esta página jamais gera pontuação para o DOMÍNIO.
  */
-export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
+export function ArtworkDetailView({
+  artwork,
+  qrTemplates = [],
+}: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
 
@@ -244,6 +250,47 @@ export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
               title={artwork.audio.title}
             />
           ) : null}
+
+          {/* QR Code da obra (PNG/SVG cru preservado) + Artes de divulgação quando houver >= 1 ativa */}
+          <section
+            aria-label="QR Code da obra"
+            className="rounded-xl border border-white/[0.08] bg-[#111113] p-5 space-y-4"
+          >
+            <div className="space-y-1">
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#8E8E93] uppercase">
+                QR Code permanente
+              </p>
+              <p className="text-xs leading-relaxed text-[#8E8E93]">
+                Baixe o QR Code cru desta obra para impressão ou adesivo.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href={`/api/artworks/${artwork.id}/qr?format=png`}
+                download
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 font-mono text-[11px] font-medium text-[#09090B] uppercase hover:opacity-90"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Baixar PNG</span>
+              </a>
+              <a
+                href={`/api/artworks/${artwork.id}/qr?format=svg`}
+                download
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-3.5 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Baixar SVG</span>
+              </a>
+            </div>
+
+            <ArtworkQrKitSection
+              artworkId={artwork.id}
+              artworkSlug={artwork.slug}
+              artworkTitle={artwork.title}
+              templates={qrTemplates}
+            />
+          </section>
 
           {/* Dimensão comercial complementar: exibida SOMENTE quando print_available === true (Seção 10) */}
           {artwork.print?.available ? (

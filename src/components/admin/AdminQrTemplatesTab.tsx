@@ -1,0 +1,1125 @@
+"use client";
+
+import * as React from "react";
+import {
+  Check,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Pencil,
+  QrCode,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { AdminQrPromoTemplateDTO } from "@/domain/types/qr-templates";
+import {
+  computeAndValidateQrPlacement,
+  QR_TEMPLATE_LIMITS,
+} from "@/domain/schemas/qr-templates.schema";
+
+/** SVG estático de QR Code de exemplo para prévia visual fiel na posição configurada. */
+function SampleQrOverlay({ quietZone }: { quietZone: boolean }) {
+  return (
+    <div
+      className={
+        quietZone
+          ? "flex h-full w-full items-center justify-center bg-white p-[7%] shadow-sm"
+          : "flex h-full w-full items-center justify-center bg-transparent"
+      }
+    >
+      <svg
+        viewBox="0 0 21 21"
+        aria-hidden="true"
+        className="h-full w-full text-[#09090B]"
+        fill="currentColor"
+        shapeRendering="crispEdges"
+      >
+        {/* Cantos de alinhamento QR */}
+        <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2z" />
+        <path d="M14 0h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2z" />
+        <path d="M0 14h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z" />
+        {/* Módulos centrais ilustrativos */}
+        <rect x="8" y="1" width="1" height="2" />
+        <rect x="10" y="0" width="2" height="2" />
+        <rect x="9" y="4" width="3" height="2" />
+        <rect x="8" y="8" width="2" height="2" />
+        <rect x="11" y="7" width="2" height="3" />
+        <rect x="14" y="8" width="3" height="2" />
+        <rect x="18" y="9" width="2" height="2" />
+        <rect x="1" y="9" width="3" height="2" />
+        <rect x="5" y="8" width="2" height="3" />
+        <rect x="9" y="11" width="3" height="2" />
+        <rect x="13" y="12" width="2" height="3" />
+        <rect x="16" y="13" width="4" height="2" />
+        <rect x="8" y="15" width="2" height="3" />
+        <rect x="11" y="16" width="3" height="2" />
+        <rect x="15" y="16" width="2" height="4" />
+        <rect x="18" y="17" width="3" height="3" />
+        <rect x="11" y="19" width="3" height="2" />
+      </svg>
+    </div>
+  );
+}
+
+interface QrPlacementPreviewProps {
+  readonly imageUrl: string;
+  readonly imageWidth: number;
+  readonly imageHeight: number;
+  readonly qrXRatio: number;
+  readonly qrYRatio: number;
+  readonly qrSizeRatio: number;
+  readonly qrQuietZone: boolean;
+  readonly interactive?: boolean;
+  readonly onChangePosition?: (nextX: number, nextY: number) => void;
+}
+
+function QrPlacementPreview({
+  imageUrl,
+  imageWidth,
+  imageHeight,
+  qrXRatio,
+  qrYRatio,
+  qrSizeRatio,
+  qrQuietZone,
+  interactive = false,
+  onChangePosition,
+}: QrPlacementPreviewProps) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const draggingRef = React.useRef(false);
+
+  const clampAndEmit = React.useCallback(
+    (clientX: number, clientY: number) => {
+      if (!onChangePosition || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const qrPxW = qrSizeRatio * rect.width;
+      const maxX = Math.max(0, 1 - qrSizeRatio);
+      const maxY = Math.max(0, 1 - qrPxW / rect.height);
+
+      const rawX = (clientX - rect.left - qrPxW / 2) / rect.width;
+      const rawY = (clientY - rect.top - qrPxW / 2) / rect.height;
+
+      const clampedX = Math.min(maxX, Math.max(0, rawX));
+      const clampedY = Math.min(maxY, Math.max(0, rawY));
+      onChangePosition(
+        Number(clampedX.toFixed(4)),
+        Number(clampedY.toFixed(4))
+      );
+    },
+    [onChangePosition, qrSizeRatio]
+  );
+
+  const aspectRatio =
+    imageWidth > 0 && imageHeight > 0 ? `${imageWidth} / ${imageHeight}` : "1 / 1";
+
+  return (
+    <div
+      ref={containerRef}
+      style={{ aspectRatio }}
+      onPointerDown={(e) => {
+        if (!interactive) return;
+        draggingRef.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        clampAndEmit(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (!interactive || !draggingRef.current) return;
+        clampAndEmit(e.clientX, e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (!interactive) return;
+        draggingRef.current = false;
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      }}
+      className={`relative mx-auto w-full max-w-[340px] overflow-hidden rounded-xl border border-white/15 bg-black select-none ${
+        interactive ? "cursor-crosshair touch-none" : ""
+      }`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={imageUrl}
+        alt="Prévia da arte-base com posicionamento do QR Code"
+        draggable={false}
+        className="h-full w-full object-contain pointer-events-none"
+      />
+      <div
+        aria-label="Posição do QR Code na arte"
+        style={{
+          left: `${qrXRatio * 100}%`,
+          top: `${qrYRatio * 100}%`,
+          width: `${qrSizeRatio * 100}%`,
+          aspectRatio: "1 / 1",
+        }}
+        className="absolute ring-2 ring-[#ff4d2e] ring-offset-1 ring-offset-black/40 pointer-events-none"
+      >
+        <SampleQrOverlay quietZone={qrQuietZone} />
+      </div>
+    </div>
+  );
+}
+
+function evaluatePlacementStatus(
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  size: number
+): { ok: true; left: number; top: number; size: number } | { ok: false; error: string } {
+  try {
+    const px = computeAndValidateQrPlacement({
+      imageWidth: width,
+      imageHeight: height,
+      qrXRatio: x,
+      qrYRatio: y,
+      qrSizeRatio: size,
+    });
+    return { ok: true, ...px };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Posicionamento inválido.",
+    };
+  }
+}
+
+export function AdminQrTemplatesTab() {
+  const [templates, setTemplates] = React.useState<AdminQrPromoTemplateDTO[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [feedback, setFeedback] = React.useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
+
+  // Estado do formulário de criação
+  const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [displayOrder, setDisplayOrder] = React.useState(0);
+  const [active, setActive] = React.useState(true);
+  const [qrXRatio, setQrXRatio] = React.useState(0.32);
+  const [qrYRatio, setQrYRatio] = React.useState(0.58);
+  const [qrSizeRatio, setQrSizeRatio] = React.useState(0.36);
+  const [qrQuietZone, setQrQuietZone] = React.useState(true);
+
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [previewDims, setPreviewDims] = React.useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  // Estado de edição inline
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editDraft, setEditDraft] = React.useState<{
+    name: string;
+    description: string;
+    qr_x_ratio: number;
+    qr_y_ratio: number;
+    qr_size_ratio: number;
+    qr_quiet_zone: boolean;
+    active: boolean;
+    display_order: number;
+  } | null>(null);
+
+  const fetchTemplatesData = React.useCallback(async () => {
+    const res = await fetch("/api/admin/qr-templates", { cache: "no-store" });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      templates?: AdminQrPromoTemplateDTO[];
+      message?: string;
+    } | null;
+    if (!res.ok || !data?.ok || !Array.isArray(data.templates)) {
+      throw new Error(
+        data?.message ?? "Não foi possível carregar as artes de divulgação."
+      );
+    }
+    return data.templates;
+  }, []);
+
+  const loadTemplates = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const next = await fetchTemplatesData();
+      setTemplates(next);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao carregar artes QR.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchTemplatesData]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchTemplatesData()
+      .then((next) => {
+        if (!cancelled) {
+          setTemplates(next);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setFeedback({
+            type: "error",
+            text:
+              err instanceof Error ? err.message : "Erro ao carregar artes QR.",
+          });
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchTemplatesData]);
+
+  React.useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (!file) return;
+
+    if (file.size > QR_TEMPLATE_LIMITS.maxImageSizeBytes) {
+      setFeedback({
+        type: "error",
+        text: "A imagem-base excede o limite de 10 MB.",
+      });
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      if (
+        probe.naturalWidth > QR_TEMPLATE_LIMITS.maxDimensionPx ||
+        probe.naturalHeight > QR_TEMPLATE_LIMITS.maxDimensionPx
+      ) {
+        URL.revokeObjectURL(objectUrl);
+        setFeedback({
+          type: "error",
+          text: `A imagem excede o limite de ${QR_TEMPLATE_LIMITS.maxDimensionPx}×${QR_TEMPLATE_LIMITS.maxDimensionPx}px.`,
+        });
+        return;
+      }
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return objectUrl;
+      });
+      setSelectedFile(file);
+      setPreviewDims({
+        width: probe.naturalWidth,
+        height: probe.naturalHeight,
+      });
+      setFeedback(null);
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setFeedback({
+        type: "error",
+        text: "Não foi possível ler a imagem selecionada. Use PNG, JPEG ou WebP.",
+      });
+    };
+    probe.src = objectUrl;
+  };
+
+  const createPlacementStatus = previewDims
+    ? evaluatePlacementStatus(
+        previewDims.width,
+        previewDims.height,
+        qrXRatio,
+        qrYRatio,
+        qrSizeRatio
+      )
+    : null;
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) {
+      setFeedback({
+        type: "error",
+        text: "Selecione a imagem-base da arte antes de salvar.",
+      });
+      return;
+    }
+    if (createPlacementStatus && !createPlacementStatus.ok) {
+      setFeedback({ type: "error", text: createPlacementStatus.error });
+      return;
+    }
+
+    setBusyKey("create");
+    setFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.set("image", selectedFile);
+      fd.set("name", name.trim());
+      fd.set("description", description.trim());
+      fd.set("qr_x_ratio", String(qrXRatio));
+      fd.set("qr_y_ratio", String(qrYRatio));
+      fd.set("qr_size_ratio", String(qrSizeRatio));
+      fd.set("qr_quiet_zone", String(qrQuietZone));
+      fd.set("active", String(active));
+      fd.set("display_order", String(displayOrder));
+
+      const res = await fetch("/api/admin/qr-templates", {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        throw new Error(
+          data?.message ?? "Não foi possível cadastrar a arte de divulgação."
+        );
+      }
+
+      setName("");
+      setDescription("");
+      setDisplayOrder((prev) => prev + 1);
+      setSelectedFile(null);
+      setPreviewDims(null);
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setFeedback({
+        type: "ok",
+        text: "Arte de divulgação cadastrada e auditada com sucesso.",
+      });
+      await loadTemplates();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar arte.",
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleToggleActive = async (tpl: AdminQrPromoTemplateDTO) => {
+    setBusyKey(`toggle:${tpl.id}`);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/qr-templates/${tpl.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: !tpl.active }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.message ?? "Não foi possível alterar o status.");
+      }
+      setFeedback({
+        type: "ok",
+        text: !tpl.active
+          ? `Arte "${tpl.name}" ativada para os artistas.`
+          : `Arte "${tpl.name}" desativada.`,
+      });
+      await loadTemplates();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao atualizar status.",
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const startEditing = (tpl: AdminQrPromoTemplateDTO) => {
+    setEditingId(tpl.id);
+    setEditDraft({
+      name: tpl.name,
+      description: tpl.description ?? "",
+      qr_x_ratio: tpl.qrXRatio,
+      qr_y_ratio: tpl.qrYRatio,
+      qr_size_ratio: tpl.qrSizeRatio,
+      qr_quiet_zone: tpl.qrQuietZone,
+      active: tpl.active,
+      display_order: tpl.displayOrder,
+    });
+  };
+
+  const handleSaveEdit = async (tpl: AdminQrPromoTemplateDTO) => {
+    if (!editDraft) return;
+    const status = evaluatePlacementStatus(
+      tpl.imageWidth,
+      tpl.imageHeight,
+      editDraft.qr_x_ratio,
+      editDraft.qr_y_ratio,
+      editDraft.qr_size_ratio
+    );
+    if (!status.ok) {
+      setFeedback({ type: "error", text: status.error });
+      return;
+    }
+
+    setBusyKey(`edit:${tpl.id}`);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/qr-templates/${tpl.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editDraft.name.trim(),
+          description: editDraft.description.trim() || null,
+          qr_x_ratio: editDraft.qr_x_ratio,
+          qr_y_ratio: editDraft.qr_y_ratio,
+          qr_size_ratio: editDraft.qr_size_ratio,
+          qr_quiet_zone: editDraft.qr_quiet_zone,
+          active: editDraft.active,
+          display_order: editDraft.display_order,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.message ?? "Falha ao salvar edição da arte.");
+      }
+      setEditingId(null);
+      setEditDraft(null);
+      setFeedback({
+        type: "ok",
+        text: `Posicionamento e dados da arte "${editDraft.name}" salvos.`,
+      });
+      await loadTemplates();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar alterações.",
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDelete = async (tpl: AdminQrPromoTemplateDTO) => {
+    const confirmed = window.confirm(
+      `Excluir definitivamente a arte "${tpl.name}" e remover sua imagem do Storage?`
+    );
+    if (!confirmed) return;
+
+    setBusyKey(`delete:${tpl.id}`);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/qr-templates/${tpl.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.message ?? "Falha ao excluir arte.");
+      }
+      if (editingId === tpl.id) {
+        setEditingId(null);
+        setEditDraft(null);
+      }
+      setFeedback({
+        type: "ok",
+        text: `Arte "${tpl.name}" removida com limpeza de Storage e auditoria.`,
+      });
+      await loadTemplates();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao remover arte.",
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const activeCount = templates.filter((t) => t.active).length;
+
+  return (
+    <section aria-label="Gestão de Artes de Divulgação do QR Code" className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-4">
+        <div className="space-y-1">
+          <p className="inline-flex items-center gap-2 font-mono text-xs text-[#D0BD65] uppercase tracking-[0.14em]">
+            <QrCode className="size-3.5" aria-hidden="true" />
+            <span>Artes de Divulgação do QR Code</span>
+          </p>
+          <p className="text-xs text-[#8E8E93]">
+            <strong className="text-[#F5F5F7] tabular-nums">
+              {activeCount} {activeCount === 1 ? "arte ativa" : "artes ativas"}
+            </strong>{" "}
+            — recomendado manter de 3 a 5 opções além do QR cru (PNG/SVG). Apenas
+            o QR Code da obra é sobreposto, sem textos dinâmicos.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void loadTemplates()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white/40 cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          <span>Atualizar</span>
+        </button>
+      </div>
+
+      {feedback ? (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-3 font-mono text-xs ${
+            feedback.type === "error"
+              ? "border-red-400/40 bg-red-500/10 text-red-200"
+              : "border-emerald-400/40 bg-emerald-500/10 text-emerald-200"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      {/* Formulário de upload e posicionamento ao vivo */}
+      <form
+        onSubmit={handleCreateSubmit}
+        className="grid gap-6 rounded-2xl border border-white/[0.08] bg-[#111113] p-5 lg:grid-cols-[1.15fr_1fr]"
+      >
+        <div className="space-y-4">
+          <h2 className="font-serif text-2xl text-[#F5F5F7]">
+            Adicionar nova arte-base
+          </h2>
+
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-[#09090B] px-4 py-5 text-center text-xs text-[#8E8E93] transition-colors hover:border-white/50 hover:text-[#F5F5F7]">
+            <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {selectedFile
+                ? `${selectedFile.name} (${previewDims?.width ?? "?"}×${previewDims?.height ?? "?"}px)`
+                : "Selecionar imagem-base (PNG, JPEG ou WebP · até 10 MB · máx. 4096px)"}
+            </span>
+            <input
+              type="file"
+              aria-label="Selecionar imagem-base da arte QR"
+              accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-[#F5F5F7]">Nome da arte *</span>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: Lambe Urbano, Story Vertical"
+                className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-sm text-[#F5F5F7] focus:border-white focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-[#F5F5F7]">Ordem de exibição</span>
+              <input
+                type="number"
+                min={0}
+                max={9999}
+                value={displayOrder}
+                onChange={(e) => setDisplayOrder(Number(e.target.value) || 0)}
+                className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 font-mono text-sm text-[#F5F5F7] focus:border-white focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <label className="block space-y-1 text-xs">
+            <span className="font-medium text-[#F5F5F7]">
+              Descrição de uso (opcional)
+            </span>
+            <input
+              type="text"
+              maxLength={300}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex.: Ideal para adesivo 10×15cm ou Story 9:16"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-sm text-[#F5F5F7] focus:border-white focus:outline-none"
+            />
+          </label>
+
+          {/* Controles de posicionamento proporcional */}
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+            <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+              Posicionamento proporcional do QR Code (ou clique/arraste na prévia)
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block space-y-1 text-xs">
+                <span className="flex justify-between font-mono text-[11px] text-[#8E8E93]">
+                  <span>Posição X</span>
+                  <strong className="text-[#F5F5F7]">
+                    {(qrXRatio * 100).toFixed(1)}%
+                  </strong>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Posição X do QR"
+                  min={0}
+                  max={0.92}
+                  step={0.005}
+                  value={qrXRatio}
+                  onChange={(e) => setQrXRatio(Number(e.target.value))}
+                  className="w-full accent-[#ff4d2e]"
+                />
+                <input
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={0.99}
+                  value={qrXRatio}
+                  onChange={(e) => setQrXRatio(Number(e.target.value))}
+                  className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="flex justify-between font-mono text-[11px] text-[#8E8E93]">
+                  <span>Posição Y</span>
+                  <strong className="text-[#F5F5F7]">
+                    {(qrYRatio * 100).toFixed(1)}%
+                  </strong>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Posição Y do QR"
+                  min={0}
+                  max={0.92}
+                  step={0.005}
+                  value={qrYRatio}
+                  onChange={(e) => setQrYRatio(Number(e.target.value))}
+                  className="w-full accent-[#ff4d2e]"
+                />
+                <input
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={0.99}
+                  value={qrYRatio}
+                  onChange={(e) => setQrYRatio(Number(e.target.value))}
+                  className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="flex justify-between font-mono text-[11px] text-[#8E8E93]">
+                  <span>Tamanho QR</span>
+                  <strong className="text-[#F5F5F7]">
+                    {(qrSizeRatio * 100).toFixed(1)}%
+                  </strong>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Tamanho do QR"
+                  min={0.08}
+                  max={0.95}
+                  step={0.005}
+                  value={qrSizeRatio}
+                  onChange={(e) => setQrSizeRatio(Number(e.target.value))}
+                  className="w-full accent-[#ff4d2e]"
+                />
+                <input
+                  type="number"
+                  step={0.01}
+                  min={0.08}
+                  max={0.95}
+                  value={qrSizeRatio}
+                  onChange={(e) => setQrSizeRatio(Number(e.target.value))}
+                  className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={qrQuietZone}
+                  onChange={(e) => setQrQuietZone(e.target.checked)}
+                  className="accent-[#ff4d2e]"
+                />
+                <span className="text-[#F5F5F7]">
+                  Margem branca de leitura (recomendado em fundos escuros)
+                </span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={(e) => setActive(e.target.checked)}
+                  className="accent-[#ff4d2e]"
+                />
+                <span className="text-[#F5F5F7]">Ativa imediatamente</span>
+              </label>
+            </div>
+
+            {createPlacementStatus ? (
+              createPlacementStatus.ok ? (
+                <p className="font-mono text-[11px] text-emerald-300">
+                  Encaixe válido: QR {createPlacementStatus.size}×
+                  {createPlacementStatus.size}px em x={createPlacementStatus.left}
+                  px, y={createPlacementStatus.top}px (arte{" "}
+                  {previewDims?.width}×{previewDims?.height}px).
+                </p>
+              ) : (
+                <p role="alert" className="font-mono text-[11px] text-red-300">
+                  {createPlacementStatus.error}
+                </p>
+              )
+            ) : null}
+          </div>
+
+          <button
+            type="submit"
+            disabled={
+              busyKey === "create" ||
+              !selectedFile ||
+              Boolean(createPlacementStatus && !createPlacementStatus.ok)
+            }
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 font-mono text-xs font-medium tracking-[0.12em] text-[#09090B] uppercase hover:opacity-90 disabled:opacity-40 cursor-pointer"
+          >
+            <Save className="size-3.5" aria-hidden="true" />
+            <span>
+              {busyKey === "create" ? "Salvando arte..." : "Salvar arte QR"}
+            </span>
+          </button>
+        </div>
+
+        {/* Coluna de prévia ao vivo */}
+        <div className="flex flex-col items-center justify-center rounded-xl border border-white/[0.08] bg-[#09090B] p-4">
+          {previewUrl && previewDims ? (
+            <div className="w-full space-y-2 text-center">
+              <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+                Prévia ao vivo · arraste para posicionar o QR
+              </p>
+              <QrPlacementPreview
+                imageUrl={previewUrl}
+                imageWidth={previewDims.width}
+                imageHeight={previewDims.height}
+                qrXRatio={qrXRatio}
+                qrYRatio={qrYRatio}
+                qrSizeRatio={qrSizeRatio}
+                qrQuietZone={qrQuietZone}
+                interactive
+                onChangePosition={(nx, ny) => {
+                  setQrXRatio(nx);
+                  setQrYRatio(ny);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="space-y-2 py-12 text-center text-xs text-[#8E8E93]">
+              <QrCode className="mx-auto size-8 opacity-40" aria-hidden="true" />
+              <p>Selecione uma imagem-base para ajustar o encaixe do QR Code.</p>
+            </div>
+          )}
+        </div>
+      </form>
+
+      {/* Lista de artes cadastradas */}
+      <div className="space-y-4">
+        <h2 className="font-serif text-2xl text-[#F5F5F7]">
+          Artes cadastradas ({templates.length})
+        </h2>
+
+        {loading ? (
+          <div className="h-32 animate-pulse rounded-xl border border-white/10 bg-[#111113]" />
+        ) : templates.length === 0 ? (
+          <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-6 text-center text-xs text-[#8E8E93]">
+            Nenhuma arte cadastrada ainda. Envie a primeira arte acima — enquanto
+            não houver artes ativas, os artistas continuam baixando normalmente o
+            QR Code cru em PNG e SVG.
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {templates.map((tpl) => {
+              const isEditing = editingId === tpl.id && editDraft !== null;
+              const editStatus =
+                isEditing && editDraft
+                  ? evaluatePlacementStatus(
+                      tpl.imageWidth,
+                      tpl.imageHeight,
+                      editDraft.qr_x_ratio,
+                      editDraft.qr_y_ratio,
+                      editDraft.qr_size_ratio
+                    )
+                  : null;
+
+              return (
+                <article
+                  key={tpl.id}
+                  className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111113] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate font-serif text-xl text-[#F5F5F7]">
+                          {tpl.name}
+                        </h3>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                            tpl.active
+                              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+                              : "border-white/15 bg-white/5 text-[#8E8E93]"
+                          }`}
+                        >
+                          {tpl.active ? "Ativa" : "Inativa"}
+                        </span>
+                      </div>
+                      <p className="font-mono text-[11px] text-[#8E8E93]">
+                        /{tpl.slug} · {tpl.imageWidth}×{tpl.imageHeight}px · ordem{" "}
+                        {tpl.displayOrder}
+                      </p>
+                      {tpl.description ? (
+                        <p className="mt-1 text-xs text-[#8E8E93]">
+                          {tpl.description}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isEditing ? setEditingId(null) : startEditing(tpl)
+                        }
+                        aria-label={`Editar arte ${tpl.name}`}
+                        className="rounded-lg border border-white/15 bg-[#16161A] p-2 text-[#F5F5F7] hover:border-white/40 cursor-pointer"
+                      >
+                        {isEditing ? (
+                          <X className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey === `toggle:${tpl.id}`}
+                        onClick={() => void handleToggleActive(tpl)}
+                        aria-label={
+                          tpl.active
+                            ? `Desativar arte ${tpl.name}`
+                            : `Ativar arte ${tpl.name}`
+                        }
+                        className="rounded-lg border border-white/15 bg-[#16161A] p-2 text-[#F5F5F7] hover:border-white/40 cursor-pointer disabled:opacity-50"
+                      >
+                        {tpl.active ? (
+                          <EyeOff className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey === `delete:${tpl.id}`}
+                        onClick={() => void handleDelete(tpl)}
+                        aria-label={`Excluir arte ${tpl.name}`}
+                        className="rounded-lg border border-red-400/25 bg-red-500/10 p-2 text-red-200 hover:border-red-400/60 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <QrPlacementPreview
+                    imageUrl={tpl.imageUrl}
+                    imageWidth={tpl.imageWidth}
+                    imageHeight={tpl.imageHeight}
+                    qrXRatio={
+                      isEditing && editDraft ? editDraft.qr_x_ratio : tpl.qrXRatio
+                    }
+                    qrYRatio={
+                      isEditing && editDraft ? editDraft.qr_y_ratio : tpl.qrYRatio
+                    }
+                    qrSizeRatio={
+                      isEditing && editDraft
+                        ? editDraft.qr_size_ratio
+                        : tpl.qrSizeRatio
+                    }
+                    qrQuietZone={
+                      isEditing && editDraft
+                        ? editDraft.qr_quiet_zone
+                        : tpl.qrQuietZone
+                    }
+                    interactive={isEditing}
+                    onChangePosition={(nx, ny) =>
+                      setEditDraft((prev) =>
+                        prev ? { ...prev, qr_x_ratio: nx, qr_y_ratio: ny } : prev
+                      )
+                    }
+                  />
+
+                  {isEditing && editDraft ? (
+                    <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <label className="block space-y-1 text-xs">
+                          <span className="text-[#8E8E93]">Nome</span>
+                          <input
+                            type="text"
+                            value={editDraft.name}
+                            onChange={(e) =>
+                              setEditDraft({ ...editDraft, name: e.target.value })
+                            }
+                            className="w-full rounded border border-white/15 bg-[#111113] px-2.5 py-1.5 text-xs text-[#F5F5F7]"
+                          />
+                        </label>
+                        <label className="block space-y-1 text-xs">
+                          <span className="text-[#8E8E93]">Ordem</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={9999}
+                            value={editDraft.display_order}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                display_order: Number(e.target.value) || 0,
+                              })
+                            }
+                            className="w-full rounded border border-white/15 bg-[#111113] px-2.5 py-1.5 font-mono text-xs text-[#F5F5F7]"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        <label className="block space-y-1 text-[11px] font-mono text-[#8E8E93]">
+                          <span>X ({(editDraft.qr_x_ratio * 100).toFixed(1)}%)</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={0.92}
+                            step={0.005}
+                            value={editDraft.qr_x_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_x_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full accent-[#ff4d2e]"
+                          />
+                        </label>
+                        <label className="block space-y-1 text-[11px] font-mono text-[#8E8E93]">
+                          <span>Y ({(editDraft.qr_y_ratio * 100).toFixed(1)}%)</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={0.92}
+                            step={0.005}
+                            value={editDraft.qr_y_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_y_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full accent-[#ff4d2e]"
+                          />
+                        </label>
+                        <label className="block space-y-1 text-[11px] font-mono text-[#8E8E93]">
+                          <span>
+                            Tamanho ({(editDraft.qr_size_ratio * 100).toFixed(1)}%)
+                          </span>
+                          <input
+                            type="range"
+                            min={0.08}
+                            max={0.95}
+                            step={0.005}
+                            value={editDraft.qr_size_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_size_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full accent-[#ff4d2e]"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="inline-flex items-center gap-2 text-xs text-[#F5F5F7] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editDraft.qr_quiet_zone}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              qr_quiet_zone: e.target.checked,
+                            })
+                          }
+                          className="accent-[#ff4d2e]"
+                        />
+                        <span>Margem branca de leitura</span>
+                      </label>
+
+                      {editStatus && !editStatus.ok ? (
+                        <p className="font-mono text-[11px] text-red-300">
+                          {editStatus.error}
+                        </p>
+                      ) : null}
+
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditDraft(null);
+                          }}
+                          className="rounded-lg border border-white/15 px-3 py-1.5 font-mono text-[11px] text-[#8E8E93] uppercase cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            busyKey === `edit:${tpl.id}` ||
+                            Boolean(editStatus && !editStatus.ok)
+                          }
+                          onClick={() => void handleSaveEdit(tpl)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 font-mono text-[11px] font-medium text-[#09090B] uppercase cursor-pointer disabled:opacity-40"
+                        >
+                          <Check className="size-3.5" aria-hidden="true" />
+                          <span>Salvar ajustes</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

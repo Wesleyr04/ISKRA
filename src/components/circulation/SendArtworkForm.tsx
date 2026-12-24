@@ -21,8 +21,10 @@ import {
   V4_MEDIA_LIMITS,
 } from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
+import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import { optimizeImageForUpload } from "@/lib/circulation/client-image-optimizer";
 import { CityCombobox } from "@/components/ui/CityCombobox";
+import { ArtworkQrKitSection } from "./ArtworkQrKitSection";
 
 export interface MunicipalCityOption {
   readonly state_code: string;
@@ -33,6 +35,7 @@ export interface MunicipalCityOption {
 export interface SendArtworkFormProps {
   neighborhoods: readonly Neighborhood[];
   municipalCities?: readonly MunicipalCityOption[];
+  qrTemplates?: readonly PublicQrPromoTemplateDTO[];
   storageSource: "supabase" | "preview";
 }
 
@@ -179,6 +182,7 @@ function generateBrowserPin(length = 8): string {
 export function SendArtworkForm({
   neighborhoods,
   municipalCities = [],
+  qrTemplates = [],
   storageSource,
 }: SendArtworkFormProps) {
   const [vulgo, setVulgo] = React.useState("");
@@ -627,6 +631,13 @@ export function SendArtworkForm({
             </a>
           </div>
         </div>
+
+        <ArtworkQrKitSection
+          artworkId={submitted.artwork_id}
+          artworkSlug={submitted.slug}
+          artworkTitle={title.trim() || submitted.slug}
+          templates={qrTemplates}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">
           <Link

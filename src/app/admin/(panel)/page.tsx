@@ -16,6 +16,7 @@ const VALID_TABS = new Set<AdminV4Tab>([
   "obras",
   "participantes",
   "territorios",
+  "artes_qr",
   "metricas",
 ]);
 

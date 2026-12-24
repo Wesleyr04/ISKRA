@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
+import { isAdminBootstrapAvailable } from "@/services/admin-setup.service";
 import { getCurrentStaffSession } from "@/services/auth.service";
 
 export const metadata: Metadata = {
@@ -10,27 +11,45 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-async function AdminLoginContent() {
+async function AdminLoginContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ setup?: string }>;
+}) {
   await connection();
-  const session = await getCurrentStaffSession();
+  const [session, bootstrapAvailable, sp] = await Promise.all([
+    getCurrentStaffSession(),
+    isAdminBootstrapAvailable(),
+    searchParamsPromise,
+  ]);
 
   if (session.user) {
     redirect("/admin");
   }
 
-  return <AdminLoginForm supabaseConfigured={session.supabaseConfigured} />;
+  return (
+    <AdminLoginForm
+      supabaseConfigured={session.supabaseConfigured}
+      bootstrapAvailable={bootstrapAvailable}
+      setupCompleted={sp?.setup === "ok"}
+    />
+  );
 }
 
-export default function AdminLoginPage() {
+export default function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-paper font-tech text-xs tracking-[0.16em] text-muted-foreground uppercase">
+        <div className="flex min-h-screen items-center justify-center bg-[#0c0c0c] font-mono text-xs tracking-[0.16em] text-[#8E8E93] uppercase">
           Verificando sessão...
         </div>
       }
     >
-      <AdminLoginContent />
+      <AdminLoginContent searchParamsPromise={searchParams} />
     </React.Suspense>
   );
 }

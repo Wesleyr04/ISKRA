@@ -7,6 +7,7 @@ import {
   listPublicMunicipalCities,
   listPublicNeighborhoods,
 } from "@/services/circulation.service";
+import { listPublicActiveQrTemplates } from "@/services/qr-templates.service";
 
 export const metadata: Metadata = {
   title: "Enviar Obra",
@@ -16,14 +17,17 @@ export const metadata: Metadata = {
 
 async function SendArtworkContent() {
   await connection();
-  const [{ source, neighborhoods }, municipalCities] = await Promise.all([
-    listPublicNeighborhoods(),
-    listPublicMunicipalCities(),
-  ]);
+  const [{ source, neighborhoods }, municipalCities, qrTemplates] =
+    await Promise.all([
+      listPublicNeighborhoods(),
+      listPublicMunicipalCities(),
+      listPublicActiveQrTemplates(),
+    ]);
   return (
     <SendArtworkForm
       neighborhoods={neighborhoods}
       municipalCities={municipalCities}
+      qrTemplates={qrTemplates}
       storageSource={source}
     />
   );

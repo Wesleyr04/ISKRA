@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { SiteShell } from "@/components/layout";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import { getPublicArtworkBySlug } from "@/services/circulation.service";
+import { listPublicActiveQrTemplates } from "@/services/qr-templates.service";
 
 export const metadata: Metadata = {
   title: "Obra",
@@ -18,13 +19,16 @@ async function ArtworkPageContent({
 }) {
   await connection();
   const { slug } = await paramsPromise;
-  const { artwork } = await getPublicArtworkBySlug(slug);
+  const [{ artwork }, qrTemplates] = await Promise.all([
+    getPublicArtworkBySlug(slug),
+    listPublicActiveQrTemplates(),
+  ]);
 
   if (!artwork) {
     notFound();
   }
 
-  return <ArtworkDetailView artwork={artwork} />;
+  return <ArtworkDetailView artwork={artwork} qrTemplates={qrTemplates} />;
 }
 
 /**

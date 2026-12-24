@@ -12,6 +12,7 @@ import {
   Layers,
   MapPin,
   Printer,
+  QrCode,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -28,8 +29,14 @@ import type {
 } from "@/domain/types/admin-v4";
 import { BRAZILIAN_STATES } from "@/lib/circulation/brazil-states";
 import { cn } from "@/lib/utils";
+import { AdminQrTemplatesTab } from "./AdminQrTemplatesTab";
 
-export type AdminV4Tab = "obras" | "participantes" | "territorios" | "metricas";
+export type AdminV4Tab =
+  | "obras"
+  | "participantes"
+  | "territorios"
+  | "artes_qr"
+  | "metricas";
 
 export interface AdminV4ConsoleProps {
   initialOverview: AdminV4OverviewDTO;
@@ -586,6 +593,12 @@ export function AdminV4Console({
       label: "Territórios",
       count: overview.neighborhoods.length,
       icon: MapPin,
+      adminOnly: true,
+    },
+    {
+      id: "artes_qr",
+      label: "Artes QR",
+      icon: QrCode,
       adminOnly: true,
     },
     {
@@ -1611,6 +1624,8 @@ export function AdminV4Console({
           </div>
         </section>
       ) : null}
+      {/* ABA 4B: ARTES QR */}
+      {activeTab === "artes_qr" && isAdmin ? <AdminQrTemplatesTab /> : null}
     </div>
   );
 }
