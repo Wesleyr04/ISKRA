@@ -434,7 +434,7 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     expect(deletedRes.status).toBe(404);
   });
 
-  it("4. UI do artista e /admin: mantém QR cru (PNG/SVG), oculta Artes de divulgação quando 0 templates e renderiza botões de download quando >= 1", () => {
+  it("4. Página pública /obra/[slug] NÃO expõe QR Code permanente, Artes de divulgação nem Compartilhar; ArtworkQrKitSection (usado em /enviar) e /admin continuam funcionais", () => {
     const sampleArtwork = PREVIEW_PUBLIC_ARTWORKS[0];
     const sampleTemplates: PublicQrPromoTemplateDTO[] = [
       {
@@ -453,23 +453,51 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       },
     ];
 
-    // Com 0 templates ativos: QR cru visível e bloco "Artes de divulgação" ausente
-    const { rerender } = render(
-      <ArtworkDetailView artwork={sampleArtwork} qrTemplates={[]} />
+    // Página pública da obra (/obra/[slug]): limpa de ferramentas de divulgação e botão Compartilhar
+    const { unmount: unmountDetail } = render(
+      <ArtworkDetailView artwork={sampleArtwork} />
     );
     expect(
-      screen.getByRole("link", { name: /Baixar PNG/i })
-    ).toHaveAttribute("href", `/api/artworks/${sampleArtwork.id}/qr?format=png`);
+      screen.getByRole("link", { name: /Voltar às obras/i })
+    ).toHaveAttribute("href", "/obras");
+    expect(screen.getByRole("heading", { name: sampleArtwork.title })).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Baixar SVG/i })
-    ).toHaveAttribute("href", `/api/artworks/${sampleArtwork.id}/qr?format=svg`);
+      screen.queryByText(/QR Code permanente/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Baixar PNG/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Baixar SVG/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Artes de divulgação" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Compartilhar/i })
+    ).not.toBeInTheDocument();
+    unmountDetail();
+
+    // ArtworkQrKitSection (fluxo exclusivo do artista em /enviar): oculta com 0 templates e renderiza com >= 1
+    const { rerender, unmount: unmountKit } = render(
+      <ArtworkQrKitSection
+        artworkId={sampleArtwork.id}
+        artworkSlug={sampleArtwork.slug}
+        artworkTitle={sampleArtwork.title}
+        templates={[]}
+      />
+    );
     expect(
       screen.queryByRole("region", { name: "Artes de divulgação" })
     ).not.toBeInTheDocument();
 
-    // Com >= 1 template ativo: exibe a seção e o link direto para /api/artworks/[slug]/qr-kit?template=...
     rerender(
-      <ArtworkDetailView artwork={sampleArtwork} qrTemplates={sampleTemplates} />
+      <ArtworkQrKitSection
+        artworkId={sampleArtwork.id}
+        artworkSlug={sampleArtwork.slug}
+        artworkTitle={sampleArtwork.title}
+        templates={sampleTemplates}
+      />
     );
     expect(
       screen.getByRole("region", { name: "Artes de divulgação" })
@@ -481,8 +509,9 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       "href",
       `/api/artworks/${sampleArtwork.slug}/qr-kit?template=lambe-urbano`
     );
+    unmountKit();
 
-    // Painel /admin exibe a nova aba "Artes QR" para admin
+    // Painel /admin exibe a aba "Artes QR" para admin
     render(
       <AdminV4Console
         initialOverview={EMPTY_ADMIN_OVERVIEW}
@@ -1093,13 +1122,13 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       screen.getByRole("link", { name: /Baixar SVG/i })
     ).toHaveAttribute("href", "/api/artworks/art-live-1/qr?format=svg");
 
-    // E o refresh ao vivo exibe imediatamente "Artes de divulgação" + botão "Baixar arte (PNG)"
+    // E o refresh ao vivo exibe imediatamente "Artes de divulgação" + cartão lambe1 + botão "Baixar arte (PNG)"
     await waitFor(() => {
       expect(
         screen.getByRole("region", { name: "Artes de divulgação" })
       ).toBeInTheDocument();
+      expect(screen.getByText("lambe1")).toBeInTheDocument();
     });
-    expect(screen.getByText("lambe1")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
     ).toHaveAttribute(

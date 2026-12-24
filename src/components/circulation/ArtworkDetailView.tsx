@@ -2,16 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, Download, MapPin, Share2 } from "lucide-react";
+import { MapPin } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
-import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
-import { ArtworkQrKitSection } from "./ArtworkQrKitSection";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
-  qrTemplates?: readonly PublicQrPromoTemplateDTO[];
 }
 
 const TECHNICAL_SHEET_LABELS: ReadonlyArray<{
@@ -38,12 +35,8 @@ function formatPriceBRL(cents: number | null): string {
  * Visualização pública da obra (`/obra/[slug]` — Seção 5.1).
  * REGRA ABSOLUTA: esta página jamais gera pontuação para o DOMÍNIO.
  */
-export function ArtworkDetailView({
-  artwork,
-  qrTemplates = [],
-}: ArtworkDetailViewProps) {
+export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const [copied, setCopied] = React.useState(false);
 
   const activeImage = artwork.images[activeIndex] ?? artwork.images[0];
   const safeVulgoSlug = resolveSafeVulgoSlug(
@@ -58,29 +51,6 @@ export function ArtworkDetailView({
   });
   const hasTechnicalInfo = Boolean(materialsText || technicalRows.length > 0);
 
-  const handleShare = async () => {
-    const shareUrl =
-      typeof window !== "undefined" ? window.location.href : artwork.slug;
-
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `${artwork.title} — ${artwork.participant.vulgo} · ISKRA`,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // Fallback para cópia de link se cancelado
-      }
-    }
-
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      await navigator.clipboard.writeText(shareUrl).catch(() => {});
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
   return (
     <article className="mx-auto w-full max-w-[1280px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -90,24 +60,6 @@ export function ArtworkDetailView({
         >
           ← Voltar às obras
         </Link>
-
-        <button
-          type="button"
-          onClick={handleShare}
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111113] px-3.5 py-1.5 font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 cursor-pointer"
-        >
-          {copied ? (
-            <>
-              <Check className="size-3.5" aria-hidden="true" />
-              <span>Link copiado</span>
-            </>
-          ) : (
-            <>
-              <Share2 className="size-3.5" aria-hidden="true" />
-              <span>Compartilhar</span>
-            </>
-          )}
-        </button>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
@@ -250,48 +202,6 @@ export function ArtworkDetailView({
               title={artwork.audio.title}
             />
           ) : null}
-
-          {/* QR Code da obra (PNG/SVG cru preservado) + Artes de divulgação quando houver >= 1 ativa */}
-          <section
-            aria-label="QR Code da obra"
-            className="rounded-xl border border-white/[0.08] bg-[#111113] p-5 space-y-4"
-          >
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] tracking-[0.16em] text-[#8E8E93] uppercase">
-                QR Code permanente
-              </p>
-              <p className="text-xs leading-relaxed text-[#8E8E93]">
-                Baixe o QR Code cru desta obra para impressão ou adesivo.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5">
-              <a
-                href={`/api/artworks/${artwork.id}/qr?format=png`}
-                download
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 font-mono text-[11px] font-medium text-[#09090B] uppercase hover:opacity-90"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                <span>Baixar PNG</span>
-              </a>
-              <a
-                href={`/api/artworks/${artwork.id}/qr?format=svg`}
-                download
-                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-3.5 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                <span>Baixar SVG</span>
-              </a>
-            </div>
-
-            <ArtworkQrKitSection
-              artworkId={artwork.id}
-              artworkSlug={artwork.slug}
-              artworkTitle={artwork.title}
-              templates={qrTemplates}
-              autoRefreshWhenEmpty
-            />
-          </section>
 
           {/* Dimensão comercial complementar: exibida SOMENTE quando print_available === true (Seção 10) */}
           {artwork.print?.available ? (
