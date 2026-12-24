@@ -223,9 +223,6 @@ export function SendArtworkForm({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [submitted, setSubmitted] =
     React.useState<SubmittedArtworkResult | null>(null);
-  const [liveQrTemplates, setLiveQrTemplates] = React.useState<
-    readonly PublicQrPromoTemplateDTO[]
-  >(qrTemplates);
 
   // Listas em cascata: Estado -> Cidade (com bairros + cidades municipais) -> Bairro
   const states = React.useMemo(() => {
@@ -578,23 +575,6 @@ export function SendArtworkForm({
 
       setSubmitted(createData as SubmittedArtworkResult);
       setStepMessage(null);
-
-      // Atualiza templates ativos ao vivo (`no-store`) para exibir imediatamente qualquer arte cadastrada no /admin
-      fetch("/api/qr-templates", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then(
-          (
-            tplData: {
-              ok?: boolean;
-              templates?: PublicQrPromoTemplateDTO[];
-            } | null
-          ) => {
-            if (tplData?.ok && Array.isArray(tplData.templates)) {
-              setLiveQrTemplates(tplData.templates);
-            }
-          }
-        )
-        .catch(() => {});
     } catch (err) {
       setStepMessage(null);
       setErrorMessage(
@@ -607,7 +587,7 @@ export function SendArtworkForm({
 
   if (submitted) {
     return (
-      <section className="mx-auto max-w-2xl rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
+      <section className="mx-auto mb-6 max-w-2xl rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
         <div className="flex items-start gap-3">
           <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-[#4ADE80]" aria-hidden="true" />
           <div className="space-y-1">
@@ -663,7 +643,8 @@ export function SendArtworkForm({
           artworkId={submitted.artwork_id}
           artworkSlug={submitted.slug}
           artworkTitle={title.trim() || submitted.slug}
-          templates={liveQrTemplates}
+          templates={qrTemplates}
+          forceLiveFetch
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">

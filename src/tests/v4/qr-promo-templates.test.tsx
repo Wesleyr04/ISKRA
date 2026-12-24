@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminQrTemplatesTab } from "@/components/admin/AdminQrTemplatesTab";
 import { AdminV4Console } from "@/components/admin/AdminV4Console";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
+import { ArtworkQrKitSection } from "@/components/circulation/ArtworkQrKitSection";
 import { SendArtworkForm } from "@/components/circulation/SendArtworkForm";
 import type { AdminV4OverviewDTO } from "@/domain/types/admin-v4";
 import type { StaffUser } from "@/domain/types/auth";
@@ -1219,5 +1220,95 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       })
     ).rejects.toThrow(/Formato de arquivo não aceito pela quarentena/i);
     expect(err415Spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("11. ArtworkQrKitSection (forceLiveFetch): mostra carregamento, oferece 'Tentar novamente' em falha e só oculta após 200 OK com 0 artes", async () => {
+    const activeTemplate: PublicQrPromoTemplateDTO = {
+      id: "tpl-retry-1",
+      slug: "lambe1",
+      name: "lambe1",
+      description: "Pronto para rua",
+      imageUrl: "/artworks/obra-01.jpg",
+      imageWidth: 3543,
+      imageHeight: 3543,
+      qrXRatio: 0.3213,
+      qrYRatio: 0.3196,
+      qrSizeRatio: 0.36,
+      qrQuietZone: true,
+      displayOrder: 0,
+    };
+
+    // 1ª tentativa falha (HTTP 500) -> 2ª tentativa (após clique em "Tentar novamente") retorna lambe1
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: false }), { status: 500 })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, templates: [activeTemplate] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const { unmount } = render(
+      <ArtworkQrKitSection
+        artworkId="art-1"
+        artworkSlug="obra-1"
+        artworkTitle="Obra 1"
+        templates={[]}
+        forceLiveFetch
+      />
+    );
+
+    // Estado de carregamento inicial visível (não retorna null silencioso)
+    expect(
+      screen.getByText(/Carregando artes de divulgação/i)
+    ).toBeInTheDocument();
+
+    // Após erro 500, exibe alerta + botão "Tentar novamente"
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Tentar novamente/i })
+      ).toBeInTheDocument();
+    });
+
+    // Clique em "Tentar novamente" busca novamente com no-store e renderiza lambe1
+    fireEvent.click(screen.getByRole("button", { name: /Tentar novamente/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("lambe1")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
+    ).toHaveAttribute("href", "/api/artworks/obra-1/qr-kit?template=lambe1");
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+    unmount();
+
+    // Quando a API responde 200 OK com 0 artes, a seção é ocultada normalmente
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, templates: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(
+      <ArtworkQrKitSection
+        artworkId="art-2"
+        artworkSlug="obra-2"
+        artworkTitle="Obra 2"
+        templates={[]}
+        forceLiveFetch
+      />
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("region", { name: "Artes de divulgação" })
+      ).not.toBeInTheDocument();
+    });
   });
 });
