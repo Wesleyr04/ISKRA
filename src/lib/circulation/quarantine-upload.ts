@@ -89,11 +89,28 @@ function waitMs(ms: number): Promise<void> {
   });
 }
 
+async function isAlreadyUploadedResponse(res: Response): Promise<boolean> {
+  if (res.status === 409) return true;
+  if (res.status !== 400) return false;
+  try {
+    const text = await res.text();
+    return (
+      text.includes("KeyAlreadyExists") ||
+      text.includes('"statusCode":"409"') ||
+      text.includes('"error":"Duplicate"')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Executa o upload direto (`PUT`) para a Signed Upload URL do Supabase Storage:
- * - Envia apenas `Content-Type` normalizado (sem cabeçalhos extras que quebrem CORS preflight);
+ * - Envia `Content-Type` normalizado + `x-upsert: true` (alinhado ao contrato
+ *   `createSignedUploadUrl(path, { upsert: true })` e CORS do Supabase Storage);
  * - Faz 1 retentativa automática após `retryDelayMs` (padrão 600 ms) em falhas transitórias de rede/5xx;
- * - Nunca expõe corpo técnico interno do Supabase Storage ao usuário.
+ * - Trata resposta `409`/`KeyAlreadyExists` na retentativa como idempotente (arquivo já recebido na 1ª tentativa);
+ * - Nunca expõe corpo técnico interno do Supabase Storage nem a URL assinada ao usuário.
  */
 export async function uploadFileToQuarantineSignedUrl(params: {
   readonly signedUrl: string;
@@ -109,12 +126,26 @@ export async function uploadFileToQuarantineSignedUrl(params: {
     try {
       const res = await fetch(params.signedUrl, {
         method: "PUT",
-        headers: { "Content-Type": params.contentType },
+        headers: {
+          "Content-Type": params.contentType,
+          "x-upsert": "true",
+        },
         body: params.file,
       });
 
       if (res.ok) {
         return;
+      }
+
+      if (attempt > 0 && (await isAlreadyUploadedResponse(res))) {
+        return;
+      }
+
+      if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn("[ISKRA:quarantine-upload]", {
+          status: res.status,
+          attempt: attempt + 1,
+        });
       }
 
       lastErrorMessage = mapQuarantineHttpError(res.status);

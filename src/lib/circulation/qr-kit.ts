@@ -223,14 +223,24 @@ export async function composeArtworkQrKitPng(input: {
     .png()
     .toBuffer();
 
-  const { data, info } = await sharp(input.templateImageBuffer)
+  // Teto seguro abaixo do limite de 4,5 MB de resposta HTTP das Serverless Functions da Vercel
+  const MAX_SERVERLESS_PNG_BYTES = 4_000_000;
+
+  let composed = await sharp(input.templateImageBuffer)
     .composite([{ input: exactQrPng, left, top }])
     .png({ compressionLevel: 6 })
     .toBuffer({ resolveWithObject: true });
 
+  if (composed.data.byteLength > MAX_SERVERLESS_PNG_BYTES) {
+    composed = await sharp(input.templateImageBuffer)
+      .composite([{ input: exactQrPng, left, top }])
+      .png({ compressionLevel: 9, palette: true, quality: 90, effort: 6 })
+      .toBuffer({ resolveWithObject: true });
+  }
+
   return {
-    buffer: data,
-    width: info.width,
-    height: info.height,
+    buffer: composed.data,
+    width: composed.info.width,
+    height: composed.info.height,
   };
 }

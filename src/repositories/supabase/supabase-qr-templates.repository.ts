@@ -45,7 +45,7 @@ export class SupabaseQrTemplatesStorage implements QrTemplatesStorageAdapter {
     assertSafeStagingPath(path);
     const { data, error } = await this.client.storage
       .from("iskra-media-quarantine")
-      .createSignedUploadUrl(path);
+      .createSignedUploadUrl(path, { upsert: true });
 
     if (error || !data) {
       throw new Error(

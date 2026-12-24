@@ -1158,8 +1158,30 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     expect(retryNetworkSpy).toHaveBeenCalledTimes(2);
     expect(retryNetworkSpy.mock.calls[0]?.[1]).toMatchObject({
       method: "PUT",
-      headers: { "Content-Type": "image/jpeg" },
+      headers: { "Content-Type": "image/jpeg", "x-upsert": "true" },
     });
+
+    // Retry onde a 1ª tentativa perdeu resposta de rede mas já subiu no servidor -> 2ª volta 400/409 KeyAlreadyExists (idempotente)
+    vi.restoreAllMocks();
+    const retry409Spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        new Response(
+          '{"statusCode":"409","error":"Duplicate","message":"The resource already exists","code":"KeyAlreadyExists"}',
+          { status: 400 }
+        )
+      );
+
+    await expect(
+      uploadFileToQuarantineSignedUrl({
+        signedUrl: "https://storage.local/put-409-retry",
+        file: new Blob(["abc"], { type: "image/jpeg" }),
+        contentType: "image/jpeg",
+        retryDelayMs: 0,
+      })
+    ).resolves.toBeUndefined();
+    expect(retry409Spy).toHaveBeenCalledTimes(2);
 
     // Retry automático em HTTP 503 -> sucesso na 2ª tentativa
     vi.restoreAllMocks();

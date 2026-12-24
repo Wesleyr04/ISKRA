@@ -94,7 +94,7 @@ export class SupabaseCirculationStorage implements CirculationStorageAdapter {
   async createQuarantineSignedUpload(path: string): Promise<SignedUploadTarget> {
     const { data, error } = await this.client.storage
       .from("iskra-media-quarantine")
-      .createSignedUploadUrl(path);
+      .createSignedUploadUrl(path, { upsert: true });
 
     if (error || !data) {
       throw new Error(
