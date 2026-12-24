@@ -58,7 +58,7 @@ export async function POST(request: Request) {
         console.error("[ISKRA:POST /api/uploads/authorize]", {
           code: err.code,
           status: err.status,
-          message: err.message,
+          error_name: err.name,
         });
         return NextResponse.json(
           {
@@ -85,7 +85,6 @@ export async function POST(request: Request) {
 
     console.error("[ISKRA:POST /api/uploads/authorize] unexpected", {
       error_name: err instanceof Error ? err.name : "UnknownError",
-      error_message: err instanceof Error ? err.message : String(err),
     });
 
     return NextResponse.json(

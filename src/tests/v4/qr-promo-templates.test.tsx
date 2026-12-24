@@ -7,14 +7,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminQrTemplatesTab } from "@/components/admin/AdminQrTemplatesTab";
 import { AdminV4Console } from "@/components/admin/AdminV4Console";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
+import { SendArtworkForm } from "@/components/circulation/SendArtworkForm";
 import type { AdminV4OverviewDTO } from "@/domain/types/admin-v4";
 import type { StaffUser } from "@/domain/types/auth";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
+import * as imageOptimizerModule from "@/lib/circulation/client-image-optimizer";
+import {
+  normalizeQuarantineContentType,
+  uploadFileToQuarantineSignedUrl,
+} from "@/lib/circulation/quarantine-upload";
 import {
   InMemoryQrTemplatesRepository,
   InMemoryQrTemplatesStorage,
 } from "@/repositories/memory/in-memory-qr-templates.repository";
-import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
+import {
+  PREVIEW_PUBLIC_ARTWORKS,
+  SEED_NEIGHBORHOODS,
+} from "@/repositories/memory/in-memory-circulation.repository";
 import * as authServiceModule from "@/services/auth.service";
 import { AuthGuardError } from "@/services/auth.service";
 import * as qrTemplatesServiceModule from "@/services/qr-templates.service";
@@ -891,5 +900,302 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     expect(rawErr).not.toContain("42501");
     expect(storage.stagingFiles.size).toBe(0);
     expect(consoleErrSpy).toHaveBeenCalled();
+  });
+
+  it("8. GET /api/qr-templates retorna Cache-Control: no-store e somente templates ativos", async () => {
+    const { service } = createQrTemplatesHarness();
+    const basePng = await makeTemplatePng(1000, 1000);
+
+    await service.createTemplate({
+      staff: ADMIN_STAFF,
+      imageBuffer: basePng,
+      declaredMime: "image/png",
+      rawFields: {
+        name: "Lambe Ativo",
+        qr_x_ratio: 0.3,
+        qr_y_ratio: 0.3,
+        qr_size_ratio: 0.35,
+        active: true,
+      },
+    });
+    await service.createTemplate({
+      staff: ADMIN_STAFF,
+      imageBuffer: basePng,
+      declaredMime: "image/png",
+      rawFields: {
+        name: "Lambe Inativo",
+        qr_x_ratio: 0.3,
+        qr_y_ratio: 0.3,
+        qr_size_ratio: 0.35,
+        active: false,
+      },
+    });
+
+    vi.spyOn(
+      qrTemplatesServiceModule,
+      "createProductionQrTemplatesService"
+    ).mockReturnValue(service);
+
+    const { GET: getPublicTemplates } = await import(
+      "@/app/api/qr-templates/route"
+    );
+    const res = await getPublicTemplates();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+
+    const body = (await res.json()) as {
+      ok: boolean;
+      templates: PublicQrPromoTemplateDTO[];
+    };
+    expect(body.ok).toBe(true);
+    expect(body.templates).toHaveLength(1);
+    expect(body.templates[0]?.slug).toBe("lambe-ativo");
+  });
+
+  it("9. SendArtworkForm com qrTemplates=[] atualiza /api/qr-templates (no-store) após publicar e exibe Artes de divulgação imediatamente", async () => {
+    vi.spyOn(imageOptimizerModule, "optimizeImageForUpload").mockImplementation(
+      async (file) => file
+    );
+
+    const activeTemplate: PublicQrPromoTemplateDTO = {
+      id: "tpl-live-1",
+      slug: "lambe1",
+      name: "lambe1",
+      description: "Arte pronta para impressão",
+      imageUrl: "/artworks/obra-01.jpg",
+      imageWidth: 3543,
+      imageHeight: 3543,
+      qrXRatio: 0.3236,
+      qrYRatio: 0.3219,
+      qrSizeRatio: 0.3512,
+      qrQuietZone: true,
+      displayOrder: 0,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url === "/api/uploads/authorize") {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              upload_session_id: "sess-live-1",
+              uploads: [
+                {
+                  slot: "image",
+                  position: 0,
+                  signed_url: "https://storage.local/quarantine-put-1",
+                  mime_type: "image/jpeg",
+                },
+              ],
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url === "https://storage.local/quarantine-put-1") {
+          return new Response(null, { status: 200 });
+        }
+        if (url === "/api/artworks") {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              artwork_id: "art-live-1",
+              slug: "obra-teste-qr",
+              qr_code: "QrCodeLive123",
+              qr_url: "https://iskra.art.br/q/QrCodeLive123",
+              status: "published",
+              participant: {
+                vulgo: "KORA",
+                vulgo_slug: "kora",
+                accent_color: "#FF4D2E",
+              },
+              qr_downloads: {
+                png: "/api/artworks/art-live-1/qr?format=png",
+                svg: "/api/artworks/art-live-1/qr?format=svg",
+              },
+              review_notice: null,
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url === "/api/qr-templates") {
+          return new Response(
+            JSON.stringify({ ok: true, templates: [activeTemplate] }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(JSON.stringify({ ok: false }), { status: 404 });
+      });
+
+    const { container } = render(
+      <SendArtworkForm
+        neighborhoods={SEED_NEIGHBORHOODS}
+        qrTemplates={[]}
+        storageSource="supabase"
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Seu vulgo artístico/i), {
+      target: { value: "KORA" },
+    });
+    fireEvent.change(screen.getByLabelText(/Defina ou gere um PIN/i), {
+      target: { value: "AbCd1234" },
+    });
+
+    // Seleciona Estado -> Cidade -> Bairro
+    const firstNeighborhood = SEED_NEIGHBORHOODS[0];
+    fireEvent.change(screen.getByLabelText("Estado da obra"), {
+      target: { value: firstNeighborhood.state_code },
+    });
+    const cityCombobox = screen.getByLabelText("Cidade da obra");
+    fireEvent.focus(cityCombobox);
+    fireEvent.change(cityCombobox, {
+      target: { value: firstNeighborhood.city_name },
+    });
+    fireEvent.mouseDown(
+      screen.getByRole("option", { name: firstNeighborhood.city_name })
+    );
+    fireEvent.change(screen.getByLabelText("Bairro da obra"), {
+      target: { value: firstNeighborhood.id },
+    });
+
+    fireEvent.change(screen.getByLabelText(/Título da obra/i), {
+      target: { value: "Obra Teste QR" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Descrição$/i), {
+      target: { value: "Registro urbano em circulação para validação de kit QR." },
+    });
+
+    const imgInput = container.querySelector(
+      'input[type="file"][accept*="image"]'
+    ) as HTMLInputElement;
+    const sampleJpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], "foto.jpg", {
+      type: "image/jpeg",
+    });
+    fireEvent.change(imgInput, { target: { files: [sampleJpg] } });
+
+    const form = container.querySelector("form") as HTMLFormElement;
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/QR Code pronto para circular/i)
+      ).toBeInTheDocument();
+    });
+
+    // QR cru (PNG/SVG) permanece intacto
+    expect(
+      screen.getByRole("link", { name: /Baixar PNG/i })
+    ).toHaveAttribute("href", "/api/artworks/art-live-1/qr?format=png");
+    expect(
+      screen.getByRole("link", { name: /Baixar SVG/i })
+    ).toHaveAttribute("href", "/api/artworks/art-live-1/qr?format=svg");
+
+    // E o refresh ao vivo exibe imediatamente "Artes de divulgação" + botão "Baixar arte (PNG)"
+    await waitFor(() => {
+      expect(
+        screen.getByRole("region", { name: "Artes de divulgação" })
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("lambe1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
+    ).toHaveAttribute(
+      "href",
+      "/api/artworks/obra-teste-qr/qr-kit?template=lambe1"
+    );
+
+    const qrTemplatesCall = fetchSpy.mock.calls.find(
+      (call) => call[0] === "/api/qr-templates"
+    );
+    expect(qrTemplatesCall?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
+  it("10. Helper de upload para quarentena normaliza MIME mobile, faz 1 retry em falha transitória e sanitiza erros definitivos", async () => {
+    expect(
+      normalizeQuarantineContentType({
+        file: { name: "IMG_001.JPG", type: "image/jpg" },
+        slot: "image",
+      })
+    ).toBe("image/jpeg");
+
+    expect(
+      normalizeQuarantineContentType({
+        file: { name: "foto-mobile.png", type: "" },
+        slot: "image",
+      })
+    ).toBe("image/png");
+
+    expect(
+      normalizeQuarantineContentType({
+        file: { name: "trilha.wav", type: "audio/wav; codecs=1" },
+        slot: "audio",
+      })
+    ).toBe("audio/wav");
+
+    expect(
+      normalizeQuarantineContentType({
+        file: { name: "gravacao-estranha.bin", type: "audio/x-custom-mobile" },
+        slot: "audio",
+      })
+    ).toBe("application/octet-stream");
+
+    // Retry automático em erro de rede (1ª falha -> 2ª sucesso)
+    const retryNetworkSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+    await expect(
+      uploadFileToQuarantineSignedUrl({
+        signedUrl: "https://storage.local/put-retry",
+        file: new Blob(["abc"], { type: "image/jpeg" }),
+        contentType: "image/jpeg",
+        retryDelayMs: 0,
+      })
+    ).resolves.toBeUndefined();
+    expect(retryNetworkSpy).toHaveBeenCalledTimes(2);
+    expect(retryNetworkSpy.mock.calls[0]?.[1]).toMatchObject({
+      method: "PUT",
+      headers: { "Content-Type": "image/jpeg" },
+    });
+
+    // Retry automático em HTTP 503 -> sucesso na 2ª tentativa
+    vi.restoreAllMocks();
+    const retry503Spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("upstream timeout", { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+    await expect(
+      uploadFileToQuarantineSignedUrl({
+        signedUrl: "https://storage.local/put-503",
+        file: new Blob(["abc"]),
+        contentType: "image/png",
+        retryDelayMs: 0,
+      })
+    ).resolves.toBeUndefined();
+    expect(retry503Spy).toHaveBeenCalledTimes(2);
+
+    // Erro 415 definitivo não faz retry e nunca vaza texto técnico interno do Storage
+    vi.restoreAllMocks();
+    const err415Spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response('{"statusCode":"415","error":"InvalidMimeType","message":"mime type image/heic is not supported"}', {
+          status: 415,
+        })
+      );
+
+    await expect(
+      uploadFileToQuarantineSignedUrl({
+        signedUrl: "https://storage.local/put-415",
+        file: new Blob(["abc"]),
+        contentType: "application/octet-stream",
+        retryDelayMs: 0,
+      })
+    ).rejects.toThrow(/Formato de arquivo não aceito pela quarentena/i);
+    expect(err415Spy).toHaveBeenCalledTimes(1);
   });
 });

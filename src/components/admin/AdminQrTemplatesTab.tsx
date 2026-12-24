@@ -18,6 +18,10 @@ import {
   computeAndValidateQrPlacement,
   QR_TEMPLATE_LIMITS,
 } from "@/domain/schemas/qr-templates.schema";
+import {
+  normalizeQuarantineContentType,
+  uploadFileToQuarantineSignedUrl,
+} from "@/lib/circulation/quarantine-upload";
 
 /** SVG estático de QR Code de exemplo para prévia visual fiel na posição configurada. */
 function SampleQrOverlay({ quietZone }: { quietZone: boolean }) {
@@ -458,20 +462,18 @@ export function AdminQrTemplatesTab() {
         );
       }
 
-      // Etapa 2: PUT direto no Supabase Storage (quarentena privada)
+      // Etapa 2: PUT direto no Supabase Storage (quarentena privada) com normalização MIME + retentativa automática
       setUploadStepText("2/3 · Enviando imagem-base para o Storage...");
-      const putRes = await fetch(urlData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": resolvedMime },
-        body: selectedFile,
+      const safeContentType = normalizeQuarantineContentType({
+        file: selectedFile,
+        declaredMime: resolvedMime,
+        slot: "image",
       });
-      if (!putRes.ok) {
-        throw new Error(
-          putRes.status === 413
-            ? "A imagem ultrapassa o limite máximo permitido de 10 MB."
-            : "Falha ao transferir a imagem-base para o Storage. Tente novamente."
-        );
-      }
+      await uploadFileToQuarantineSignedUrl({
+        signedUrl: urlData.uploadUrl,
+        file: selectedFile,
+        contentType: safeContentType,
+      });
 
       // Etapa 3: finalizar cadastro via JSON (validação sharp + geometria + auditoria + limpeza da quarentena)
       setUploadStepText(

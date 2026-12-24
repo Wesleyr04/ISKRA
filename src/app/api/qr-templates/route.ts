@@ -16,7 +16,7 @@ export async function GET() {
       { ok: true, templates },
       {
         status: 200,
-        headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" },
+        headers: { "Cache-Control": "no-store" },
       }
     );
   } catch (err) {

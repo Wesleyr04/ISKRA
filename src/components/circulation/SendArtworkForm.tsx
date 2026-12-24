@@ -23,6 +23,10 @@ import {
 import type { Neighborhood } from "@/domain/types/circulation";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import { optimizeImageForUpload } from "@/lib/circulation/client-image-optimizer";
+import {
+  normalizeQuarantineContentType,
+  uploadFileToQuarantineSignedUrl,
+} from "@/lib/circulation/quarantine-upload";
 import { CityCombobox } from "@/components/ui/CityCombobox";
 import { ArtworkQrKitSection } from "./ArtworkQrKitSection";
 
@@ -82,7 +86,7 @@ function getLowerExtension(filename: string): string {
 }
 
 function resolveDeclaredImageMime(file: File): string | null {
-  const rawMime = file.type.trim().toLowerCase();
+  const rawMime = file.type.trim().toLowerCase().split(";")[0]?.trim() ?? "";
   const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
   if (ALLOWED_IMAGE_MIMES.has(mime)) return mime;
 
@@ -219,6 +223,9 @@ export function SendArtworkForm({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [submitted, setSubmitted] =
     React.useState<SubmittedArtworkResult | null>(null);
+  const [liveQrTemplates, setLiveQrTemplates] = React.useState<
+    readonly PublicQrPromoTemplateDTO[]
+  >(qrTemplates);
 
   // Listas em cascata: Estado -> Cidade (com bairros + cidades municipais) -> Bairro
   const states = React.useMemo(() => {
@@ -484,14 +491,17 @@ export function SendArtworkForm({
           throw new Error("Arquivo ausente para envio à quarentena.");
         }
 
-        const putRes = await fetch(target.signed_url, {
-          method: "PUT",
-          headers: { "Content-Type": target.mime_type },
-          body: fileObj,
+        const safeContentType = normalizeQuarantineContentType({
+          file: fileObj,
+          declaredMime: target.mime_type,
+          slot: target.slot,
         });
-        if (!putRes.ok) {
-          throw new Error("Falha ao transferir arquivo para a quarentena.");
-        }
+
+        await uploadFileToQuarantineSignedUrl({
+          signedUrl: target.signed_url,
+          file: fileObj,
+          contentType: safeContentType,
+        });
       }
 
       // ETAPA 2 — Vistoria binária, reprocessamento sharp (strip EXIF/GPS) e publicação transacional
@@ -568,6 +578,23 @@ export function SendArtworkForm({
 
       setSubmitted(createData as SubmittedArtworkResult);
       setStepMessage(null);
+
+      // Atualiza templates ativos ao vivo (`no-store`) para exibir imediatamente qualquer arte cadastrada no /admin
+      fetch("/api/qr-templates", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(
+          (
+            tplData: {
+              ok?: boolean;
+              templates?: PublicQrPromoTemplateDTO[];
+            } | null
+          ) => {
+            if (tplData?.ok && Array.isArray(tplData.templates)) {
+              setLiveQrTemplates(tplData.templates);
+            }
+          }
+        )
+        .catch(() => {});
     } catch (err) {
       setStepMessage(null);
       setErrorMessage(
@@ -636,7 +663,7 @@ export function SendArtworkForm({
           artworkId={submitted.artwork_id}
           artworkSlug={submitted.slug}
           artworkTitle={title.trim() || submitted.slug}
-          templates={qrTemplates}
+          templates={liveQrTemplates}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">

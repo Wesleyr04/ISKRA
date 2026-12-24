@@ -289,6 +289,7 @@ export function ArtworkDetailView({
               artworkSlug={artwork.slug}
               artworkTitle={artwork.title}
               templates={qrTemplates}
+              autoRefreshWhenEmpty
             />
           </section>
 

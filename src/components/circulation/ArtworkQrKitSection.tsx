@@ -9,6 +9,8 @@ export interface ArtworkQrKitSectionProps {
   readonly artworkSlug: string;
   readonly artworkTitle: string;
   readonly templates: readonly PublicQrPromoTemplateDTO[];
+  /** Se true, tenta buscar `/api/qr-templates` (`no-store`) quando `templates` chega vazio. */
+  readonly autoRefreshWhenEmpty?: boolean;
 }
 
 /**
@@ -22,8 +24,36 @@ export function ArtworkQrKitSection({
   artworkSlug,
   artworkTitle,
   templates,
+  autoRefreshWhenEmpty = false,
 }: ArtworkQrKitSectionProps) {
-  if (!templates || templates.length === 0) {
+  const [fetchedTemplates, setFetchedTemplates] = React.useState<
+    PublicQrPromoTemplateDTO[] | null
+  >(null);
+
+  React.useEffect(() => {
+    if (!autoRefreshWhenEmpty || templates.length > 0) return;
+    let cancelled = false;
+    fetch("/api/qr-templates", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { ok?: boolean; templates?: PublicQrPromoTemplateDTO[] } | null
+        ) => {
+          if (!cancelled && data?.ok && Array.isArray(data.templates)) {
+            setFetchedTemplates(data.templates);
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [autoRefreshWhenEmpty, templates.length]);
+
+  const activeTemplates =
+    templates.length > 0 ? templates : (fetchedTemplates ?? []);
+
+  if (activeTemplates.length === 0) {
     return null;
   }
 
@@ -44,20 +74,20 @@ export function ArtworkQrKitSection({
         </p>
       </div>
 
-      <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible">
-        {templates.map((tpl) => {
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {activeTemplates.map((tpl) => {
           const downloadHref = `/api/artworks/${artworkSlug}/qr-kit?template=${encodeURIComponent(tpl.slug)}`;
           return (
             <article
               key={tpl.id}
-              className="flex min-w-[230px] max-w-[260px] shrink-0 snap-start flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 sm:min-w-0 sm:max-w-none"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5"
             >
               <div className="space-y-2.5">
                 <div
                   style={{
                     aspectRatio: `${tpl.imageWidth} / ${tpl.imageHeight}`,
                   }}
-                  className="relative mx-auto w-full max-h-64 overflow-hidden rounded-lg border border-white/10 bg-black"
+                  className="relative mx-auto w-full max-w-[260px] overflow-hidden rounded-lg border border-white/10 bg-black"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
