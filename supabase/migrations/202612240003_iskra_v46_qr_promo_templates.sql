@@ -39,6 +39,8 @@ CREATE POLICY "qr_promo_templates_public_read_active"
   FOR SELECT
   USING (active = true);
 
+GRANT ALL ON TABLE public.qr_promo_templates TO service_role;
+GRANT SELECT ON TABLE public.qr_promo_templates TO anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.qr_promo_templates FROM PUBLIC, anon, authenticated;
 
 -- Recarrega schema cache do PostgREST

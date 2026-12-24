@@ -1,7 +1,10 @@
+import crypto from "node:crypto";
+import { isValidQrTemplateStagingPath } from "@/domain/schemas/qr-templates.schema";
 import type { QrPromoTemplateRecord } from "@/domain/types/qr-templates";
 import type {
   CreateQrTemplateInsert,
   QrTemplateArtworkLookup,
+  QrTemplateSignedStagingUpload,
   QrTemplatesRepository,
   QrTemplatesStorageAdapter,
   UpdateQrTemplatePatch,
@@ -9,6 +12,39 @@ import type {
 
 export class InMemoryQrTemplatesStorage implements QrTemplatesStorageAdapter {
   readonly files = new Map<string, { buffer: Buffer; contentType: string }>();
+  readonly stagingFiles = new Map<
+    string,
+    { buffer: Buffer; contentType: string }
+  >();
+
+  async createStagingSignedUpload(
+    path: string
+  ): Promise<QrTemplateSignedStagingUpload> {
+    if (!isValidQrTemplateStagingPath(path)) {
+      throw new Error("Caminho de staging inválido.");
+    }
+    const token = crypto.randomBytes(16).toString("hex");
+    return {
+      path,
+      signedUrl: `https://storage.local/iskra-media-quarantine/${path}?token=${token}`,
+      token,
+    };
+  }
+
+  async downloadStagingImage(path: string): Promise<Buffer> {
+    if (!isValidQrTemplateStagingPath(path)) {
+      throw new Error("Caminho de staging inválido.");
+    }
+    const found = this.stagingFiles.get(path);
+    if (!found) {
+      throw new Error(`Arquivo temporário ausente em memória: ${path}`);
+    }
+    return found.buffer;
+  }
+
+  async removeStagingImage(path: string): Promise<void> {
+    this.stagingFiles.delete(path);
+  }
 
   async uploadTemplateImage(
     path: string,

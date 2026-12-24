@@ -63,7 +63,18 @@ export interface QrTemplatesRepository {
   }): Promise<void>;
 }
 
+export interface QrTemplateSignedStagingUpload {
+  readonly path: string;
+  readonly signedUrl: string;
+  readonly token: string;
+}
+
 export interface QrTemplatesStorageAdapter {
+  createStagingSignedUpload(
+    path: string
+  ): Promise<QrTemplateSignedStagingUpload>;
+  downloadStagingImage(path: string): Promise<Buffer>;
+  removeStagingImage(path: string): Promise<void>;
   uploadTemplateImage(
     path: string,
     buffer: Buffer,

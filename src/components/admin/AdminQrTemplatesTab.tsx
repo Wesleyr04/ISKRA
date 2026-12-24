@@ -163,6 +163,33 @@ function QrPlacementPreview({
   );
 }
 
+function formatFileSizeMb(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 0.1) {
+    return `${mb.toFixed(1).replace(".", ",")} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function resolveTemplateImageMime(file: File): string | null {
+  const raw = file.type.trim().toLowerCase();
+  const normalized = raw === "image/jpg" ? "image/jpeg" : raw;
+  if (
+    normalized === "image/png" ||
+    normalized === "image/jpeg" ||
+    normalized === "image/webp"
+  ) {
+    return normalized;
+  }
+  const lowerName = file.name.trim().toLowerCase();
+  if (lowerName.endsWith(".png")) return "image/png";
+  if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) {
+    return "image/jpeg";
+  }
+  if (lowerName.endsWith(".webp")) return "image/webp";
+  return null;
+}
+
 function evaluatePlacementStatus(
   width: number,
   height: number,
@@ -212,6 +239,9 @@ export function AdminQrTemplatesTab() {
     width: number;
     height: number;
   } | null>(null);
+  const [uploadStepText, setUploadStepText] = React.useState<string | null>(
+    null
+  );
 
   // Estado de edição inline
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -291,10 +321,28 @@ export function AdminQrTemplatesTab() {
     event.target.value = "";
     if (!file) return;
 
+    setFeedback(null);
+
+    if (!resolveTemplateImageMime(file)) {
+      setFeedback({
+        type: "error",
+        text: `Formato não suportado em "${file.name}". Envie apenas PNG, JPEG ou WebP.`,
+      });
+      return;
+    }
+
+    if (file.size === 0) {
+      setFeedback({
+        type: "error",
+        text: "O arquivo selecionado está vazio.",
+      });
+      return;
+    }
+
     if (file.size > QR_TEMPLATE_LIMITS.maxImageSizeBytes) {
       setFeedback({
         type: "error",
-        text: "A imagem-base excede o limite de 10 MB.",
+        text: `A imagem "${file.name}" tem ${formatFileSizeMb(file.size)} e excede o limite máximo de 10 MB.`,
       });
       return;
     }
@@ -309,7 +357,7 @@ export function AdminQrTemplatesTab() {
         URL.revokeObjectURL(objectUrl);
         setFeedback({
           type: "error",
-          text: `A imagem excede o limite de ${QR_TEMPLATE_LIMITS.maxDimensionPx}×${QR_TEMPLATE_LIMITS.maxDimensionPx}px.`,
+          text: `A imagem (${probe.naturalWidth}×${probe.naturalHeight}px) excede o limite máximo de ${QR_TEMPLATE_LIMITS.maxDimensionPx}×${QR_TEMPLATE_LIMITS.maxDimensionPx}px.`,
         });
         return;
       }
@@ -346,6 +394,8 @@ export function AdminQrTemplatesTab() {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
+
     if (!selectedFile) {
       setFeedback({
         type: "error",
@@ -353,33 +403,105 @@ export function AdminQrTemplatesTab() {
       });
       return;
     }
+
+    const resolvedMime = resolveTemplateImageMime(selectedFile);
+    if (!resolvedMime) {
+      setFeedback({
+        type: "error",
+        text: "Formato não suportado. Envie apenas PNG, JPEG ou WebP.",
+      });
+      return;
+    }
+
+    if (selectedFile.size > QR_TEMPLATE_LIMITS.maxImageSizeBytes) {
+      setFeedback({
+        type: "error",
+        text: `A imagem excede o limite máximo de 10 MB (${formatFileSizeMb(selectedFile.size)}).`,
+      });
+      return;
+    }
+
     if (createPlacementStatus && !createPlacementStatus.ok) {
       setFeedback({ type: "error", text: createPlacementStatus.error });
       return;
     }
 
     setBusyKey("create");
-    setFeedback(null);
     try {
-      const fd = new FormData();
-      fd.set("image", selectedFile);
-      fd.set("name", name.trim());
-      fd.set("description", description.trim());
-      fd.set("qr_x_ratio", String(qrXRatio));
-      fd.set("qr_y_ratio", String(qrYRatio));
-      fd.set("qr_size_ratio", String(qrSizeRatio));
-      fd.set("qr_quiet_zone", String(qrQuietZone));
-      fd.set("active", String(active));
-      fd.set("display_order", String(displayOrder));
+      // Etapa 1: solicitar URL assinada na quarentena privada do Supabase Storage (até 10 MB sem limite de 4,5 MB da Vercel)
+      setUploadStepText("1/3 · Autorizando envio seguro...");
+      const urlRes = await fetch("/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: selectedFile.name,
+          mimeType: resolvedMime,
+          fileSize: selectedFile.size,
+        }),
+      });
+      const urlData = (await urlRes.json().catch(() => null)) as {
+        ok?: boolean;
+        uploadUrl?: string;
+        path?: string;
+        message?: string;
+      } | null;
 
+      if (urlRes.status === 401 || urlRes.status === 403) {
+        throw new Error(
+          "Sua sessão administrativa expirou ou não tem permissão. Faça login novamente em /admin/login."
+        );
+      }
+
+      if (!urlRes.ok || !urlData?.ok || !urlData.uploadUrl || !urlData.path) {
+        throw new Error(
+          urlData?.message ?? "Não foi possível autorizar o envio da imagem."
+        );
+      }
+
+      // Etapa 2: PUT direto no Supabase Storage (quarentena privada)
+      setUploadStepText("2/3 · Enviando imagem-base para o Storage...");
+      const putRes = await fetch(urlData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": resolvedMime },
+        body: selectedFile,
+      });
+      if (!putRes.ok) {
+        throw new Error(
+          putRes.status === 413
+            ? "A imagem ultrapassa o limite máximo permitido de 10 MB."
+            : "Falha ao transferir a imagem-base para o Storage. Tente novamente."
+        );
+      }
+
+      // Etapa 3: finalizar cadastro via JSON (validação sharp + geometria + auditoria + limpeza da quarentena)
+      setUploadStepText(
+        "3/3 · Validando imagem, encaixe do QR e salvando arte..."
+      );
       const res = await fetch("/api/admin/qr-templates", {
         method: "POST",
-        body: fd,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quarantinePath: urlData.path,
+          name: name.trim(),
+          description: description.trim() || null,
+          qrXRatio,
+          qrYRatio,
+          qrSizeRatio,
+          qrQuietZone,
+          active,
+          displayOrder,
+        }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
         message?: string;
       } | null;
+
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(
+          "Sua sessão administrativa expirou. Faça login novamente em /admin/login."
+        );
+      }
 
       if (!res.ok || !data?.ok) {
         throw new Error(
@@ -407,6 +529,7 @@ export function AdminQrTemplatesTab() {
         text: err instanceof Error ? err.message : "Erro ao salvar arte.",
       });
     } finally {
+      setUploadStepText(null);
       setBusyKey(null);
     }
   };
@@ -611,7 +734,7 @@ export function AdminQrTemplatesTab() {
             <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
             <span>
               {selectedFile
-                ? `${selectedFile.name} (${previewDims?.width ?? "?"}×${previewDims?.height ?? "?"}px)`
+                ? `${selectedFile.name} — ${previewDims?.width ?? "?"}×${previewDims?.height ?? "?"}px · ${formatFileSizeMb(selectedFile.size)}`
                 : "Selecionar imagem-base (PNG, JPEG ou WebP · até 10 MB · máx. 4096px)"}
             </span>
             <input
@@ -684,16 +807,17 @@ export function AdminQrTemplatesTab() {
                   aria-label="Posição X do QR"
                   min={0}
                   max={0.92}
-                  step={0.005}
+                  step={0.0001}
                   value={qrXRatio}
                   onChange={(e) => setQrXRatio(Number(e.target.value))}
                   className="w-full accent-[#ff4d2e]"
                 />
                 <input
                   type="number"
-                  step={0.01}
+                  aria-label="Valor numérico Posição X do QR"
+                  step={0.0001}
                   min={0}
-                  max={0.99}
+                  max={0.9999}
                   value={qrXRatio}
                   onChange={(e) => setQrXRatio(Number(e.target.value))}
                   className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
@@ -712,16 +836,17 @@ export function AdminQrTemplatesTab() {
                   aria-label="Posição Y do QR"
                   min={0}
                   max={0.92}
-                  step={0.005}
+                  step={0.0001}
                   value={qrYRatio}
                   onChange={(e) => setQrYRatio(Number(e.target.value))}
                   className="w-full accent-[#ff4d2e]"
                 />
                 <input
                   type="number"
-                  step={0.01}
+                  aria-label="Valor numérico Posição Y do QR"
+                  step={0.0001}
                   min={0}
-                  max={0.99}
+                  max={0.9999}
                   value={qrYRatio}
                   onChange={(e) => setQrYRatio(Number(e.target.value))}
                   className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
@@ -740,14 +865,15 @@ export function AdminQrTemplatesTab() {
                   aria-label="Tamanho do QR"
                   min={0.08}
                   max={0.95}
-                  step={0.005}
+                  step={0.0001}
                   value={qrSizeRatio}
                   onChange={(e) => setQrSizeRatio(Number(e.target.value))}
                   className="w-full accent-[#ff4d2e]"
                 />
                 <input
                   type="number"
-                  step={0.01}
+                  aria-label="Valor numérico Tamanho do QR"
+                  step={0.0001}
                   min={0.08}
                   max={0.95}
                   value={qrSizeRatio}
@@ -796,6 +922,15 @@ export function AdminQrTemplatesTab() {
               )
             ) : null}
           </div>
+
+          {uploadStepText ? (
+            <p
+              role="status"
+              className="rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2 font-mono text-[11px] text-[#F5F5F7]"
+            >
+              {uploadStepText}
+            </p>
+          ) : null}
 
           <button
             type="submit"
@@ -980,12 +1115,22 @@ export function AdminQrTemplatesTab() {
                   />
 
                   {isEditing && editDraft ? (
-                    <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveEdit(tpl);
+                      }}
+                      aria-label={`Formulário de edição de ${tpl.name}`}
+                      className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5"
+                    >
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <label className="block space-y-1 text-xs">
                           <span className="text-[#8E8E93]">Nome</span>
                           <input
                             type="text"
+                            required
+                            minLength={2}
+                            maxLength={100}
                             value={editDraft.name}
                             onChange={(e) =>
                               setEditDraft({ ...editDraft, name: e.target.value })
@@ -1018,7 +1163,7 @@ export function AdminQrTemplatesTab() {
                             type="range"
                             min={0}
                             max={0.92}
-                            step={0.005}
+                            step={0.0001}
                             value={editDraft.qr_x_ratio}
                             onChange={(e) =>
                               setEditDraft({
@@ -1028,6 +1173,21 @@ export function AdminQrTemplatesTab() {
                             }
                             className="w-full accent-[#ff4d2e]"
                           />
+                          <input
+                            type="number"
+                            aria-label={`Editar Posição X de ${tpl.name}`}
+                            step={0.0001}
+                            min={0}
+                            max={0.9999}
+                            value={editDraft.qr_x_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_x_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
+                          />
                         </label>
                         <label className="block space-y-1 text-[11px] font-mono text-[#8E8E93]">
                           <span>Y ({(editDraft.qr_y_ratio * 100).toFixed(1)}%)</span>
@@ -1035,7 +1195,7 @@ export function AdminQrTemplatesTab() {
                             type="range"
                             min={0}
                             max={0.92}
-                            step={0.005}
+                            step={0.0001}
                             value={editDraft.qr_y_ratio}
                             onChange={(e) =>
                               setEditDraft({
@@ -1044,6 +1204,21 @@ export function AdminQrTemplatesTab() {
                               })
                             }
                             className="w-full accent-[#ff4d2e]"
+                          />
+                          <input
+                            type="number"
+                            aria-label={`Editar Posição Y de ${tpl.name}`}
+                            step={0.0001}
+                            min={0}
+                            max={0.9999}
+                            value={editDraft.qr_y_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_y_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
                           />
                         </label>
                         <label className="block space-y-1 text-[11px] font-mono text-[#8E8E93]">
@@ -1054,7 +1229,7 @@ export function AdminQrTemplatesTab() {
                             type="range"
                             min={0.08}
                             max={0.95}
-                            step={0.005}
+                            step={0.0001}
                             value={editDraft.qr_size_ratio}
                             onChange={(e) =>
                               setEditDraft({
@@ -1063,6 +1238,21 @@ export function AdminQrTemplatesTab() {
                               })
                             }
                             className="w-full accent-[#ff4d2e]"
+                          />
+                          <input
+                            type="number"
+                            aria-label={`Editar Tamanho QR de ${tpl.name}`}
+                            step={0.0001}
+                            min={0.08}
+                            max={0.95}
+                            value={editDraft.qr_size_ratio}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_size_ratio: Number(e.target.value),
+                              })
+                            }
+                            className="w-full rounded border border-white/10 bg-[#111113] px-2 py-1 font-mono text-xs text-[#F5F5F7]"
                           />
                         </label>
                       </div>
@@ -1100,19 +1290,18 @@ export function AdminQrTemplatesTab() {
                           Cancelar
                         </button>
                         <button
-                          type="button"
+                          type="submit"
                           disabled={
                             busyKey === `edit:${tpl.id}` ||
                             Boolean(editStatus && !editStatus.ok)
                           }
-                          onClick={() => void handleSaveEdit(tpl)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 font-mono text-[11px] font-medium text-[#09090B] uppercase cursor-pointer disabled:opacity-40"
                         >
                           <Check className="size-3.5" aria-hidden="true" />
                           <span>Salvar ajustes</span>
                         </button>
                       </div>
-                    </div>
+                    </form>
                   ) : null}
                 </article>
               );

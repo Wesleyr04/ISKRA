@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isValidQrTemplateStagingPath } from "@/domain/schemas/qr-templates.schema";
 import type { QrPromoTemplateRecord } from "@/domain/types/qr-templates";
 import type {
   CreateQrTemplateInsert,
   QrTemplateArtworkLookup,
+  QrTemplateSignedStagingUpload,
   QrTemplatesRepository,
   QrTemplatesStorageAdapter,
   UpdateQrTemplatePatch,
@@ -23,13 +25,60 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
 }
 
 function assertSafeTemplatePath(path: string): void {
-  if (!path.startsWith("qr-templates/") || path.includes("..")) {
+  if (!path.startsWith("qr-templates/") || path.includes("..") || path.includes("\\")) {
     throw new Error("Caminho de arte-base fora do prefixo autorizado.");
+  }
+}
+
+function assertSafeStagingPath(path: string): void {
+  if (!isValidQrTemplateStagingPath(path)) {
+    throw new Error("Caminho temporário fora do prefixo autorizado.");
   }
 }
 
 export class SupabaseQrTemplatesStorage implements QrTemplatesStorageAdapter {
   constructor(private readonly client: SupabaseClient) {}
+
+  async createStagingSignedUpload(
+    path: string
+  ): Promise<QrTemplateSignedStagingUpload> {
+    assertSafeStagingPath(path);
+    const { data, error } = await this.client.storage
+      .from("iskra-media-quarantine")
+      .createSignedUploadUrl(path);
+
+    if (error || !data) {
+      throw new Error(
+        `Falha ao gerar URL assinada de quarentena: ${error?.message ?? "erro desconhecido"}`
+      );
+    }
+
+    return {
+      path: data.path,
+      signedUrl: data.signedUrl,
+      token: data.token,
+    };
+  }
+
+  async downloadStagingImage(path: string): Promise<Buffer> {
+    assertSafeStagingPath(path);
+    const { data, error } = await this.client.storage
+      .from("iskra-media-quarantine")
+      .download(path);
+
+    if (error || !data) {
+      throw new Error(
+        `Arquivo temporário indisponível na quarentena (${path}): ${error?.message ?? "ausente"}`
+      );
+    }
+    const arrayBuf = await data.arrayBuffer();
+    return Buffer.from(arrayBuf);
+  }
+
+  async removeStagingImage(path: string): Promise<void> {
+    assertSafeStagingPath(path);
+    await this.client.storage.from("iskra-media-quarantine").remove([path]);
+  }
 
   async uploadTemplateImage(
     path: string,

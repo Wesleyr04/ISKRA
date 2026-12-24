@@ -81,48 +81,70 @@ export async function POST(request: Request) {
       );
     }
 
-    const formData = await request.formData().catch(() => null);
-    if (!formData) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "INVALID_FORM_DATA",
-          message: "Envie os dados em formato multipart/form-data.",
+    const contentType = (
+      request.headers?.get("content-type") ?? ""
+    ).toLowerCase();
+    let created;
+
+    if (contentType.includes("application/json")) {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json(
+          { ok: false, error: "INVALID_JSON", message: "Corpo JSON inválido." },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      created = await service.createTemplateFromQuarantine({
+        staff,
+        rawBody: body,
+      });
+    } else {
+      const formData = await request.formData().catch(() => null);
+      if (!formData) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "INVALID_BODY",
+            message: "Envie JSON com quarantinePath ou multipart/form-data válido.",
+          },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      const fileEntry = formData.get("image");
+      if (!(fileEntry instanceof File) || fileEntry.size === 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "IMAGE_REQUIRED",
+            message: "Selecione uma imagem-base (PNG, JPEG ou WebP).",
+          },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      const arrayBuffer = await fileEntry.arrayBuffer();
+      const imageBuffer = Buffer.from(arrayBuffer);
+
+      created = await service.createTemplate({
+        staff,
+        imageBuffer,
+        declaredMime: fileEntry.type || undefined,
+        rawFields: {
+          name: String(formData.get("name") ?? ""),
+          description: String(formData.get("description") ?? ""),
+          qr_x_ratio: formData.get("qr_x_ratio"),
+          qr_y_ratio: formData.get("qr_y_ratio"),
+          qr_size_ratio: formData.get("qr_size_ratio"),
+          qr_quiet_zone: parseBooleanFormField(
+            formData.get("qr_quiet_zone"),
+            true
+          ),
+          active: parseBooleanFormField(formData.get("active"), true),
+          display_order: formData.get("display_order") ?? 0,
         },
-        { status: 400, headers: { "Cache-Control": "no-store" } }
-      );
+      });
     }
-
-    const fileEntry = formData.get("image");
-    if (!(fileEntry instanceof File) || fileEntry.size === 0) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "IMAGE_REQUIRED",
-          message: "Selecione uma imagem-base (PNG, JPEG ou WebP).",
-        },
-        { status: 400, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    const arrayBuffer = await fileEntry.arrayBuffer();
-    const imageBuffer = Buffer.from(arrayBuffer);
-
-    const created = await service.createTemplate({
-      staff,
-      imageBuffer,
-      declaredMime: fileEntry.type || undefined,
-      rawFields: {
-        name: String(formData.get("name") ?? ""),
-        description: String(formData.get("description") ?? ""),
-        qr_x_ratio: formData.get("qr_x_ratio"),
-        qr_y_ratio: formData.get("qr_y_ratio"),
-        qr_size_ratio: formData.get("qr_size_ratio"),
-        qr_quiet_zone: parseBooleanFormField(formData.get("qr_quiet_zone"), true),
-        active: parseBooleanFormField(formData.get("active"), true),
-        display_order: formData.get("display_order") ?? 0,
-      },
-    });
 
     revalidatePath("/enviar");
     revalidatePath("/admin");

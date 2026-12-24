@@ -9,7 +9,10 @@ import type {
 import {
   computeAndValidateQrPlacement,
   createQrTemplateFieldsSchema,
+  createQrTemplateFromQuarantineSchema,
+  QR_TEMPLATE_STAGING_PREFIX,
   QrPlacementValidationError,
+  qrTemplateUploadUrlRequestSchema,
   slugifyQrTemplateName,
   updateQrTemplateSchema,
 } from "@/domain/schemas/qr-templates.schema";
@@ -120,6 +123,114 @@ export class QrTemplatesService {
       }
     }
     return `${base}-${crypto.randomBytes(3).toString("hex")}`;
+  }
+
+  async authorizeTemplateStagingUpload(params: {
+    readonly rawBody: unknown;
+  }): Promise<{
+    readonly uploadUrl: string;
+    readonly token: string;
+    readonly path: string;
+    readonly bucket: "iskra-media-quarantine";
+  }> {
+    const parsed = qrTemplateUploadUrlRequestSchema.safeParse(params.rawBody);
+    if (!parsed.success) {
+      throw new QrTemplatesServiceError(
+        400,
+        "VALIDATION_ERROR",
+        parsed.error.issues[0]?.message ?? "Dados do arquivo inválidos."
+      );
+    }
+
+    const ext =
+      parsed.data.mimeType === "image/png"
+        ? "png"
+        : parsed.data.mimeType === "image/webp"
+          ? "webp"
+          : "jpg";
+    const stagingPath = `${QR_TEMPLATE_STAGING_PREFIX}${crypto.randomUUID()}.${ext}`;
+
+    try {
+      const signed =
+        await this.deps.storage.createStagingSignedUpload(stagingPath);
+      return {
+        uploadUrl: signed.signedUrl,
+        token: signed.token,
+        path: signed.path,
+        bucket: "iskra-media-quarantine",
+      };
+    } catch (err) {
+      console.error("[ISKRA:qrTemplates.uploadUrl]", {
+        error_name: err instanceof Error ? err.name : "UnknownError",
+        error_message: err instanceof Error ? err.message : String(err),
+      });
+      throw new QrTemplatesServiceError(
+        500,
+        "UPLOAD_URL_FAILED",
+        "Não foi possível autorizar o envio da arte agora. Tente novamente em instantes."
+      );
+    }
+  }
+
+  async createTemplateFromQuarantine(params: {
+    readonly staff: StaffUser;
+    readonly rawBody: unknown;
+  }): Promise<AdminQrPromoTemplateDTO> {
+    const parsed = createQrTemplateFromQuarantineSchema.safeParse(
+      params.rawBody
+    );
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      const isPathIssue = firstIssue?.path.includes("quarantinePath");
+      throw new QrTemplatesServiceError(
+        400,
+        isPathIssue ? "INVALID_QUARANTINE_PATH" : "VALIDATION_ERROR",
+        firstIssue?.message ?? "Dados inválidos para cadastro da arte QR."
+      );
+    }
+
+    const { quarantinePath } = parsed.data;
+    try {
+      let imageBuffer: Buffer;
+      try {
+        imageBuffer =
+          await this.deps.storage.downloadStagingImage(quarantinePath);
+      } catch (err) {
+        console.error("[ISKRA:qrTemplates.downloadStaging]", {
+          error_name: err instanceof Error ? err.name : "UnknownError",
+          error_message: err instanceof Error ? err.message : String(err),
+        });
+        throw new QrTemplatesServiceError(
+          404,
+          "STAGING_FILE_NOT_FOUND",
+          "Arquivo temporário não encontrado na quarentena. Envie a imagem novamente."
+        );
+      }
+
+      return await this.createTemplate({
+        staff: params.staff,
+        imageBuffer,
+        rawFields: {
+          name: parsed.data.name,
+          description: parsed.data.description ?? "",
+          qr_x_ratio: parsed.data.qrXRatio,
+          qr_y_ratio: parsed.data.qrYRatio,
+          qr_size_ratio: parsed.data.qrSizeRatio,
+          qr_quiet_zone: parsed.data.qrQuietZone,
+          active: parsed.data.active,
+          display_order: parsed.data.displayOrder,
+        },
+      });
+    } finally {
+      await this.deps.storage
+        .removeStagingImage(quarantinePath)
+        .catch((err) => {
+          console.error("[ISKRA:qrTemplates.cleanupStaging]", {
+            error_name: err instanceof Error ? err.name : "UnknownError",
+            error_message: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
   }
 
   async createTemplate(params: {

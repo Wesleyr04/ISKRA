@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AdminQrTemplatesTab } from "@/components/admin/AdminQrTemplatesTab";
 import { AdminV4Console } from "@/components/admin/AdminV4Console";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import type { AdminV4OverviewDTO } from "@/domain/types/admin-v4";
@@ -495,5 +496,400 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       "REVOKE INSERT, UPDATE, DELETE ON TABLE public.qr_promo_templates FROM PUBLIC, anon, authenticated;"
     );
     expect(sql).toContain("NOTIFY pgrst, 'reload schema';");
+
+    const grantsPath = path.resolve(
+      import.meta.dirname,
+      "../../../supabase/migrations/202612240005_iskra_v46_qr_templates_grants.sql"
+    );
+    const grantsSql = fs.readFileSync(grantsPath, "utf8");
+    expect(grantsSql).toContain(
+      "GRANT ALL ON TABLE public.qr_promo_templates TO service_role;"
+    );
+    expect(grantsSql).toContain("NOTIFY pgrst, 'reload schema';");
+  });
+
+  it("6. AdminQrTemplatesTab aceita coordenadas com 4 casas decimais (0.3236 / 0.3219) com checkValidity() === true na criação e na edição inline e executa upload em 2 etapas", async () => {
+    const existingTemplate = {
+      id: "tpl-edit-1",
+      slug: "lambe-base",
+      name: "Lambe Base",
+      description: "Teste",
+      imageUrl: "/artworks/obra-01.jpg",
+      imagePath: "qr-templates/tpl-edit-1.png",
+      imageWidth: 1000,
+      imageHeight: 1400,
+      qrXRatio: 0.3236,
+      qrYRatio: 0.3219,
+      qrSizeRatio: 0.3512,
+      qrQuietZone: true,
+      active: true,
+      displayOrder: 0,
+      createdAt: "2026-12-24T12:00:00.000Z",
+      updatedAt: "2026-12-24T12:00:00.000Z",
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      // 1. GET inicial da lista
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, templates: [existingTemplate] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      // 2. POST /api/admin/qr-templates/upload-url
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            uploadUrl: "https://storage.local/signed-put",
+            token: "tok-1",
+            path: "qr-templates-staging/11111111-1111-4111-8111-111111111111.png",
+            bucket: "iskra-media-quarantine",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      // 3. PUT direto ao Supabase Storage
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      // 4. POST /api/admin/qr-templates (JSON)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, template: existingTemplate }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      // 5. GET refresh após criação
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, templates: [existingTemplate] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    // Mock de URL.createObjectURL / Image para disparar dimensões reais (3543×3543px)
+    const origCreateObjectUrl = URL.createObjectURL;
+    const origRevokeObjectUrl = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => "blob:mock-template");
+    URL.revokeObjectURL = vi.fn();
+
+    const OrigImage = globalThis.Image;
+    class MockImage {
+      naturalWidth = 3543;
+      naturalHeight = 3543;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_v: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    globalThis.Image = MockImage as unknown as typeof Image;
+
+    try {
+      const { container } = render(<AdminQrTemplatesTab />);
+      await waitFor(() => {
+        expect(screen.getByText("Lambe Base")).toBeInTheDocument();
+      });
+
+      // Seleciona arquivo de 6,4 MB (3543×3543px)
+      const fileInput = screen.getByLabelText(
+        "Selecionar imagem-base da arte QR"
+      );
+      const fakeBigPng = new File(["png"], "template1.png", {
+        type: "image/png",
+      });
+      Object.defineProperty(fakeBigPng, "size", {
+        value: Math.round(6.4 * 1024 * 1024),
+      });
+      fireEvent.change(fileInput, { target: { files: [fakeBigPng] } });
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(/template1\.png — 3543×3543px · 6,4 MB/i)
+        ).toBeInTheDocument();
+      });
+
+      // Preenche nome e coordenadas com 4 casas decimais
+      fireEvent.change(screen.getByPlaceholderText(/Lambe Urbano/i), {
+        target: { value: "Template Alta Res" },
+      });
+      const xNumInput = screen.getByLabelText(
+        "Valor numérico Posição X do QR"
+      ) as HTMLInputElement;
+      const yNumInput = screen.getByLabelText(
+        "Valor numérico Posição Y do QR"
+      ) as HTMLInputElement;
+      const sizeNumInput = screen.getByLabelText(
+        "Valor numérico Tamanho do QR"
+      ) as HTMLInputElement;
+
+      expect(xNumInput.step).toBe("0.0001");
+      expect(yNumInput.step).toBe("0.0001");
+      expect(sizeNumInput.step).toBe("0.0001");
+
+      fireEvent.change(xNumInput, { target: { value: "0.3236" } });
+      fireEvent.change(yNumInput, { target: { value: "0.3219" } });
+      fireEvent.change(sizeNumInput, { target: { value: "0.3512" } });
+
+      const createForm = container.querySelector("form") as HTMLFormElement;
+      expect(createForm.checkValidity()).toBe(true);
+
+      fireEvent.submit(createForm);
+
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledTimes(5);
+      });
+
+      expect(fetchSpy.mock.calls[1]?.[0]).toBe(
+        "/api/admin/qr-templates/upload-url"
+      );
+      expect(fetchSpy.mock.calls[2]?.[0]).toBe(
+        "https://storage.local/signed-put"
+      );
+      expect(fetchSpy.mock.calls[2]?.[1]?.method).toBe("PUT");
+      expect(fetchSpy.mock.calls[3]?.[0]).toBe("/api/admin/qr-templates");
+      const finalPayload = JSON.parse(
+        String(fetchSpy.mock.calls[3]?.[1]?.body)
+      );
+      expect(finalPayload).toMatchObject({
+        quarantinePath:
+          "qr-templates-staging/11111111-1111-4111-8111-111111111111.png",
+        name: "Template Alta Res",
+        qrXRatio: 0.3236,
+        qrYRatio: 0.3219,
+        qrSizeRatio: 0.3512,
+      });
+
+      // Abre edição inline e valida 4 casas decimais + checkValidity() === true
+      fireEvent.click(screen.getByRole("button", { name: "Editar arte Lambe Base" }));
+      const editForm = screen.getByRole("form", {
+        name: "Formulário de edição de Lambe Base",
+      }) as HTMLFormElement;
+      const editX = screen.getByLabelText(
+        "Editar Posição X de Lambe Base"
+      ) as HTMLInputElement;
+      const editY = screen.getByLabelText(
+        "Editar Posição Y de Lambe Base"
+      ) as HTMLInputElement;
+      expect(editX.step).toBe("0.0001");
+      expect(editY.step).toBe("0.0001");
+      expect(editForm.checkValidity()).toBe(true);
+    } finally {
+      globalThis.Image = OrigImage;
+      URL.createObjectURL = origCreateObjectUrl;
+      URL.revokeObjectURL = origRevokeObjectUrl;
+    }
+  });
+
+  it("7. Upload em 2 etapas (POST upload-url + POST qr-templates JSON): valida auth, anti-path-traversal, >10MB, cleanup obrigatório em sucesso/falha e sanitização 5xx", async () => {
+    const { service, storage, repository } = createQrTemplatesHarness();
+    vi.spyOn(
+      qrTemplatesServiceModule,
+      "createProductionQrTemplatesService"
+    ).mockReturnValue(service);
+
+    const { POST: postUploadUrl } = await import(
+      "@/app/api/admin/qr-templates/upload-url/route"
+    );
+    const { POST: postTemplate } = await import(
+      "@/app/api/admin/qr-templates/route"
+    );
+
+    // 7a. Sem sessão -> 401; papel insuficiente -> 403
+    vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
+      new AuthGuardError("UNAUTHENTICATED", "Autenticação obrigatória.")
+    );
+    const unauthUrlRes = await postUploadUrl(
+      new Request("http://localhost:3000/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "a.png",
+          mimeType: "image/png",
+          fileSize: 1024,
+        }),
+      })
+    );
+    expect(unauthUrlRes.status).toBe(401);
+
+    vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
+      new AuthGuardError("FORBIDDEN", "Permissão insuficiente.")
+    );
+    const forbiddenUrlRes = await postUploadUrl(
+      new Request("http://localhost:3000/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "a.png",
+          mimeType: "image/png",
+          fileSize: 1024,
+        }),
+      })
+    );
+    expect(forbiddenUrlRes.status).toBe(403);
+
+    // Autenticado como admin
+    vi.spyOn(authServiceModule, "requireStaffRole").mockResolvedValue(
+      ADMIN_STAFF
+    );
+
+    // 7b. Rejeita > 10 MB e formato inválido na Etapa 1
+    const tooBigRes = await postUploadUrl(
+      new Request("http://localhost:3000/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "enorme.png",
+          mimeType: "image/png",
+          fileSize: 11 * 1024 * 1024,
+        }),
+      })
+    );
+    expect(tooBigRes.status).toBe(400);
+
+    const badMimeRes = await postUploadUrl(
+      new Request("http://localhost:3000/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "vetor.svg",
+          mimeType: "image/svg+xml",
+          fileSize: 1024,
+        }),
+      })
+    );
+    expect(badMimeRes.status).toBe(400);
+
+    // 7c. Anti-path-traversal em quarantinePath -> 400 INVALID_QUARANTINE_PATH
+    for (const maliciousPath of [
+      "artworks/outra-pasta/img.png",
+      "qr-templates-staging/../secret.png",
+      "qr-templates-staging/..\\secret.png",
+      "qr-templates/arquivo-publico.png",
+    ]) {
+      const travRes = await postTemplate(
+        new Request("http://localhost:3000/api/admin/qr-templates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            quarantinePath: maliciousPath,
+            name: "Tentativa Path Traversal",
+            qrXRatio: 0.3,
+            qrYRatio: 0.3,
+            qrSizeRatio: 0.3,
+          }),
+        })
+      );
+      expect(travRes.status).toBe(400);
+    }
+
+    // 7d. Fluxo completo de sucesso (Etapa 1 -> Staging -> Etapa 2 JSON -> sharp + cleanup + audit log)
+    const validPng = await makeTemplatePng(1200, 1200);
+    const signedRes = await postUploadUrl(
+      new Request("http://localhost:3000/api/admin/qr-templates/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "template1.png",
+          mimeType: "image/png",
+          fileSize: validPng.byteLength,
+        }),
+      })
+    );
+    expect(signedRes.status).toBe(201);
+    const signedJson = (await signedRes.json()) as {
+      ok: boolean;
+      path: string;
+      bucket: string;
+    };
+    expect(signedJson.bucket).toBe("iskra-media-quarantine");
+    expect(signedJson.path).toMatch(/^qr-templates-staging\/.*\.png$/);
+
+    // Simula PUT direto do navegador na quarentena
+    storage.stagingFiles.set(signedJson.path, {
+      buffer: validPng,
+      contentType: "image/png",
+    });
+
+    const createdRes = await postTemplate(
+      new Request("http://localhost:3000/api/admin/qr-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quarantinePath: signedJson.path,
+          name: "Quadrado 1:1",
+          description: "Feed e adesivo",
+          qrXRatio: 0.3236,
+          qrYRatio: 0.3219,
+          qrSizeRatio: 0.3512,
+          qrQuietZone: true,
+          active: true,
+          displayOrder: 0,
+        }),
+      })
+    );
+    expect(createdRes.status).toBe(201);
+    // Quarentena limpa, arquivo final salvo e auditoria gravada
+    expect(storage.stagingFiles.size).toBe(0);
+    expect(storage.files.size).toBe(1);
+    expect(repository.auditLogs).toHaveLength(1);
+
+    // 7e. Cleanup obrigatório na quarentena mesmo quando falha a validação geométrica
+    const failPath =
+      "qr-templates-staging/22222222-2222-4222-8222-222222222222.png";
+    storage.stagingFiles.set(failPath, {
+      buffer: validPng,
+      contentType: "image/png",
+    });
+    const outOfBoundsRes = await postTemplate(
+      new Request("http://localhost:3000/api/admin/qr-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quarantinePath: failPath,
+          name: "Fora dos Limites",
+          qrXRatio: 0.85,
+          qrYRatio: 0.3,
+          qrSizeRatio: 0.35,
+        }),
+      })
+    );
+    expect(outOfBoundsRes.status).toBe(422);
+    expect(storage.stagingFiles.size).toBe(0);
+
+    // 7f. Erro interno do PostgreSQL/PostgREST (42501) nunca vaza detalhes ao cliente
+    const consoleErrSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const errPath =
+      "qr-templates-staging/33333333-3333-4333-8333-333333333333.png";
+    storage.stagingFiles.set(errPath, {
+      buffer: validPng,
+      contentType: "image/png",
+    });
+    vi.spyOn(repository, "insertTemplate").mockRejectedValueOnce(
+      new Error("permission denied for table qr_promo_templates (42501)")
+    );
+
+    const dbErrRes = await postTemplate(
+      new Request("http://localhost:3000/api/admin/qr-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quarantinePath: errPath,
+          name: "Erro Banco",
+          qrXRatio: 0.3,
+          qrYRatio: 0.3,
+          qrSizeRatio: 0.35,
+        }),
+      })
+    );
+    expect(dbErrRes.status).toBe(500);
+    const rawErr = await dbErrRes.text();
+    expect(rawErr).not.toContain("permission denied");
+    expect(rawErr).not.toContain("qr_promo_templates");
+    expect(rawErr).not.toContain("42501");
+    expect(storage.stagingFiles.size).toBe(0);
+    expect(consoleErrSpy).toHaveBeenCalled();
   });
 });
