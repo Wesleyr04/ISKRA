@@ -76,7 +76,7 @@ export function QrInteractionClient({
       typeof navigator.geolocation.getCurrentPosition !== "function"
     ) {
       setStatusNote(
-        "Geolocalização indisponível neste navegador. Continuando com moral geral..."
+        "Geolocalização indisponível neste navegador. Continuando com influência geral..."
       );
       void sendInteractionAndNavigate({
         mode: "without_location",
@@ -106,7 +106,7 @@ export function QrInteractionClient({
               ? "timeout"
               : "unavailable";
         setStatusNote(
-          "Continuando sem localização (moral geral registrada)..."
+          "Continuando sem localização (influência geral registrada)..."
         );
         void sendInteractionAndNavigate({
           mode: "without_location",
@@ -123,7 +123,7 @@ export function QrInteractionClient({
 
   const handleContinueWithoutLocation = () => {
     if (busy || submittedRef.current) return;
-    setStatusNote("Registrando acesso na moral geral...");
+    setStatusNote("Registrando acesso na influência geral...");
     void sendInteractionAndNavigate({
       mode: "without_location",
       reason: "not_requested",
@@ -133,7 +133,7 @@ export function QrInteractionClient({
   const cover = artwork.images[0];
 
   return (
-    <section className="mx-auto max-w-lg rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
+    <section className="mx-auto mb-4 max-w-lg rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
       <div className="flex items-center gap-4">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element

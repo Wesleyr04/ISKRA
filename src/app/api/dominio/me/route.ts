@@ -64,11 +64,28 @@ export async function GET(request: Request) {
     });
   } catch (err) {
     if (err instanceof DominioServiceError) {
+      if (err.status >= 500) {
+        console.error("[ISKRA:GET /api/dominio/me]", {
+          code: err.code,
+          status: err.status,
+        });
+        return NextResponse.json(
+          {
+            error: "PASSPORT_LOAD_FAILED",
+            message: "Não foi possível carregar seu progresso territorial.",
+          },
+          { status: err.status, headers: { "Cache-Control": "no-store" } }
+        );
+      }
       return NextResponse.json(
         { error: err.code, message: err.message },
         { status: err.status, headers: { "Cache-Control": "no-store" } }
       );
     }
+
+    console.error("[ISKRA:GET /api/dominio/me] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+    });
 
     return NextResponse.json(
       {

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DominioClient } from "@/components/dominio/DominioClient";
 import { QrInteractionClient } from "@/components/dominio/QrInteractionClient";
@@ -11,8 +11,9 @@ import {
 } from "@/repositories/memory/in-memory-circulation.repository";
 import { DEFAULT_CITY_MAPS } from "@/repositories/memory/in-memory-dominio.repository";
 
+const replaceMock = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: replaceMock, push: vi.fn() }),
 }));
 
 describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra, Fallback Lista e /q/[code])", () => {
@@ -96,24 +97,83 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     expect(screen.getByText("Lapa")).toBeInTheDocument();
   });
 
-  it("apresenta /q/[code] com escolha clara e não bloqueante de localização opcional", () => {
-    render(
-      <QrInteractionClient
-        qrCode={PREVIEW_PUBLIC_ARTWORKS[0].qr_code}
-        artwork={PREVIEW_PUBLIC_ARTWORKS[0]}
-        geolocationTimeoutMs={10000}
-      />
-    );
+  it("apresenta /q/[code] com escolha clara e não bloqueante de localização opcional e navega para /obra/[slug] mesmo se GPS for recusado", async () => {
+    replaceMock.mockClear();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            operation_status: "counted",
+            artwork_slug: PREVIEW_PUBLIC_ARTWORKS[0].slug,
+            counted_for_general_influence: true,
+            counted_for_dominio: false,
+            rejection_reason: null,
+            location_scope: "general",
+            season_month: "2026-12",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
 
-    expect(
-      screen.getByRole("button", { name: /Compartilhar localização/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Continuar sem localização/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /Abrir página da obra diretamente/i })
-    ).toHaveAttribute("href", `/obra/${PREVIEW_PUBLIC_ARTWORKS[0].slug}`);
+    // Simula navegador onde usuário recusa permissão de GPS (code = 1)
+    const origGeo = navigator.geolocation;
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          _ok: PositionCallback,
+          err?: PositionErrorCallback
+        ) => {
+          err?.({ code: 1, message: "Permission denied" } as GeolocationPositionError);
+        },
+      },
+    });
+
+    try {
+      render(
+        <QrInteractionClient
+          qrCode={PREVIEW_PUBLIC_ARTWORKS[0].qr_code}
+          artwork={PREVIEW_PUBLIC_ARTWORKS[0]}
+          geolocationTimeoutMs={10000}
+        />
+      );
+
+      expect(
+        screen.getByRole("button", { name: /Compartilhar localização/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Continuar sem localização/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: /Abrir página da obra diretamente/i })
+      ).toHaveAttribute("href", `/obra/${PREVIEW_PUBLIC_ARTWORKS[0].slug}`);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /Compartilhar localização/i })
+      );
+
+      await waitFor(() => {
+        expect(replaceMock).toHaveBeenCalledWith(
+          `/obra/${PREVIEW_PUBLIC_ARTWORKS[0].slug}`
+        );
+      });
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/api/qr/${encodeURIComponent(PREVIEW_PUBLIC_ARTWORKS[0].qr_code)}/interaction`,
+        expect.objectContaining({
+          method: "POST",
+          cache: "no-store",
+          body: JSON.stringify({ mode: "without_location", reason: "denied" }),
+        })
+      );
+    } finally {
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: origGeo,
+      });
+      fetchSpy.mockRestore();
+    }
   });
 
   it("exibe cidades em cobertura municipal (location_scope = 'city', ex.: Guaíra/SP) no seletor da Camada 2 e em modo municipal sem SVG", () => {
@@ -239,8 +299,10 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     );
 
     expect(screen.getAllByText(/Dezembro de 2026/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Moral no Território")).toBeInTheDocument();
-    expect(screen.getByText("Moral Geral")).toBeInTheDocument();
+    expect(screen.getByText("Força Territorial")).toBeInTheDocument();
+    expect(screen.getByText("Influência Geral")).toBeInTheDocument();
+    expect(screen.getByText(/Influência geral não localizada/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Moral/i)).not.toBeInTheDocument();
     expect(screen.getByText("0 estados · 0 cidades · 0 bairros")).toBeInTheDocument();
     expect(screen.getByText(/Como funciona a pontuação/i)).toBeInTheDocument();
     expect(screen.getByText(/Cobertura detalhada ativa em SP/i)).toBeInTheDocument();

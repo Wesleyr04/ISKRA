@@ -98,7 +98,7 @@ function humanHeaders(ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS 
   return new Headers({ "user-agent": ua });
 }
 
-describe("ISKRA v4.4 — Fase 2: Testes Obrigatórios 1 a 30 (QR, GPS Opcional, DOMÍNIO, Concorrência e Segurança)", () => {
+describe("ISKRA v4.6 — Fase 2: Testes Obrigatórios 1 a 31 (QR, GPS Opcional, DOMÍNIO, Concorrência e Segurança)", () => {
   it("1, 2, 3, 4 e 5. Influência geral, força territorial GPS, recusa/imprecisão, não-persistência de coordenadas e sem atribuição por aproximação", async () => {
     const { dominioRepo, dominioService, publishArtwork } = await createPhase2Harness();
     const art = await publishArtwork({
@@ -511,7 +511,22 @@ describe("ISKRA v4.4 — Fase 2: Testes Obrigatórios 1 a 30 (QR, GPS Opcional, 
       }
     }
 
-    // 23 e 24: Todos têm 2 pontos em SP/sao-paulo. Alpha vence por ter 2 obras distintas; entre Beta e Gamma (timestamp idêntico), vence menor participant_id!
+    // 23 e 24: Todos têm 2 pontos em SP/sao-paulo.
+    // 2º critério: Alpha vence por ter 2 obras distintas;
+    // 3º critério: vamos adicionar Delta com 1 obra e 2 pontos atingidos ANTES (15:02Z < 15:05Z) -> Delta vence Beta e Gamma!
+    const d1 = await publishArtwork({ vulgo: "Delta", pin: "Delt4123", isNew: true, title: "D1" });
+    for (let k = 0; k < 2; k++) {
+      await dominioService.processQrInteraction({
+        qrCode: d1.qr_code,
+        method: "POST",
+        headers: humanHeaders(),
+        clientIp: `198.51.100.${90 + k}`,
+        visitorCookieValue: generateVisitorCookieValue(),
+        rawBody: { mode: "with_location", latitude: -23.55, longitude: -46.635, accuracy_meters: 20 },
+        now: new Date("2026-12-20T15:02:00Z"),
+      });
+    }
+
     const cityOverview = await dominioService.getDominioOverview({
       month: "2026-12",
       scope: "city",
@@ -519,16 +534,20 @@ describe("ISKRA v4.4 — Fase 2: Testes Obrigatórios 1 a 30 (QR, GPS Opcional, 
       city: "sao-paulo",
     });
 
-    expect(cityOverview.rankings).toHaveLength(3);
+    expect(cityOverview.rankings).toHaveLength(4);
     expect(cityOverview.rankings[0].vulgo).toBe("Alpha");
     expect(cityOverview.rankings[0].distinct_artworks).toBe(2);
     expect(cityOverview.rankings[0].capillarity).toBe(2);
-    expect(cityOverview.rankings[0].dominance_pct).toBeCloseTo(33.3, 1);
+    expect(cityOverview.rankings[0].dominance_pct).toBeCloseTo(25.0, 1);
 
+    // 3º critério (menor MAX(created_at)): Delta (15:02Z) fica em 2º lugar, acima de Beta e Gamma (15:05Z)
+    expect(cityOverview.rankings[1].vulgo).toBe("Delta");
+
+    // 4º critério (timestamp idêntico 15:05Z): vence menor participant_id entre Beta e Gamma
     const pBetaId = coreRepo.artworks.get(b1.artwork_id)!.participant_id;
     const pGammaId = coreRepo.artworks.get(c1.artwork_id)!.participant_id;
-    const expectedSecond = pBetaId.localeCompare(pGammaId) < 0 ? pBetaId : pGammaId;
-    expect(cityOverview.rankings[1].participant_id).toBe(expectedSecond);
+    const expectedThird = pBetaId.localeCompare(pGammaId) < 0 ? pBetaId : pGammaId;
+    expect(cityOverview.rankings[2].participant_id).toBe(expectedThird);
 
     // 30: Névoa de Guerra (/api/dominio/me) retorna apenas IDs públicos desbloqueados e NUNCA session_hash
     const passport = await dominioService.getVisitorPassport({
@@ -546,7 +565,65 @@ describe("ISKRA v4.4 — Fase 2: Testes Obrigatórios 1 a 30 (QR, GPS Opcional, 
     expect(dominioRepo.scans.some((s) => s.session_hash === visitorCookie)).toBe(false);
   });
 
-  it("26 e 27. Verifica proteção SQL/permissões reais da RPC register_qr_scan e schema PostGIS `extensions`", () => {
+  it("26 e 27. Proteção contra PIN brute force, rate limit no QR, permissões reais da RPC register_qr_scan e schema PostGIS `extensions`", async () => {
+    const { circulationService, dominioService, publishArtwork } = await createPhase2Harness();
+    const art = await publishArtwork({
+      vulgo: "Sentinela",
+      pin: "Sent9876",
+      isNew: true,
+      title: "Escudo",
+    });
+
+    // 26A: Brute force de PIN é bloqueado progressivamente com 429
+    const sampleImg = await createSampleImage();
+    let blockedStatus = 0;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await circulationService.authorizeUpload(
+          {
+            vulgo: "Sentinela",
+            pin: "Wrong999",
+            is_new_participant: false,
+            files: [
+              {
+                slot: "image",
+                position: 0,
+                mime_type: "image/jpeg",
+                size_bytes: sampleImg.length,
+              },
+            ],
+          },
+          "198.51.100.200"
+        );
+      } catch (err) {
+        if (err && typeof err === "object" && "status" in err) {
+          blockedStatus = Number((err as { status: number }).status);
+          if (blockedStatus === 429) break;
+        }
+      }
+    }
+    expect(blockedStatus).toBe(429);
+
+    // 26B: Rate limit em QR interaction bloqueia excesso da mesma rede sem pontuar
+    let rateLimitedResult = null;
+    for (let i = 0; i < 95; i++) {
+      const res = await dominioService.processQrInteraction({
+        qrCode: art.qr_code,
+        method: "POST",
+        headers: humanHeaders(),
+        clientIp: "198.51.100.250",
+        visitorCookieValue: generateVisitorCookieValue(),
+        rawBody: { mode: "without_location", reason: "not_requested" },
+      });
+      if (res.rejection_reason === "rate_limited") {
+        rateLimitedResult = res;
+        break;
+      }
+    }
+    expect(rateLimitedResult).not.toBeNull();
+    expect(rateLimitedResult?.counted_for_general_influence).toBe(false);
+
+    // 27: Permissões SQL reais (SECURITY DEFINER, search_path vazio, REVOKE PUBLIC/anon/authenticated, GRANT service_role)
     const migrationPath = path.resolve(
       import.meta.dirname,
       "../../../supabase/migrations/202612200003_iskra_v4_phase2_dominio_postgis.sql"
@@ -571,5 +648,10 @@ describe("ISKRA v4.4 — Fase 2: Testes Obrigatórios 1 a 30 (QR, GPS Opcional, 
     );
     expect(qrScansBlock.toLowerCase()).not.toContain("latitude");
     expect(qrScansBlock.toLowerCase()).not.toContain("longitude");
+
+    // Garante que /q/[code] usa page.tsx (fluxo 2 etapas) e não tem conflito com route.ts
+    const qDir = path.resolve(import.meta.dirname, "../../app/q/[code]");
+    expect(fs.existsSync(path.join(qDir, "page.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(qDir, "route.ts"))).toBe(false);
   });
 });

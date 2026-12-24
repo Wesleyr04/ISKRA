@@ -283,12 +283,12 @@ export function DominioClient({
             DOMÍNIO &amp; EXPANSÃO · {seasonLabelLong}
           </p>
           <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
-            Moral no território em tempo real
+            Força territorial em tempo real
           </h1>
           <p className="text-sm leading-relaxed text-[#8E8E93]">
-            Acompanhe quem tem mais moral em cada estado, cidade e bairro a
-            partir das leituras de QR Code com localização compartilhada.
-            Leituras sem GPS validado também somam na moral geral.
+            Acompanhe o DOMÍNIO em cada estado, cidade e bairro a partir das
+            leituras de QR Code com localização compartilhada. Leituras sem GPS
+            validado somam na influência geral, sem atribuição territorial.
           </p>
         </div>
 
@@ -373,32 +373,32 @@ export function DominioClient({
         </div>
       </header>
 
-      {/* Indicadores Oficiais (camada visual "Moral", mantendo contratos SQL/API) */}
+      {/* Indicadores Oficiais da v4.6 (DOMÍNIO, Influência Geral separada, EXPANSÃO e Meu Mapa) */}
       <section
-        aria-label="Métricas de moral, expansão e circulação"
+        aria-label="Métricas de influência, expansão e circulação"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1">
           <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-            Moral no Território
+            Força Territorial
           </p>
           <p className="font-serif text-3xl text-[#F5F5F7]">
             {overview.influence_summary.territorial_influence}
           </p>
           <p className="font-mono text-[11px] text-[#8E8E93]">
-            Leituras com GPS validado
+            Leituras com GPS validado · DOMÍNIO
           </p>
         </div>
 
         <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1">
           <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-            Moral Geral
+            Influência Geral
           </p>
           <p className="font-serif text-3xl text-[#F5F5F7]">
             {overview.influence_summary.total_general_influence}
           </p>
           <p className="font-mono text-[11px] text-[#8E8E93]">
-            Sem GPS validado:{" "}
+            Influência geral não localizada:{" "}
             <strong className="text-[#F5F5F7]">
               {overview.influence_summary.non_localized_general_influence}
             </strong>
@@ -595,7 +595,7 @@ export function DominioClient({
                         <strong className="text-[#F5F5F7]">
                           {entry.territorial_force}
                         </strong>{" "}
-                        moral municipal · {entry.dominance_pct}%
+                        força municipal · {entry.dominance_pct}%
                       </div>
                     </li>
                   ))}
@@ -759,16 +759,16 @@ export function DominioClient({
                   <ul className="space-y-1.5 text-xs leading-relaxed text-[#8E8E93]">
                     <li>
                       • Cada leitura válida de QR Code soma{" "}
-                      <strong className="text-[#F5F5F7]">+1</strong> em Moral
-                      Geral.
+                      <strong className="text-[#F5F5F7]">+1</strong> em
+                      Influência Geral.
                     </li>
                     <li>
                       • Ao compartilhar o GPS, soma também{" "}
-                      <strong className="text-[#F5F5F7]">+1</strong> em Moral no
-                      Território (bairro ou cidade).
+                      <strong className="text-[#F5F5F7]">+1</strong> em Força
+                      Territorial (DOMÍNIO do bairro, cidade ou estado).
                     </li>
                     <li>
-                      • Conta até 1 leitura por pessoa a cada 24h e no máximo 50
+                      • Conta até 1 leitura por sessão a cada 24h e no máximo 50
                       pontos/mês por obra.
                     </li>
                   </ul>
@@ -826,7 +826,7 @@ export function DominioClient({
 
                     <div className="shrink-0 text-right font-mono">
                       <p className="text-sm font-medium text-[#F5F5F7]">
-                        {entry.territorial_force} moral
+                        {entry.territorial_force} força
                       </p>
                       <p className="text-[10px] text-[#8E8E93]">
                         {entry.dominance_pct}%

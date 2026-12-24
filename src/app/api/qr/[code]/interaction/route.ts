@@ -86,11 +86,28 @@ export async function POST(
       if (err.retryAfterSeconds) {
         headers["Retry-After"] = String(err.retryAfterSeconds);
       }
+      if (err.status >= 500) {
+        console.error("[ISKRA:POST /api/qr/[code]/interaction]", {
+          code: err.code,
+          status: err.status,
+        });
+        return NextResponse.json(
+          {
+            error: "QR_INTERACTION_FAILED",
+            message: "Não foi possível registrar a interação do QR Code.",
+          },
+          { status: err.status, headers }
+        );
+      }
       return NextResponse.json(
         { error: err.code, message: err.message },
         { status: err.status, headers }
       );
     }
+
+    console.error("[ISKRA:POST /api/qr/[code]/interaction] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+    });
 
     return NextResponse.json(
       {
