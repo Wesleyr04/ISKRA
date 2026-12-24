@@ -224,16 +224,22 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
 
     // Ao selecionar áudio válido, exibe o arquivo selecionado e o campo Título do áudio
     const audioInput = screen.getByLabelText("Selecionar arquivo de áudio opcional");
-    const validAudio = new File(["fake-mp3"], "rua-noite.mp3", {
-      type: "audio/mpeg",
+    expect(audioInput).toHaveAttribute(
+      "accept",
+      "audio/*,.mp3,.wav,.ogg,.m4a"
+    );
+    expect(screen.getByText(/MP3, WAV, OGG ou M4A · até 50 MB/i)).toBeInTheDocument();
+
+    const validAudio = new File(["fake-wav"], "rua-noite.wav", {
+      type: "audio/wav",
     });
     fireEvent.change(audioInput, { target: { files: [validAudio] } });
-    expect(screen.getByText(/rua-noite\.mp3/i)).toBeInTheDocument();
+    expect(screen.getByText(/rua-noite\.wav/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/título do áudio/i)).toBeInTheDocument();
 
     // Ao remover o áudio, o campo Título do áudio volta a ficar oculto
     fireEvent.click(
-      screen.getByRole("button", { name: /remover áudio rua-noite\.mp3/i })
+      screen.getByRole("button", { name: /remover áudio rua-noite\.wav/i })
     );
     expect(
       screen.queryByLabelText(/título do áudio/i)

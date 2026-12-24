@@ -62,6 +62,22 @@ export async function DELETE(
       if (err.retryAfterSeconds) {
         headers["Retry-After"] = String(err.retryAfterSeconds);
       }
+      if (err.status >= 500) {
+        console.error("[ISKRA:DELETE /api/artworks/[id]]", {
+          code: err.code,
+          status: err.status,
+          message: err.message,
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "ARTWORK_DELETE_FAILED",
+            error: "Não foi possível remover a obra agora.",
+            message: "Não foi possível remover a obra agora.",
+          },
+          { status: err.status, headers }
+        );
+      }
       return NextResponse.json(
         {
           ok: false,
@@ -72,6 +88,11 @@ export async function DELETE(
         { status: err.status, headers }
       );
     }
+
+    console.error("[ISKRA:DELETE /api/artworks/[id]] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+      error_message: err instanceof Error ? err.message : String(err),
+    });
 
     return NextResponse.json(
       {

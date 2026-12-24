@@ -85,13 +85,22 @@ CREATE INDEX IF NOT EXISTS idx_artworks_participant_created_active
 --    - Preserva `SECURITY DEFINER`, `SET search_path = ''` e acesso exclusivo
 --      a `service_role`.
 -- -----------------------------------------------------------------------------
-DROP FUNCTION IF EXISTS public.create_artwork_with_participant(
-  boolean, uuid, text, text, text, text, uuid, text, text, text, text, text, text, text, text, jsonb, text
-);
-
-DROP FUNCTION IF EXISTS public.create_artwork_with_participant(
-  boolean, uuid, text, text, text, text, uuid, text, text, text, text, text, text, text, text, jsonb, text, text, jsonb, integer
-);
+-- Remove qualquer overload prévio de `public.create_artwork_with_participant`
+-- para eliminar ambiguidade no schema cache do PostgREST.
+DO $$
+DECLARE
+  v_sig text;
+BEGIN
+  FOR v_sig IN
+    SELECT oid::regprocedure::text
+    FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace
+      AND proname = 'create_artwork_with_participant'
+  LOOP
+    EXECUTE format('DROP FUNCTION IF EXISTS %s', v_sig);
+  END LOOP;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.create_artwork_with_participant(
   p_is_new_participant boolean,
@@ -314,3 +323,6 @@ GRANT EXECUTE ON FUNCTION public.create_artwork_with_participant(
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.artworks FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.artwork_images FROM PUBLIC, anon;
 REVOKE ALL ON TABLE public.participant_credentials FROM PUBLIC, anon, authenticated;
+
+-- Força recarregamento imediato do schema cache do PostgREST
+NOTIFY pgrst, 'reload schema';

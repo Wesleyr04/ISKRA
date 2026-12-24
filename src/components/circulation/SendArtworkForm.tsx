@@ -120,23 +120,37 @@ function validateSelectedImageFile(file: File): string | null {
 }
 
 function resolveDeclaredAudioMime(file: File): string | null {
-  const mime = file.type.toLowerCase();
-  if (ALLOWED_AUDIO_MIMES.has(mime)) return mime;
-
+  const mime = file.type.trim().toLowerCase().split(";")[0]?.trim() ?? "";
   const ext = getLowerExtension(file.name);
+  const extAllowed = (
+    V4_MEDIA_LIMITS.allowedAudioExtensions as readonly string[]
+  ).includes(ext);
+
+  if (mime === "application/octet-stream") {
+    return extAllowed ? "application/octet-stream" : null;
+  }
+
+  if (mime && ALLOWED_AUDIO_MIMES.has(mime)) {
+    return mime;
+  }
+
   if (ext === ".mp3") return "audio/mpeg";
+  if (ext === ".wav") return "audio/wav";
   if (ext === ".ogg") return "audio/ogg";
-  if (ext === ".m4a") return "audio/x-m4a";
+  if (ext === ".m4a") return "audio/mp4";
   return null;
 }
 
 function validateSelectedAudioFile(file: File): string | null {
   if (!resolveDeclaredAudioMime(file)) {
-    return `Formato de áudio não suportado em "${file.name}". Use MP3, OGG ou M4A.`;
+    return `Formato de áudio não suportado em "${file.name}". Use MP3, WAV, OGG ou M4A.`;
   }
 
   if (file.size > V4_MEDIA_LIMITS.maxAudioSizeBytes) {
-    return `O áudio "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite de 10 MB.`;
+    const maxMb = Math.round(
+      V4_MEDIA_LIMITS.maxAudioSizeBytes / (1024 * 1024)
+    );
+    return `O áudio "${file.name}" tem ${formatFileSizeMb(file.size)} MB e ultrapassa o limite máximo de ${maxMb} MB.`;
   }
 
   if (file.size === 0) {
@@ -1073,8 +1087,8 @@ export function SendArtworkForm({
               <span>Áudio opcional</span>
             </span>
             <p className="font-mono text-[11px] leading-relaxed text-[#8E8E93]">
-              MP3, OGG ou M4A · até 10 MB · faixa complementar para ouvir junto
-              à obra
+              MP3, WAV, OGG ou M4A · até 50 MB · faixa complementar para ouvir
+              junto à obra
             </p>
           </div>
 
@@ -1088,7 +1102,7 @@ export function SendArtworkForm({
             <input
               type="file"
               aria-label="Selecionar arquivo de áudio opcional"
-              accept="audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.ogg,.m4a"
+              accept="audio/*,.mp3,.wav,.ogg,.m4a"
               onChange={handleAudioSelected}
               className="sr-only"
             />

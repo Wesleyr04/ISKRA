@@ -71,15 +71,35 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     if (err instanceof CirculationServiceError) {
+      if (err.status >= 500) {
+        console.error("[ISKRA:GET /api/participants/check]", {
+          code: err.code,
+          status: err.status,
+          message: err.message,
+        });
+        return NextResponse.json(
+          {
+            error: "INTERNAL_ERROR",
+            message:
+              "Não foi possível verificar a disponibilidade do vulgo agora. Tente novamente em instantes.",
+          },
+          { status: err.status, headers: { "Cache-Control": "no-store" } }
+        );
+      }
       return NextResponse.json(
         { error: err.code, message: err.message },
         { status: err.status, headers: { "Cache-Control": "no-store" } }
       );
     }
+    console.error("[ISKRA:GET /api/participants/check] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+      error_message: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       {
         error: "INTERNAL_ERROR",
-        message: "Não foi possível verificar a disponibilidade do vulgo.",
+        message:
+          "Não foi possível verificar a disponibilidade do vulgo agora. Tente novamente em instantes.",
       },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );

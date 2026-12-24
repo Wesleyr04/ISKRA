@@ -34,6 +34,12 @@ const serverEnvSchema = publicEnvSchema.extend({
     .min(1)
     .max(500)
     .default(30),
+  MAX_AUDIO_FILE_SIZE_MB: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(50),
   ISKRA_SESSION_HMAC_SECRET: z.string().min(16).optional(),
   ISKRA_NETWORK_SALT_SECRET: z.string().min(16).optional(),
   ISKRA_GEOLOCATION_MAX_ACCURACY_METERS: z.coerce
@@ -112,6 +118,8 @@ export function getServerSupabaseEnv() {
       nonEmpty(process.env.MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY) ?? "5",
     MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY:
       nonEmpty(process.env.MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY) ?? "30",
+    MAX_AUDIO_FILE_SIZE_MB:
+      nonEmpty(process.env.MAX_AUDIO_FILE_SIZE_MB) ?? "50",
     ISKRA_SESSION_HMAC_SECRET: nonEmpty(process.env.ISKRA_SESSION_HMAC_SECRET),
     ISKRA_NETWORK_SALT_SECRET: nonEmpty(process.env.ISKRA_NETWORK_SALT_SECRET),
     ISKRA_GEOLOCATION_MAX_ACCURACY_METERS:
@@ -134,6 +142,8 @@ export function getServerSupabaseEnv() {
       maxForcePerArtworkPerMonth: 50,
       maxArtworksPerParticipantPerDay: 5,
       maxNewPinsPerParticipantPerDay: 30,
+      maxAudioFileSizeMb: 50,
+      maxAudioFileSizeBytes: 50 * 1024 * 1024,
       sessionHmacSecret: undefined,
       networkSaltSecret: undefined,
       geolocationMaxAccuracyMeters: 500,
@@ -152,6 +162,8 @@ export function getServerSupabaseEnv() {
       parsed.data.MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY,
     maxNewPinsPerParticipantPerDay:
       parsed.data.MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY,
+    maxAudioFileSizeMb: parsed.data.MAX_AUDIO_FILE_SIZE_MB,
+    maxAudioFileSizeBytes: parsed.data.MAX_AUDIO_FILE_SIZE_MB * 1024 * 1024,
     sessionHmacSecret: parsed.data.ISKRA_SESSION_HMAC_SECRET,
     networkSaltSecret: parsed.data.ISKRA_NETWORK_SALT_SECRET,
     geolocationMaxAccuracyMeters:

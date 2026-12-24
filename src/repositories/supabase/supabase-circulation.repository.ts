@@ -120,6 +120,155 @@ export class SupabaseCirculationStorage implements CirculationStorageAdapter {
     return Buffer.from(arrayBuf);
   }
 
+  async getObjectMetadata(
+    bucket: V4MediaBucket,
+    path: string
+  ): Promise<{ sizeBytes: number; contentType?: string }> {
+    const { data, error } = await this.client.storage.from(bucket).info(path);
+    if (!error && data && typeof data.size === "number") {
+      return {
+        sizeBytes: data.size,
+        contentType: data.contentType,
+      };
+    }
+
+    // Fallback seguro via URL assinada curta + HEAD (sem baixar o corpo do arquivo)
+    const { data: signed, error: signError } = await this.client.storage
+      .from(bucket)
+      .createSignedUrl(path, 60);
+    if (signError || !signed?.signedUrl) {
+      throw new Error(
+        `Metadados indisponíveis em ${bucket}/${path}: ${error?.message ?? signError?.message ?? "ausente"}`
+      );
+    }
+
+    const headRes = await fetch(signed.signedUrl, { method: "HEAD" });
+    if (!headRes.ok) {
+      throw new Error(
+        `Objeto ausente em ${bucket}/${path} (HTTP ${headRes.status}).`
+      );
+    }
+    const len = Number(headRes.headers.get("content-length") ?? "0");
+    return {
+      sizeBytes: Number.isFinite(len) ? len : 0,
+      contentType: headRes.headers.get("content-type") ?? undefined,
+    };
+  }
+
+  async downloadHeaderRange(
+    bucket: V4MediaBucket,
+    path: string,
+    maxBytes: number
+  ): Promise<Buffer> {
+    const clampedMax = Math.max(64, Math.min(maxBytes, 262144));
+    const { data: signed, error: signError } = await this.client.storage
+      .from(bucket)
+      .createSignedUrl(path, 60);
+    if (signError || !signed?.signedUrl) {
+      throw new Error(
+        `Falha ao gerar leitura parcial de ${bucket}/${path}: ${signError?.message ?? "erro"}`
+      );
+    }
+
+    const res = await fetch(signed.signedUrl, {
+      method: "GET",
+      headers: {
+        Range: `bytes=0-${clampedMax - 1}`,
+      },
+    });
+
+    if (!res.ok && res.status !== 206) {
+      throw new Error(
+        `Falha ao ler cabeçalho de ${bucket}/${path} (HTTP ${res.status}).`
+      );
+    }
+
+    // Se o servidor ignorou Range (HTTP 200) num objeto grande, lê apenas os primeiros `clampedMax` bytes do stream
+    if (res.body) {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let received = 0;
+      try {
+        while (received < clampedMax) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          const remaining = clampedMax - received;
+          const slice =
+            value.byteLength > remaining ? value.subarray(0, remaining) : value;
+          chunks.push(slice);
+          received += slice.byteLength;
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+      return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    }
+
+    const arrayBuf = await res.arrayBuffer();
+    return Buffer.from(arrayBuf).subarray(0, clampedMax);
+  }
+
+  async copyObject(params: {
+    readonly sourceBucket: V4MediaBucket;
+    readonly sourcePath: string;
+    readonly destinationBucket: ArtworkMediaBucket;
+    readonly destinationPath: string;
+    readonly contentType: string;
+  }): Promise<void> {
+    const cacheControl =
+      params.destinationBucket === "iskra-media-public"
+        ? "max-age=31536000"
+        : "no-cache";
+
+    // 1. Cópia 100% server-side no Supabase Storage com sobrescrita de Content-Type canônico (zero RAM de 50 MB)
+    const { error } = await this.client.storage
+      .from(params.sourceBucket)
+      .copy(params.sourcePath, params.destinationPath, {
+        destinationBucket: params.destinationBucket,
+        copyMetadata: false,
+        metadata: {
+          mimetype: params.contentType,
+          cacheControl,
+        },
+      });
+
+    if (!error) return;
+
+    // 2. Fallback por streaming controlado caso a instância Storage não suporte override de metadata no copy()
+    const { data: signed, error: signError } = await this.client.storage
+      .from(params.sourceBucket)
+      .createSignedUrl(params.sourcePath, 120);
+
+    if (signError || !signed?.signedUrl) {
+      throw new Error(
+        `Falha ao copiar objeto entre buckets (${params.sourceBucket} -> ${params.destinationBucket}): ${error.message}`
+      );
+    }
+
+    const res = await fetch(signed.signedUrl);
+    if (!res.ok || !res.body) {
+      throw new Error(
+        `Falha ao transmitir objeto de ${params.sourceBucket}/${params.sourcePath} (HTTP ${res.status}).`
+      );
+    }
+
+    const { error: uploadError } = await this.client.storage
+      .from(params.destinationBucket)
+      .upload(params.destinationPath, res.body, {
+        contentType: params.contentType,
+        upsert: true,
+        cacheControl:
+          params.destinationBucket === "iskra-media-public" ? "31536000" : "0",
+        duplex: "half",
+      });
+
+    if (uploadError) {
+      throw new Error(
+        `Falha no fallback de streaming para ${params.destinationBucket}/${params.destinationPath}: ${uploadError.message}`
+      );
+    }
+  }
+
   async uploadBuffer(
     bucket: V4MediaBucket,
     path: string,

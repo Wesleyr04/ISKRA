@@ -306,6 +306,16 @@ export class InMemoryCirculationStorage implements CirculationStorageAdapter {
   /** Hook opcional para testes simularem falha intermediária de Storage */
   failUploadOnPathPrefix?: string;
 
+  /**
+   * Hook opcional para testes simularem arquivos grandes (ex.: 25 MB ou 55 MB)
+   * nos metadados do Storage sem alocar buffers gigantes em RAM.
+   */
+  readonly virtualSizeOverrides = new Map<string, number>();
+
+  /** Contadores de telemetria para testes comprovarem leitura parcial (Range) e cópia server-side. */
+  headerRangeReads = 0;
+  serverSideCopies = 0;
+
   async createQuarantineSignedUpload(path: string): Promise<SignedUploadTarget> {
     const token = crypto.randomBytes(16).toString("hex");
     return {
@@ -321,6 +331,71 @@ export class InMemoryCirculationStorage implements CirculationStorageAdapter {
       throw new Error(`Arquivo ausente em ${bucket}/${path}`);
     }
     return entry.buffer;
+  }
+
+  async getObjectMetadata(
+    bucket: V4MediaBucket,
+    path: string
+  ): Promise<{ sizeBytes: number; contentType?: string }> {
+    const entry = this.buckets[bucket].get(path);
+    if (!entry) {
+      throw new Error(`Arquivo ausente em ${bucket}/${path}`);
+    }
+    const override = this.virtualSizeOverrides.get(`${bucket}:${path}`);
+    return {
+      sizeBytes: override ?? entry.buffer.byteLength,
+      contentType: entry.contentType,
+    };
+  }
+
+  async downloadHeaderRange(
+    bucket: V4MediaBucket,
+    path: string,
+    maxBytes: number
+  ): Promise<Buffer> {
+    const entry = this.buckets[bucket].get(path);
+    if (!entry) {
+      throw new Error(`Arquivo ausente em ${bucket}/${path}`);
+    }
+    this.headerRangeReads += 1;
+    return entry.buffer.subarray(0, Math.min(entry.buffer.byteLength, maxBytes));
+  }
+
+  async copyObject(params: {
+    readonly sourceBucket: V4MediaBucket;
+    readonly sourcePath: string;
+    readonly destinationBucket: ArtworkMediaBucket;
+    readonly destinationPath: string;
+    readonly contentType: string;
+  }): Promise<void> {
+    const entry = this.buckets[params.sourceBucket].get(params.sourcePath);
+    if (!entry) {
+      throw new Error(
+        `Arquivo ausente em ${params.sourceBucket}/${params.sourcePath}`
+      );
+    }
+    if (
+      this.failUploadOnPathPrefix &&
+      params.destinationPath.startsWith(this.failUploadOnPathPrefix)
+    ) {
+      throw new Error(
+        `Falha simulada de cópia em ${params.destinationBucket}/${params.destinationPath}`
+      );
+    }
+    this.serverSideCopies += 1;
+    this.buckets[params.destinationBucket].set(params.destinationPath, {
+      buffer: Buffer.from(entry.buffer),
+      contentType: params.contentType,
+    });
+    const virtualSize = this.virtualSizeOverrides.get(
+      `${params.sourceBucket}:${params.sourcePath}`
+    );
+    if (virtualSize !== undefined) {
+      this.virtualSizeOverrides.set(
+        `${params.destinationBucket}:${params.destinationPath}`,
+        virtualSize
+      );
+    }
   }
 
   async uploadBuffer(

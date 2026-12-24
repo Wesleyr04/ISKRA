@@ -54,6 +54,23 @@ export async function POST(request: Request) {
           { status: 429, headers }
         );
       }
+      if (err.status >= 500) {
+        console.error("[ISKRA:POST /api/uploads/authorize]", {
+          code: err.code,
+          status: err.status,
+          message: err.message,
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "UPLOAD_AUTHORIZE_FAILED",
+            error: "UPLOAD_AUTHORIZE_FAILED",
+            message:
+              "Não foi possível autorizar o envio agora. Tente novamente em instantes.",
+          },
+          { status: err.status, headers }
+        );
+      }
       return NextResponse.json(
         {
           ok: false,
@@ -66,12 +83,18 @@ export async function POST(request: Request) {
       );
     }
 
+    console.error("[ISKRA:POST /api/uploads/authorize] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+      error_message: err instanceof Error ? err.message : String(err),
+    });
+
     return NextResponse.json(
       {
         ok: false,
         code: "UPLOAD_AUTHORIZE_FAILED",
         error: "UPLOAD_AUTHORIZE_FAILED",
-        message: "Não foi possível autorizar o envio dos arquivos.",
+        message:
+          "Não foi possível autorizar o envio agora. Tente novamente em instantes.",
       },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );

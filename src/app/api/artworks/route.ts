@@ -124,6 +124,24 @@ export async function POST(request: Request) {
           { status: 429, headers }
         );
       }
+      // Nunca expor mensagens técnicas internas para erros 5xx
+      if (err.status >= 500) {
+        console.error("[ISKRA:POST /api/artworks]", {
+          code: err.code,
+          status: err.status,
+          message: err.message,
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "ARTWORK_CREATE_FAILED",
+            error: "ARTWORK_CREATE_FAILED",
+            message:
+              "Não foi possível concluir a publicação agora. Tente novamente em instantes.",
+          },
+          { status: err.status, headers }
+        );
+      }
       return NextResponse.json(
         {
           ok: false,
@@ -136,10 +154,18 @@ export async function POST(request: Request) {
       );
     }
 
+    console.error("[ISKRA:POST /api/artworks] unexpected", {
+      error_name: err instanceof Error ? err.name : "UnknownError",
+      error_message: err instanceof Error ? err.message : String(err),
+    });
+
     return NextResponse.json(
       {
+        ok: false,
+        code: "ARTWORK_CREATE_FAILED",
         error: "ARTWORK_CREATE_FAILED",
-        message: "Não foi possível processar e publicar a obra.",
+        message:
+          "Não foi possível concluir a publicação agora. Tente novamente em instantes.",
       },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );

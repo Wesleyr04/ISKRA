@@ -171,9 +171,30 @@ export interface SignedUploadTarget {
   readonly token: string;
 }
 
+export interface StoredObjectMetadata {
+  readonly sizeBytes: number;
+  readonly contentType?: string;
+}
+
 export interface CirculationStorageAdapter {
   createQuarantineSignedUpload(path: string): Promise<SignedUploadTarget>;
   downloadBuffer(bucket: V4MediaBucket, path: string): Promise<Buffer>;
+  getObjectMetadata(
+    bucket: V4MediaBucket,
+    path: string
+  ): Promise<StoredObjectMetadata>;
+  downloadHeaderRange(
+    bucket: V4MediaBucket,
+    path: string,
+    maxBytes: number
+  ): Promise<Buffer>;
+  copyObject(params: {
+    readonly sourceBucket: V4MediaBucket;
+    readonly sourcePath: string;
+    readonly destinationBucket: ArtworkMediaBucket;
+    readonly destinationPath: string;
+    readonly contentType: string;
+  }): Promise<void>;
   uploadBuffer(
     bucket: V4MediaBucket,
     path: string,

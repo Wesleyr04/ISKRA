@@ -441,13 +441,16 @@ describe("ISKRA v4.4 — Fase 1: Testes Obrigatórios (Identidade, PIN, Mídia, 
       })
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
 
-    // Áudio acima do limite de 10 MB e áudio válido MP3
-    const oversizedAudio = Buffer.alloc(10 * 1024 * 1024 + 16, 0x00);
+    // Áudio acima do limite de 50 MB (padrão) e áudio válido MP3
+    const validMp3 = makeValidMp3Buffer();
     expect(() =>
-      inspectAudioBuffer({ buffer: oversizedAudio, declaredMime: "audio/mpeg" })
+      inspectAudioBuffer({
+        buffer: validMp3,
+        declaredMime: "audio/mpeg",
+        maxSizeBytes: 32,
+      })
     ).toThrow(MediaInspectionError);
 
-    const validMp3 = makeValidMp3Buffer();
     const audioResult = inspectAudioBuffer({
       buffer: validMp3,
       declaredMime: "audio/mpeg",

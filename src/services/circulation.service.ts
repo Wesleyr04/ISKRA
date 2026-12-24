@@ -21,7 +21,7 @@ import type {
 } from "@/domain/types/circulation";
 import {
   inspectAndReprocessImage,
-  inspectAudioBuffer,
+  inspectAudioHeader,
   MediaInspectionError,
 } from "@/lib/circulation/media-inspector";
 import { computeDailyNetworkHash } from "@/lib/circulation/network-hash";
@@ -97,7 +97,27 @@ export interface CirculationServiceDeps {
   readonly networkSaltSecret: string;
   readonly autoPublish: boolean;
   readonly maxArtworksPerDay?: number;
+  readonly maxAudioSizeBytes?: number;
   readonly nowFn?: () => Date;
+}
+
+const GENERIC_PUBLICATION_ERROR_MESSAGE =
+  "Não foi possível concluir a publicação agora. Tente novamente em instantes." as const;
+
+const GENERIC_SERVICE_ERROR_MESSAGE =
+  "Não foi possível processar a solicitação agora. Tente novamente em instantes." as const;
+
+function logServerTechnicalError(context: string, err: unknown): void {
+  const name = err instanceof Error ? err.name : "UnknownError";
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  // Evita registrar eventuais valores sensíveis nos logs do servidor
+  const redactedMessage = rawMessage
+    .replace(/scrypt\$[^\s"'`]+/gi, "[REDACTED_HASH]")
+    .replace(/Bearer\s+[^\s"'`]+/gi, "Bearer [REDACTED]");
+  console.error(`[ISKRA:${context}]`, {
+    error_name: name,
+    error_message: redactedMessage,
+  });
 }
 
 export function createProductionCirculationService(options?: {
@@ -112,7 +132,7 @@ export function createProductionCirculationService(options?: {
     throw new CirculationServiceError(
       503,
       "MISSING_SECURITY_SECRET",
-      "Variável obrigatória ISKRA_NETWORK_SALT_SECRET não configurada no servidor."
+      "Configuração de segurança indisponível no servidor."
     );
   }
 
@@ -125,6 +145,7 @@ export function createProductionCirculationService(options?: {
     networkSaltSecret,
     autoPublish: env.artworkAutoPublish,
     maxArtworksPerDay: env.maxArtworksPerParticipantPerDay,
+    maxAudioSizeBytes: env.maxAudioFileSizeBytes,
   });
 }
 
@@ -136,6 +157,10 @@ export class CirculationService {
       this.deps.maxArtworksPerDay ??
       DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY
     );
+  }
+
+  private getMaxAudioSizeBytes(): number {
+    return this.deps.maxAudioSizeBytes ?? V4_MEDIA_LIMITS.maxAudioSizeBytes;
   }
 
   private getCurrentDayStartIso(): string {
@@ -336,6 +361,18 @@ export class CirculationService {
       }
     }
 
+    const maxAudioBytes = this.getMaxAudioSizeBytes();
+    for (const file of parsed.data.files) {
+      if (file.slot === "audio" && file.size_bytes > maxAudioBytes) {
+        const maxMb = Math.round(maxAudioBytes / (1024 * 1024));
+        throw new CirculationServiceError(
+          400,
+          "FILE_TOO_LARGE",
+          `O áudio excede o limite máximo permitido de ${maxMb} MB.`
+        );
+      }
+    }
+
     const sessionId = crypto.randomUUID();
     const declaredFiles: DeclaredUploadFileSpec[] = [];
     const signedTargets: Array<{
@@ -362,6 +399,7 @@ export class CirculationService {
         quarantine_path: target.path,
         mime_type: file.mime_type,
         size_bytes: file.size_bytes,
+        filename: file.filename,
       });
 
       signedTargets.push({
@@ -643,25 +681,36 @@ export class CirculationService {
         });
       }
 
-      // Vistoria opcional de áudio (MP3 / OGG / M4A até 10 MB)
+      // Vistoria opcional de áudio (MP3 / WAV / OGG / M4A até MAX_AUDIO_FILE_SIZE_MB, padrão 50 MB):
+      // Valida tamanho via metadados do Storage, lê apenas os primeiros 64 KB (Range) para magic bytes
+      // e promove server-side com Content-Type canônico (nunca application/octet-stream).
       let audioBucket: ArtworkMediaBucket | null = null;
       let audioPath: string | null = null;
       if (audioSpec) {
-        const rawAudio = await this.deps.storage.downloadBuffer(
+        const audioMeta = await this.deps.storage.getObjectMetadata(
           "iskra-media-quarantine",
           audioSpec.quarantine_path
         );
-        const inspectedAudio = inspectAudioBuffer({
-          buffer: rawAudio,
+        const audioHeader = await this.deps.storage.downloadHeaderRange(
+          "iskra-media-quarantine",
+          audioSpec.quarantine_path,
+          65536
+        );
+        const inspectedAudio = inspectAudioHeader({
+          headerBuffer: audioHeader,
+          totalSizeBytes: audioMeta.sizeBytes,
+          maxSizeBytes: this.getMaxAudioSizeBytes(),
           declaredMime: audioSpec.mime_type,
+          declaredFilename: audioSpec.filename,
         });
         const finalAudioPath = `artworks/${mediaBatchId}/audio.${inspectedAudio.extension}`;
-        await this.deps.storage.uploadBuffer(
-          targetBucket,
-          finalAudioPath,
-          inspectedAudio.buffer,
-          inspectedAudio.mimeType
-        );
+        await this.deps.storage.copyObject({
+          sourceBucket: "iskra-media-quarantine",
+          sourcePath: audioSpec.quarantine_path,
+          destinationBucket: targetBucket,
+          destinationPath: finalAudioPath,
+          contentType: inspectedAudio.mimeType,
+        });
         uploadedFinalPaths.push(finalAudioPath);
         audioBucket = targetBucket;
         audioPath = finalAudioPath;
@@ -790,12 +839,12 @@ export class CirculationService {
               : 409;
         throw new CirculationServiceError(status, err.code, err.message);
       }
+
+      logServerTechnicalError("finalizeArtworkSubmission", err);
       throw new CirculationServiceError(
         500,
         "SUBMISSION_FAILED",
-        err instanceof Error
-          ? err.message
-          : "Falha inesperada ao processar o envio da obra."
+        GENERIC_PUBLICATION_ERROR_MESSAGE
       );
     }
   }
@@ -986,24 +1035,23 @@ export class CirculationService {
           throw new CirculationServiceError(
             409,
             "PRIVATE_AUDIO_MISSING",
-            `Arquivo de áudio privado ausente: ${artwork.audio_path}`
+            "Arquivo de áudio privado ausente para promoção."
           );
         }
-        const audioBuf = await this.deps.storage.downloadBuffer(
-          "iskra-media-private",
-          artwork.audio_path
-        );
-        const audioMime = artwork.audio_path.endsWith(".ogg")
-          ? "audio/ogg"
-          : artwork.audio_path.endsWith(".m4a")
-            ? "audio/mp4"
-            : "audio/mpeg";
-        await this.deps.storage.uploadBuffer(
-          "iskra-media-public",
-          artwork.audio_path,
-          audioBuf,
-          audioMime
-        );
+        const audioMime = artwork.audio_path.endsWith(".wav")
+          ? "audio/wav"
+          : artwork.audio_path.endsWith(".ogg")
+            ? "audio/ogg"
+            : artwork.audio_path.endsWith(".m4a")
+              ? "audio/mp4"
+              : "audio/mpeg";
+        await this.deps.storage.copyObject({
+          sourceBucket: "iskra-media-private",
+          sourcePath: artwork.audio_path,
+          destinationBucket: "iskra-media-public",
+          destinationPath: artwork.audio_path,
+          contentType: audioMime,
+        });
         copiedPublicPaths.push(artwork.audio_path);
 
         const audioDstExists = await this.deps.storage.exists(
@@ -1068,10 +1116,11 @@ export class CirculationService {
           .catch(() => {});
       }
       if (err instanceof CirculationServiceError) throw err;
+      logServerTechnicalError("promoteArtworkMedia", err);
       throw new CirculationServiceError(
         500,
         "PROMOTION_FAILED",
-        err instanceof Error ? err.message : "Falha na promoção de mídia."
+        GENERIC_SERVICE_ERROR_MESSAGE
       );
     }
   }

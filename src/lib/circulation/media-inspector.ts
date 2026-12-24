@@ -1,7 +1,10 @@
 import "server-only";
 import crypto from "node:crypto";
 import sharp, { type Metadata } from "sharp";
-import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
+import {
+  hasAllowedAudioExtension,
+  V4_MEDIA_LIMITS,
+} from "@/domain/schemas/circulation.schema";
 
 export class MediaInspectionError extends Error {
   readonly code:
@@ -34,11 +37,22 @@ export interface ReprocessedImageResult {
   readonly fileHash: string;
 }
 
-export interface InspectedAudioResult {
-  readonly buffer: Buffer;
-  readonly mimeType: "audio/mpeg" | "audio/ogg" | "audio/mp4";
-  readonly extension: "mp3" | "ogg" | "m4a";
+export type CanonicalAudioMime =
+  | "audio/mpeg"
+  | "audio/wav"
+  | "audio/ogg"
+  | "audio/mp4";
+
+export type CanonicalAudioExtension = "mp3" | "wav" | "ogg" | "m4a";
+
+export interface InspectedAudioHeaderResult {
+  readonly mimeType: CanonicalAudioMime;
+  readonly extension: CanonicalAudioExtension;
   readonly sizeBytes: number;
+}
+
+export interface InspectedAudioResult extends InspectedAudioHeaderResult {
+  readonly buffer: Buffer;
 }
 
 const DANGEROUS_TEXT_PREFIXES = [
@@ -105,28 +119,76 @@ export function detectImageMagicBytes(buffer: Buffer): DetectedImageMagic | null
 }
 
 export type DetectedAudioMagic = {
-  readonly mimeType: "audio/mpeg" | "audio/ogg" | "audio/mp4";
-  readonly extension: "mp3" | "ogg" | "m4a";
+  readonly mimeType: CanonicalAudioMime;
+  readonly extension: CanonicalAudioExtension;
 };
+
+const VALID_RIFF_WAVE_SUBCHUNKS = new Set([
+  "fmt ",
+  "JUNK",
+  "LIST",
+  "bext",
+  "fact",
+  "data",
+  "iXML",
+  "PAD ",
+  "FLLR",
+  "cue ",
+  "smpl",
+  "PEAK",
+]);
+
+function isValidRiffWaveHeader(buffer: Buffer): boolean {
+  if (buffer.length < 20) return false;
+  if (buffer.subarray(0, 4).toString("ascii") !== "RIFF") return false;
+  if (buffer.subarray(8, 12).toString("ascii") !== "WAVE") return false;
+
+  const riffChunkSize = buffer.readUInt32LE(4);
+  // Cabeçalho WAVE mínimo: 4 bytes ("WAVE") + 8 bytes (subchunk id+size)
+  if (riffChunkSize < 12) return false;
+
+  const firstSubchunkId = buffer.subarray(12, 16).toString("ascii");
+  if (VALID_RIFF_WAVE_SUBCHUNKS.has(firstSubchunkId)) {
+    return true;
+  }
+
+  // Aceita outros subchunks RIFF com 4 bytes ASCII imprimíveis e tamanho estrutural plausível
+  return /^[\x20-\x7e]{4}$/.test(firstSubchunkId);
+}
 
 export function detectAudioMagicBytes(buffer: Buffer): DetectedAudioMagic | null {
   if (buffer.length < 12) return null;
+
+  // WAV: RIFF + tamanho válido + WAVE + subchunk RIFF válido
+  if (isValidRiffWaveHeader(buffer)) {
+    return { mimeType: "audio/wav", extension: "wav" };
+  }
 
   // OGG: "OggS"
   if (buffer.subarray(0, 4).toString("ascii") === "OggS") {
     return { mimeType: "audio/ogg", extension: "ogg" };
   }
 
-  // MP3 com tag ID3v2 ("ID3")
-  if (buffer.subarray(0, 3).toString("ascii") === "ID3") {
+  // MP3 com tag ID3v2 ("ID3" + major version <= 4 + flags/synchsafe válidos)
+  if (
+    buffer.subarray(0, 3).toString("ascii") === "ID3" &&
+    buffer[3] <= 4 &&
+    buffer[4] !== 0xff
+  ) {
     return { mimeType: "audio/mpeg", extension: "mp3" };
   }
 
-  // MP3 frame sync sem ID3 (0xFF seguido de 0xE0..0xFF com layer válido)
+  // MP3 frame sync sem ID3:
+  // - 11 bits de sync (0xFF + top 3 bits 111)
+  // - versão MPEG != 01 (reservado)
+  // - layer != 00 (reservado)
+  // - bitrate index != 1111 (inválido)
   if (
     buffer[0] === 0xff &&
     (buffer[1] & 0xe0) === 0xe0 &&
-    (buffer[1] & 0x06) !== 0x00
+    (buffer[1] & 0x18) !== 0x08 &&
+    (buffer[1] & 0x06) !== 0x00 &&
+    (buffer[2] & 0xf0) !== 0xf0
   ) {
     return { mimeType: "audio/mpeg", extension: "mp3" };
   }
@@ -134,12 +196,58 @@ export function detectAudioMagicBytes(buffer: Buffer): DetectedAudioMagic | null
   // M4A / MP4 ISO Base Media: bytes 4..7 == "ftyp"
   if (buffer.subarray(4, 8).toString("ascii") === "ftyp") {
     const majorBrand = buffer.subarray(8, 12).toString("ascii");
-    if (["M4A ", "M4B ", "mp42", "isom", "iso2", "qt  "].includes(majorBrand)) {
+    if (
+      ["M4A ", "M4B ", "mp42", "mp41", "isom", "iso2", "qt  "].includes(
+        majorBrand
+      )
+    ) {
       return { mimeType: "audio/mp4", extension: "m4a" };
     }
   }
 
   return null;
+}
+
+const AUDIO_MIME_TO_CANONICAL: Record<string, CanonicalAudioMime> = {
+  "audio/mpeg": "audio/mpeg",
+  "audio/mp3": "audio/mpeg",
+  "audio/wav": "audio/wav",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+  "audio/ogg": "audio/ogg",
+  "application/ogg": "audio/ogg",
+  "audio/mp4": "audio/mp4",
+  "audio/x-m4a": "audio/mp4",
+  "audio/aac": "audio/mp4",
+};
+
+const AUDIO_EXT_TO_CANONICAL: Record<string, CanonicalAudioMime> = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+};
+
+export function normalizeDeclaredAudioMime(
+  declaredMime: string | undefined
+): CanonicalAudioMime | "application/octet-stream" | null {
+  if (!declaredMime) return null;
+  const cleaned = declaredMime.trim().toLowerCase().split(";")[0]?.trim() ?? "";
+  if (cleaned === "application/octet-stream") {
+    return "application/octet-stream";
+  }
+  return AUDIO_MIME_TO_CANONICAL[cleaned] ?? null;
+}
+
+function getCanonicalMimeFromFilename(
+  filename: string | undefined
+): CanonicalAudioMime | null {
+  if (!filename) return null;
+  const trimmed = filename.trim().toLowerCase();
+  const dotIdx = trimmed.lastIndexOf(".");
+  if (dotIdx < 0) return null;
+  return AUDIO_EXT_TO_CANONICAL[trimmed.slice(dotIdx)] ?? null;
 }
 
 /**
@@ -289,50 +397,105 @@ export async function inspectAndReprocessImage(input: {
 }
 
 /**
- * Vistoria técnica de arquivo de áudio opcional (MP3, OGG, M4A até 10 MB — Seção 2.5).
+ * Vistoria técnica de arquivo de áudio usando apenas o cabeçalho parcial (ex.: 64 KB)
+ * e o tamanho total verificado no Storage — evita alocar até 50 MB em RAM na Vercel.
  */
-export function inspectAudioBuffer(input: {
-  buffer: Buffer;
+export function inspectAudioHeader(input: {
+  headerBuffer: Buffer;
+  totalSizeBytes: number;
+  maxSizeBytes?: number;
   declaredMime?: string;
-}): InspectedAudioResult {
-  const { buffer, declaredMime } = input;
+  declaredFilename?: string;
+}): InspectedAudioHeaderResult {
+  const {
+    headerBuffer,
+    totalSizeBytes,
+    maxSizeBytes = V4_MEDIA_LIMITS.maxAudioSizeBytes,
+    declaredMime,
+    declaredFilename,
+  } = input;
 
-  if (!buffer || buffer.length === 0) {
+  if (!headerBuffer || headerBuffer.length === 0 || totalSizeBytes <= 0) {
     throw new MediaInspectionError("EMPTY_FILE", "Arquivo de áudio vazio.");
   }
 
-  if (buffer.length > V4_MEDIA_LIMITS.maxAudioSizeBytes) {
+  if (totalSizeBytes > maxSizeBytes) {
+    const maxMb = Math.round(maxSizeBytes / (1024 * 1024));
     throw new MediaInspectionError(
       "FILE_TOO_LARGE",
-      "O áudio excede o limite máximo permitido de 10 MB."
+      `O áudio excede o limite máximo permitido de ${maxMb} MB.`
     );
   }
 
-  assertNoMarkupPayload(buffer);
+  assertNoMarkupPayload(headerBuffer);
 
-  const detected = detectAudioMagicBytes(buffer);
+  const detected = detectAudioMagicBytes(headerBuffer);
   if (!detected) {
     throw new MediaInspectionError(
       "INVALID_MAGIC_BYTES",
-      "Assinatura binária de áudio inválida. Envie apenas MP3, OGG ou M4A."
+      "Assinatura binária de áudio inválida. Envie apenas MP3, WAV, OGG ou M4A."
     );
   }
 
   if (declaredMime) {
-    const normalizedDeclared =
-      declaredMime === "audio/x-m4a" ? "audio/mp4" : declaredMime;
-    if (normalizedDeclared !== detected.mimeType) {
+    const normalizedDeclared = normalizeDeclaredAudioMime(declaredMime);
+    if (!normalizedDeclared) {
       throw new MediaInspectionError(
         "MIME_MISMATCH",
-        `Tipo MIME de áudio declarado (${declaredMime}) incompatível com a assinatura real (${detected.mimeType}).`
+        "Tipo de arquivo de áudio não suportado. Envie apenas MP3, WAV, OGG ou M4A."
+      );
+    }
+
+    if (normalizedDeclared === "application/octet-stream") {
+      if (!hasAllowedAudioExtension(declaredFilename)) {
+        throw new MediaInspectionError(
+          "MIME_MISMATCH",
+          "Arquivo de áudio genérico exige extensão permitida (.mp3, .wav, .ogg ou .m4a)."
+        );
+      }
+      const extCanonical = getCanonicalMimeFromFilename(declaredFilename);
+      if (extCanonical && extCanonical !== detected.mimeType) {
+        throw new MediaInspectionError(
+          "MIME_MISMATCH",
+          "A extensão informada não corresponde ao conteúdo real do arquivo de áudio."
+        );
+      }
+    } else if (normalizedDeclared !== detected.mimeType) {
+      throw new MediaInspectionError(
+        "MIME_MISMATCH",
+        "Tipo MIME de áudio incompatível com a assinatura real do arquivo."
       );
     }
   }
 
   return {
-    buffer,
     mimeType: detected.mimeType,
     extension: detected.extension,
-    sizeBytes: buffer.byteLength,
+    sizeBytes: totalSizeBytes,
+  };
+}
+
+/**
+ * Vistoria técnica de buffer completo de áudio opcional (MP3, WAV, OGG, M4A até 50 MB — Seção 2.5).
+ */
+export function inspectAudioBuffer(input: {
+  buffer: Buffer;
+  declaredMime?: string;
+  declaredFilename?: string;
+  maxSizeBytes?: number;
+}): InspectedAudioResult {
+  const headerResult = inspectAudioHeader({
+    headerBuffer: input.buffer.subarray(0, Math.min(input.buffer.length, 65536)),
+    totalSizeBytes: input.buffer.byteLength,
+    maxSizeBytes: input.maxSizeBytes,
+    declaredMime: input.declaredMime,
+    declaredFilename: input.declaredFilename,
+  });
+
+  return {
+    buffer: input.buffer,
+    mimeType: headerResult.mimeType,
+    extension: headerResult.extension,
+    sizeBytes: headerResult.sizeBytes,
   };
 }

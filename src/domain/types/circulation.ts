@@ -120,6 +120,7 @@ export interface DeclaredUploadFileSpec {
   readonly quarantine_path: string;
   readonly mime_type: string;
   readonly size_bytes: number;
+  readonly filename?: string;
 }
 
 export interface UploadSessionRecord {

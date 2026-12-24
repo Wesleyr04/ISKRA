@@ -26,15 +26,42 @@ export const V4_MEDIA_LIMITS = {
   /** Teto total de pixels de entrada (100 MP) contra decompression bombs sem falso positivo em celulares modernos. */
   maxInputImagePixels: 100_000_000,
   allowedImageMimeTypes: ["image/jpeg", "image/png", "image/webp"] as const,
-  maxAudioSizeBytes: 10 * 1024 * 1024, // 10 MB (Seção 2.5)
-  allowedAudioMimeTypes: [
+  defaultMaxAudioSizeMb: 50,
+  maxAudioSizeBytes: 50 * 1024 * 1024, // 50 MB (Seção 2.5 v4.6)
+  allowedAudioExtensions: [".mp3", ".wav", ".ogg", ".m4a"] as const,
+  canonicalAudioMimeTypes: [
     "audio/mpeg",
+    "audio/wav",
     "audio/ogg",
     "audio/mp4",
+  ] as const,
+  allowedAudioMimeTypes: [
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/vnd.wave",
+    "audio/ogg",
+    "application/ogg",
+    "audio/mp4",
     "audio/x-m4a",
+    "audio/aac",
+    "application/octet-stream",
   ] as const,
   uploadSessionTtlSeconds: 15 * 60, // 15 minutos
 } as const;
+
+export function hasAllowedAudioExtension(filename: string | undefined): boolean {
+  if (!filename) return false;
+  const trimmed = filename.trim().toLowerCase();
+  const dotIdx = trimmed.lastIndexOf(".");
+  if (dotIdx < 0) return false;
+  const ext = trimmed.slice(dotIdx);
+  return (V4_MEDIA_LIMITS.allowedAudioExtensions as readonly string[]).includes(
+    ext
+  );
+}
 
 export const vulgoInputSchema = z
   .string()
@@ -75,20 +102,34 @@ export const uploadAuthorizeFileSchema = z.discriminatedUnion("slot", [
       .max(V4_MEDIA_LIMITS.maxImageSizeBytes),
     filename: z.string().trim().min(1).max(180).optional(),
   }),
-  z.object({
-    slot: z.literal("audio"),
-    mime_type: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .pipe(z.enum(V4_MEDIA_LIMITS.allowedAudioMimeTypes)),
-    size_bytes: z
-      .number()
-      .int()
-      .min(1)
-      .max(V4_MEDIA_LIMITS.maxAudioSizeBytes),
-    filename: z.string().trim().min(1).max(180).optional(),
-  }),
+  z
+    .object({
+      slot: z.literal("audio"),
+      mime_type: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.enum(V4_MEDIA_LIMITS.allowedAudioMimeTypes)),
+      size_bytes: z
+        .number()
+        .int()
+        .min(1)
+        .max(V4_MEDIA_LIMITS.maxAudioSizeBytes),
+      filename: z.string().trim().min(1).max(180).optional(),
+    })
+    .superRefine((file, ctx) => {
+      if (
+        file.mime_type === "application/octet-stream" &&
+        !hasAllowedAudioExtension(file.filename)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["filename"],
+          message:
+            "Arquivos com tipo genérico exigem extensão permitida (.mp3, .wav, .ogg ou .m4a).",
+        });
+      }
+    }),
 ]);
 
 export const uploadAuthorizeRequestSchema = z
