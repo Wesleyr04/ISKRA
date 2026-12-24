@@ -4,11 +4,18 @@ import * as React from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import type {
+  ArtworkPinPlacement,
+  ArtworkPinsStateDTO,
+} from "@/domain/types/moral";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
+import { ArtworkPinOverlay } from "@/components/moral/ArtworkPinOverlay";
+import { ArtworkPinsPanel } from "@/components/moral/ArtworkPinsPanel";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
+  initialPinsState?: ArtworkPinsStateDTO;
 }
 
 const TECHNICAL_SHEET_LABELS: ReadonlyArray<{
@@ -35,8 +42,35 @@ function formatPriceBRL(cents: number | null): string {
  * Visualização pública da obra (`/obra/[slug]` — Seção 5.1).
  * REGRA ABSOLUTA: esta página jamais gera pontuação para o DOMÍNIO.
  */
-export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
+export function ArtworkDetailView({
+  artwork,
+  initialPinsState,
+}: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [pinsState, setPinsState] = React.useState<ArtworkPinsStateDTO>(
+    initialPinsState ?? {
+      artwork_id: artwork.id,
+      hype: 0,
+      viewer_authenticated: false,
+      viewer_vulgo: null,
+      viewer_is_author: false,
+      viewer_has_unlocked: false,
+      viewer_has_active_pin: false,
+      viewer_active_pin_id: null,
+      pins: [],
+    }
+  );
+  const [showPinsLayer, setShowPinsLayer] = React.useState(true);
+  const [isComposingPin, setIsComposingPin] = React.useState(false);
+  const [draftPlacement, setDraftPlacement] =
+    React.useState<ArtworkPinPlacement>({
+      x: 0.5,
+      y: 0.5,
+      scale: 1,
+      rotation: -4,
+      style: "stamp",
+      note: null,
+    });
 
   const activeImage = artwork.images[activeIndex] ?? artwork.images[0];
   const safeVulgoSlug = resolveSafeVulgoSlug(
@@ -63,16 +97,31 @@ export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-        {/* Galeria de 1 a 3 imagens (fidelidade cromática preservada, zero filtros sobre a obra) */}
+        {/* Galeria de 1 a 3 imagens (fidelidade cromática preservada, alfinetes em camada independente) */}
         <div className="space-y-4">
           {activeImage ? (
-            <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-black">
+            <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeImage.url}
                 alt={`${artwork.title} — imagem ${activeImage.position + 1}`}
                 className="mx-auto max-h-[76vh] w-full object-contain"
               />
+              {activeIndex === 0 ? (
+                <ArtworkPinOverlay
+                  pins={
+                    pinsState.viewer_has_unlocked && showPinsLayer
+                      ? pinsState.pins
+                      : []
+                  }
+                  draftPlacement={isComposingPin ? draftPlacement : null}
+                  draftVulgo={pinsState.viewer_vulgo ?? "Seu alfinete"}
+                  pickingPosition={isComposingPin}
+                  onPickPosition={({ x, y }) =>
+                    setDraftPlacement((prev) => ({ ...prev, x, y }))
+                  }
+                />
+              ) : null}
             </div>
           ) : null}
 
@@ -202,6 +251,25 @@ export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
               title={artwork.audio.title}
             />
           ) : null}
+
+          <ArtworkPinsPanel
+            artworkId={artwork.id}
+            state={pinsState}
+            showPinsLayer={showPinsLayer}
+            onTogglePinsLayer={() => setShowPinsLayer((prev) => !prev)}
+            isComposing={isComposingPin}
+            draftPlacement={draftPlacement}
+            onOpenComposer={() => {
+              setActiveIndex(0);
+              setIsComposingPin(true);
+            }}
+            onCloseComposer={() => setIsComposingPin(false)}
+            onChangeDraft={setDraftPlacement}
+            onStateUpdated={(next) => {
+              setPinsState(next);
+              setShowPinsLayer(true);
+            }}
+          />
 
           {/* Dimensão comercial complementar: exibida SOMENTE quando print_available === true (Seção 10) */}
           {artwork.print?.available ? (

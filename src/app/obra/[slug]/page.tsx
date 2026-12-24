@@ -1,10 +1,14 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SiteShell } from "@/components/layout";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
+import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
+import { ISKRA_PARTICIPANT_COOKIE_NAME } from "@/lib/moral/participant-session";
 import { getPublicArtworkBySlug } from "@/services/circulation.service";
+import { createProductionMoralService } from "@/services/moral.service";
 
 export const metadata: Metadata = {
   title: "Obra",
@@ -17,14 +21,33 @@ async function ArtworkPageContent({
   paramsPromise: Promise<{ slug: string }>;
 }) {
   await connection();
-  const { slug } = await paramsPromise;
+  const [{ slug }, cookieStore] = await Promise.all([paramsPromise, cookies()]);
   const { artwork } = await getPublicArtworkBySlug(slug);
 
   if (!artwork) {
     notFound();
   }
 
-  return <ArtworkDetailView artwork={artwork} />;
+  let initialPinsState: ArtworkPinsStateDTO | undefined;
+  try {
+    const moralService = createProductionMoralService();
+    if (moralService) {
+      const token = cookieStore.get(ISKRA_PARTICIPANT_COOKIE_NAME)?.value ?? null;
+      initialPinsState = await moralService.getArtworkPinsState({
+        artworkIdentifier: artwork.id,
+        sessionCookieToken: token,
+      });
+    }
+  } catch {
+    initialPinsState = undefined;
+  }
+
+  return (
+    <ArtworkDetailView
+      artwork={artwork}
+      initialPinsState={initialPinsState}
+    />
+  );
 }
 
 /**

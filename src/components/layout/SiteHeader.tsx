@@ -16,6 +16,7 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/obras", label: "Obras" },
   { href: "/prints", label: "Prints" },
   { href: "/dominio", label: "Domínio" },
+  { href: "/colecao", label: "Coleção" },
 ] as const;
 
 const MOBILE_NAV_ITEMS = [

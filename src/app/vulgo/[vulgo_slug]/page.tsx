@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowRight, MapPin } from "lucide-react";
 import { SiteShell } from "@/components/layout";
+import { getPublicParticipantMoralSafe } from "@/services/moral.service";
 import { getPublicVulgoProfile } from "@/services/vulgo.service";
 
 interface VulgoPageProps {
@@ -51,7 +52,10 @@ async function VulgoProfileContent({
 }) {
   await connection();
   const { vulgo_slug } = await paramsPromise;
-  const { profile } = await getPublicVulgoProfile(vulgo_slug);
+  const [{ profile }, moralData] = await Promise.all([
+    getPublicVulgoProfile(vulgo_slug),
+    getPublicParticipantMoralSafe(vulgo_slug),
+  ]);
 
   if (!profile) {
     notFound();
@@ -86,14 +90,24 @@ async function VulgoProfileContent({
           {profile.vulgo}
         </h1>
 
-        {/* Linha de contadores reais no topo (tabular-nums) */}
-        <p
-          data-testid="vulgo-counters"
-          className="font-mono text-xs tracking-[0.06em] text-[#f4f1ea]/75 tabular-nums sm:text-sm"
-        >
-          {formatArtworksCount(profile.artworksCount)} ·{" "}
-          {formatDominatedCount(profile.dominatedNeighborhoodsCount)}
-        </p>
+        {/* Linha de contadores reais no topo + Moral consolidada (Seção 8.8: sem pilares nem fórmula) */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p
+            data-testid="vulgo-counters"
+            className="font-mono text-xs tracking-[0.06em] text-[#f4f1ea]/75 tabular-nums sm:text-sm"
+          >
+            {formatArtworksCount(profile.artworksCount)} ·{" "}
+            {formatDominatedCount(profile.dominatedNeighborhoodsCount)}
+          </p>
+          {moralData ? (
+            <span
+              data-testid="vulgo-moral-badge"
+              className="inline-flex items-center rounded-sm border border-[#D0BD65]/40 bg-[#D0BD65]/10 px-2.5 py-0.5 font-mono text-xs font-medium tracking-[0.08em] text-[#D0BD65] tabular-nums"
+            >
+              Moral {moralData.moral}
+            </span>
+          ) : null}
+        </div>
 
         {/* Bairros atualmente dominados no ciclo mensal */}
         {profile.dominatedNeighborhoods.length > 0 ? (
