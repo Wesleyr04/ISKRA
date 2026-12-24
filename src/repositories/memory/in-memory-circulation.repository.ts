@@ -15,8 +15,8 @@ import type {
   V4MediaBucket,
 } from "@/domain/types/circulation";
 import {
-  ARTIST_ARTWORK_LIMIT_MESSAGE,
-  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  buildDailyArtworkLimitMessage,
+  DUPLICATE_IMAGE_HASH_MESSAGE,
 } from "@/domain/schemas/circulation.schema";
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import type {
@@ -29,6 +29,17 @@ import type {
   SignedUploadTarget,
 } from "@/repositories/contracts/circulation.repository";
 import { RepositoryConflictError } from "@/repositories/supabase/supabase-circulation.repository";
+
+function computeSaoPauloDayStartIso(now: Date): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const brtDate = formatter.format(now);
+  return new Date(`${brtDate}T00:00:00-03:00`).toISOString();
+}
 
 export const SEED_NEIGHBORHOODS: readonly Neighborhood[] = [
   {
@@ -357,6 +368,9 @@ export class InMemoryCirculationRepository implements CirculationRepository {
   /** Hook opcional para testes simularem falha de banco após criação do participante (prova rollback!) */
   failArtworkInsertOnce = false;
 
+  /** Relógio injetável para testes determinísticos de janela diária (America/Sao_Paulo). */
+  nowFn: () => Date = () => new Date();
+
   constructor(
     private readonly storage: CirculationStorageAdapter,
     private readonly siteUrl = "http://localhost:3000"
@@ -541,7 +555,9 @@ export class InMemoryCirculationRepository implements CirculationRepository {
         throw new Error("Obra exige entre 1 e 3 imagens.");
       }
 
-      const nowIso = new Date().toISOString();
+      const nowDate = this.nowFn();
+      const nowIso = nowDate.toISOString();
+      const dayStartIso = computeSaoPauloDayStartIso(nowDate);
       let participantId: string;
 
       if (params.isNewParticipant) {
@@ -580,20 +596,40 @@ export class InMemoryCirculationRepository implements CirculationRepository {
         if (existing.status !== "active") throw new Error("PARTICIPANT_RESTRICTED");
         participantId = existing.id;
 
-        let visibleCount = 0;
-        for (const art of this.artworks.values()) {
-          if (
-            art.participant_id === participantId &&
-            (art.status === "published" || art.status === "pending")
-          ) {
-            visibleCount += 1;
-          }
-        }
-        if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+        const todayCount = await this.countArtworksCreatedSinceByParticipant(
+          participantId,
+          dayStartIso
+        );
+        if (todayCount >= params.maxArtworksPerDay) {
           throw new RepositoryConflictError(
-            "ARTIST_ARTWORK_LIMIT_REACHED",
-            ARTIST_ARTWORK_LIMIT_MESSAGE
+            "DAILY_ARTWORK_LIMIT_REACHED",
+            buildDailyArtworkLimitMessage(params.maxArtworksPerDay)
           );
+        }
+      }
+
+      // Verifica duplicata exata de `file_hash` (intra-lote e histórico ativo do mesmo participante)
+      const seenHashes = new Set<string>();
+      for (const img of params.images) {
+        if (seenHashes.has(img.file_hash)) {
+          throw new RepositoryConflictError(
+            "DUPLICATE_IMAGE_HASH",
+            DUPLICATE_IMAGE_HASH_MESSAGE
+          );
+        }
+        seenHashes.add(img.file_hash);
+
+        if (!params.isNewParticipant) {
+          const dup = await this.hasParticipantImageWithHash(
+            participantId,
+            img.file_hash
+          );
+          if (dup) {
+            throw new RepositoryConflictError(
+              "DUPLICATE_IMAGE_HASH",
+              DUPLICATE_IMAGE_HASH_MESSAGE
+            );
+          }
         }
       }
 
@@ -620,6 +656,8 @@ export class InMemoryCirculationRepository implements CirculationRepository {
         slug: params.slug,
         title: params.title.trim(),
         description: params.description,
+        materials: params.materials,
+        technical_sheet: params.technicalSheet,
         status: params.status,
         audio_bucket: params.audioBucket,
         audio_path: params.audioPath,
@@ -641,6 +679,7 @@ export class InMemoryCirculationRepository implements CirculationRepository {
           position: img.position,
           width: img.width,
           height: img.height,
+          file_hash: img.file_hash,
           created_at: nowIso,
         }))
       );
@@ -676,19 +715,41 @@ export class InMemoryCirculationRepository implements CirculationRepository {
     }
   }
 
-  async countVisibleArtworksByParticipant(
-    participantId: string
+  async countArtworksCreatedSinceByParticipant(
+    participantId: string,
+    sinceIso: string
   ): Promise<number> {
+    const sinceMs = Date.parse(sinceIso);
     let count = 0;
     for (const art of this.artworks.values()) {
       if (
         art.participant_id === participantId &&
-        (art.status === "published" || art.status === "pending")
+        (art.status === "published" || art.status === "pending") &&
+        Date.parse(art.created_at) >= sinceMs
       ) {
         count += 1;
       }
     }
     return count;
+  }
+
+  async hasParticipantImageWithHash(
+    participantId: string,
+    fileHash: string
+  ): Promise<boolean> {
+    for (const art of this.artworks.values()) {
+      if (
+        art.participant_id !== participantId ||
+        (art.status !== "published" && art.status !== "pending")
+      ) {
+        continue;
+      }
+      const imgs = this.artworkImages.get(art.id) ?? [];
+      if (imgs.some((img) => img.file_hash === fileHash)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   async deleteArtworkByArtistAtomic(params: {
@@ -751,6 +812,8 @@ export class InMemoryCirculationRepository implements CirculationRepository {
       qr_url: buildQrPublicUrl(artwork.qr_code, this.siteUrl),
       title: artwork.title,
       description: artwork.description,
+      materials: artwork.materials,
+      technical_sheet: artwork.technical_sheet,
       status: artwork.status,
       created_at: artwork.created_at,
       participant: {

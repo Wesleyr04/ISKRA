@@ -207,9 +207,6 @@ export function VulgoSearchBar({ className }: VulgoSearchBarProps) {
                       </span>
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-2 font-mono text-[10px] text-[#f4f1ea]/45 tabular-nums">
-                      {artist.totalMoral > 0 ? (
-                        <span>{artist.totalMoral} moral</span>
-                      ) : null}
                       <ArrowUpRight
                         className="size-3.5 text-[#f4f1ea]/35 transition-colors group-hover:text-[#ff4d2e]"
                         aria-hidden="true"

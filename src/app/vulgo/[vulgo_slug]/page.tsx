@@ -34,7 +34,7 @@ export async function generateMetadata({
 
     return {
       title: `${profile.vulgo} · Vulgo`,
-      description: `${formatArtworksCount(profile.artworksCount)} · ${profile.totalMoral} moral total · ${formatDominatedCount(profile.dominatedNeighborhoodsCount)} no ISKRA.`,
+      description: `${formatArtworksCount(profile.artworksCount)} · ${formatDominatedCount(profile.dominatedNeighborhoodsCount)} no ISKRA.`,
     };
   } catch {
     return {
@@ -91,8 +91,7 @@ async function VulgoProfileContent({
           data-testid="vulgo-counters"
           className="font-mono text-xs tracking-[0.06em] text-[#f4f1ea]/75 tabular-nums sm:text-sm"
         >
-          {formatArtworksCount(profile.artworksCount)} · {profile.totalMoral}{" "}
-          moral total ·{" "}
+          {formatArtworksCount(profile.artworksCount)} ·{" "}
           {formatDominatedCount(profile.dominatedNeighborhoodsCount)}
         </p>
 
@@ -150,10 +149,6 @@ async function VulgoProfileContent({
         >
           {profile.artworks.map((artwork) => {
             const cover = artwork.images[0];
-            const artworkMoral = Math.max(
-              artwork.moral ?? 0,
-              artwork.sparks?.total_sparks ?? 0
-            );
             return (
               <article
                 key={artwork.id}
@@ -193,12 +188,12 @@ async function VulgoProfileContent({
                       </span>
                     </span>
 
-                    <span
-                      aria-label={`${artworkMoral} moral`}
-                      className="inline-flex shrink-0 items-center gap-1.5 text-[#f4f1ea]/85 tabular-nums"
+                    <Link
+                      href={`/obra/${artwork.slug}`}
+                      className="shrink-0 text-[#f4f1ea]/85 hover:text-white hover:underline"
                     >
-                      <span>{artworkMoral} moral</span>
-                    </span>
+                      Ver →
+                    </Link>
                   </div>
                 </div>
               </article>

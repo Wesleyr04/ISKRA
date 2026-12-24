@@ -1,10 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import {
-  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+  DAILY_ARTWORK_LIMIT_REACHED_CODE,
   listArtworksQuerySchema,
-  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
 } from "@/domain/schemas/circulation.schema";
+import { getServerSupabaseEnv } from "@/lib/env";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
   resolvePublicSiteUrl,
@@ -112,16 +112,16 @@ export async function POST(request: Request) {
       if (err.retryAfterSeconds) {
         headers["Retry-After"] = String(err.retryAfterSeconds);
       }
-      if (err.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE) {
+      if (err.code === DAILY_ARTWORK_LIMIT_REACHED_CODE) {
         return NextResponse.json(
           {
             ok: false,
-            code: ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+            code: DAILY_ARTWORK_LIMIT_REACHED_CODE,
             error: err.message,
             message: err.message,
-            limit: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+            limit: getServerSupabaseEnv().maxArtworksPerParticipantPerDay,
           },
-          { status: 409, headers }
+          { status: 429, headers }
         );
       }
       return NextResponse.json(

@@ -12,8 +12,6 @@ import {
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import type { VulgoRepository } from "@/repositories/contracts/vulgo.repository";
 import { SupabaseCirculationRepository } from "@/repositories/supabase/supabase-circulation.repository";
-import { SupabaseSparksRepository } from "@/repositories/supabase/supabase-sparks.repository";
-import { EMPTY_ARTWORK_SPARK_SUMMARY } from "@/domain/types/sparks";
 
 interface PublicParticipantRow {
   readonly id: string;
@@ -27,8 +25,6 @@ interface PublicParticipantRow {
 interface PublishedArtworkStatsRow {
   readonly id: string;
   readonly participant_id: string;
-  readonly sparks_count?: number | null;
-  readonly moral?: number | null;
 }
 
 interface DominioNeighborhoodScanRow {
@@ -94,7 +90,7 @@ function resolveNeighborhoodLeaderParticipantId(
 /**
  * Repositório público de vulgos (Zero-Trust):
  * Seleciona EXPLICITAMENTE apenas colunas públicas de `participants`, `artworks`,
- * `neighborhoods` e contagens agregadas de `qr_scans` / `artwork_sparks`.
+ * `neighborhoods` e contagens agregadas de `qr_scans`.
  * Jamais acessa `participant_credentials` nem `pin_hash`.
  */
 export class SupabaseVulgoRepository implements VulgoRepository {
@@ -133,57 +129,24 @@ export class SupabaseVulgoRepository implements VulgoRepository {
 
     const participantIds = participants.map((p) => p.id);
 
-    // Consulta agregados de obras publicadas desses participantes (fallback se coluna moral ainda não existir)
-    let artworkRows: PublishedArtworkStatsRow[] = [];
-    const primaryArt = await this.client
+    // Consulta contagem de obras publicadas desses participantes (sem depender de tabelas pré-v4.6)
+    const { data: artData, error: artError } = await this.client
       .from("artworks")
-      .select("id, participant_id, sparks_count, moral")
+      .select("id, participant_id")
       .eq("status", "published")
       .in("participant_id", participantIds);
 
-    if (
-      primaryArt.error &&
-      (primaryArt.error.code === "42703" ||
-        (primaryArt.error.message ?? "").toLowerCase().includes("does not exist"))
-    ) {
-      const legacyArt = await this.client
-        .from("artworks")
-        .select("id, participant_id")
-        .eq("status", "published")
-        .in("participant_id", participantIds);
-      if (legacyArt.error) {
-        throw new Error(`Falha ao carregar contagem de obras: ${legacyArt.error.message}`);
-      }
-      artworkRows = (legacyArt.data ?? []) as PublishedArtworkStatsRow[];
-    } else if (primaryArt.error) {
-      throw new Error(`Falha ao carregar contagem de obras: ${primaryArt.error.message}`);
-    } else {
-      artworkRows = (primaryArt.data ?? []) as PublishedArtworkStatsRow[];
+    if (artError) {
+      throw new Error(`Falha ao carregar contagem de obras: ${artError.message}`);
     }
+    const artworkRows = (artData ?? []) as PublishedArtworkStatsRow[];
 
-    const sparksRepo = new SupabaseSparksRepository(this.client);
-    const sparkMap = await sparksRepo
-      .getSparkSummariesByArtworkIds(artworkRows.map((a) => a.id))
-      .catch(() => new Map());
-
-    const statsByParticipant = new Map<
-      string,
-      { artworksCount: number; totalMoral: number }
-    >();
+    const countByParticipant = new Map<string, number>();
     for (const art of artworkRows) {
-      const cur = statsByParticipant.get(art.participant_id) ?? {
-        artworksCount: 0,
-        totalMoral: 0,
-      };
-      cur.artworksCount += 1;
-      const sparkTotal = sparkMap.get(art.id)?.total_sparks ?? 0;
-      const artMoral = Math.max(
-        Number(art.moral ?? 0),
-        Number(art.sparks_count ?? 0),
-        sparkTotal
+      countByParticipant.set(
+        art.participant_id,
+        (countByParticipant.get(art.participant_id) ?? 0) + 1
       );
-      cur.totalMoral += artMoral;
-      statsByParticipant.set(art.participant_id, cur);
     }
 
     const qLower = params.sanitizedQuery.toLowerCase();
@@ -193,18 +156,13 @@ export class SupabaseVulgoRepository implements VulgoRepository {
       .map((p): VulgoSearchResultDTO | null => {
         const safeSlug = resolveSafeVulgoSlug(p.vulgo_slug, p.vulgo);
         if (!safeSlug) return null;
-        const stats = statsByParticipant.get(p.id) ?? {
-          artworksCount: 0,
-          totalMoral: 0,
-        };
         return {
           id: p.id,
           vulgo: p.vulgo,
           vulgoSlug: safeSlug,
           accentColor:
             p.accent_color ?? deriveParticipantAccentColor(safeSlug),
-          artworksCount: stats.artworksCount,
-          totalMoral: stats.totalMoral,
+          artworksCount: countByParticipant.get(p.id) ?? 0,
         };
       })
       .filter((item): item is VulgoSearchResultDTO => item !== null)
@@ -227,7 +185,6 @@ export class SupabaseVulgoRepository implements VulgoRepository {
             : 0;
         if (bPrefix !== aPrefix) return bPrefix - aPrefix;
 
-        if (b.totalMoral !== a.totalMoral) return b.totalMoral - a.totalMoral;
         if (b.artworksCount !== a.artworksCount) {
           return b.artworksCount - a.artworksCount;
         }
@@ -270,38 +227,8 @@ export class SupabaseVulgoRepository implements VulgoRepository {
       limit: 100,
     });
 
-    const sparksRepo = new SupabaseSparksRepository(this.client);
-    const sparkMap = await sparksRepo
-      .getSparkSummariesByArtworkIds(rawArtworks.map((a) => a.id))
-      .catch(() => new Map());
-
-    const enrichedArtworks = rawArtworks
-      .map((art) => {
-        const sparkSummary =
-          sparkMap.get(art.id) ?? EMPTY_ARTWORK_SPARK_SUMMARY;
-        const totalSparks = Math.max(
-          art.sparks?.total_sparks ?? 0,
-          sparkSummary.total_sparks
-        );
-        const moral = Math.max(art.moral ?? 0, totalSparks);
-        return {
-          ...art,
-          moral,
-          sparks: {
-            ...sparkSummary,
-            total_sparks: totalSparks,
-          },
-        };
-      })
-      .sort((a, b) => {
-        const moralDiff = (b.moral ?? 0) - (a.moral ?? 0);
-        if (moralDiff !== 0) return moralDiff;
-        return Date.parse(b.created_at) - Date.parse(a.created_at);
-      });
-
-    const totalMoral = enrichedArtworks.reduce(
-      (sum, art) => sum + (art.moral ?? 0),
-      0
+    const sortedArtworks = [...rawArtworks].sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
     );
 
     // Determina os bairros dominados pelo artista na temporada atual (mesmo desempate oficial do DOMÍNIO)
@@ -317,11 +244,10 @@ export class SupabaseVulgoRepository implements VulgoRepository {
       accentColor:
         participant.accent_color ?? deriveParticipantAccentColor(safeSlug),
       createdAt: participant.created_at,
-      artworksCount: enrichedArtworks.length,
-      totalMoral,
+      artworksCount: sortedArtworks.length,
       dominatedNeighborhoodsCount: dominatedNeighborhoods.length,
       dominatedNeighborhoods,
-      artworks: enrichedArtworks,
+      artworks: sortedArtworks,
     };
   }
 

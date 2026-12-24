@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   ArtworkMediaBucket,
   ArtworkStatus,
+  ArtworkTechnicalSheet,
   DeclaredUploadFileSpec,
   Neighborhood,
   Participant,
@@ -15,6 +16,10 @@ import type {
   V4ArtworkImage,
   V4MediaBucket,
 } from "@/domain/types/circulation";
+import {
+  buildDailyArtworkLimitMessage,
+  DUPLICATE_IMAGE_HASH_MESSAGE,
+} from "@/domain/schemas/circulation.schema";
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import { formatCityDisplayNameFromSlug } from "@/lib/dominio/ranking";
@@ -34,7 +39,8 @@ export class RepositoryConflictError extends Error {
     | "QR_COLLISION"
     | "SLUG_COLLISION"
     | "NEIGHBORHOOD_INACTIVE"
-    | "ARTIST_ARTWORK_LIMIT_REACHED";
+    | "DAILY_ARTWORK_LIMIT_REACHED"
+    | "DUPLICATE_IMAGE_HASH";
 
   constructor(code: RepositoryConflictError["code"], message: string) {
     super(message);
@@ -49,6 +55,8 @@ interface JoinedArtworkRow {
   qr_code: string;
   title: string;
   description: string;
+  materials?: string | null;
+  technical_sheet?: ArtworkTechnicalSheet | null;
   status: ArtworkStatus;
   audio_bucket: ArtworkMediaBucket | null;
   audio_path: string | null;
@@ -56,8 +64,6 @@ interface JoinedArtworkRow {
   print_available: boolean;
   print_price_cents: number | null;
   print_info: string | null;
-  sparks_count?: number | null;
-  moral?: number | null;
   created_at: string;
   participants: {
     vulgo: string;
@@ -179,6 +185,8 @@ export class SupabaseCirculationRepository implements CirculationRepository {
       qr_url: buildQrPublicUrl(row.qr_code, this.siteUrl),
       title: row.title,
       description: row.description,
+      materials: row.materials ?? null,
+      technical_sheet: row.technical_sheet ?? null,
       status: row.status,
       created_at: row.created_at,
       participant: {
@@ -217,15 +225,6 @@ export class SupabaseCirculationRepository implements CirculationRepository {
             info: row.print_info,
           }
         : null,
-      moral: typeof row.moral === "number" ? row.moral : undefined,
-      sparks:
-        typeof row.sparks_count === "number"
-          ? {
-              total_sparks: row.sparks_count,
-              unique_visitors: 0,
-              recent_sparks: 0,
-            }
-          : undefined,
     };
   }
 
@@ -500,6 +499,9 @@ export class SupabaseCirculationRepository implements CirculationRepository {
         p_audio_title: params.audioTitle,
         p_images: params.images,
         p_contact_value: params.contactValue,
+        p_materials: params.materials,
+        p_technical_sheet: params.technicalSheet,
+        p_max_artworks_per_day: params.maxArtworksPerDay,
       }
     );
 
@@ -523,10 +525,16 @@ export class SupabaseCirculationRepository implements CirculationRepository {
           "Colisão no slug da obra."
         );
       }
-      if (msg.includes("ARTIST_ARTWORK_LIMIT_REACHED")) {
+      if (msg.includes("DAILY_ARTWORK_LIMIT_REACHED")) {
         throw new RepositoryConflictError(
-          "ARTIST_ARTWORK_LIMIT_REACHED",
-          "Você atingiu o limite de 10 obras visíveis. Remova uma obra antiga para publicar uma nova."
+          "DAILY_ARTWORK_LIMIT_REACHED",
+          buildDailyArtworkLimitMessage(params.maxArtworksPerDay)
+        );
+      }
+      if (msg.includes("DUPLICATE_IMAGE_HASH")) {
+        throw new RepositoryConflictError(
+          "DUPLICATE_IMAGE_HASH",
+          DUPLICATE_IMAGE_HASH_MESSAGE
         );
       }
       if (msg.includes("NEIGHBORHOOD_INACTIVE_OR_MISSING")) {
@@ -545,17 +553,45 @@ export class SupabaseCirculationRepository implements CirculationRepository {
     return data[0] as AtomicArtworkCreationResult;
   }
 
-  async countVisibleArtworksByParticipant(
-    participantId: string
+  async countArtworksCreatedSinceByParticipant(
+    participantId: string,
+    sinceIso: string
   ): Promise<number> {
     const { count, error } = await this.client
       .from("artworks")
       .select("id", { count: "exact", head: true })
       .eq("participant_id", participantId)
-      .in("status", ["published", "pending"]);
+      .in("status", ["published", "pending"])
+      .gte("created_at", sinceIso);
 
     if (error) throw new Error(error.message);
     return typeof count === "number" ? count : 0;
+  }
+
+  async hasParticipantImageWithHash(
+    participantId: string,
+    fileHash: string
+  ): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("artwork_images")
+      .select("id, artworks!inner(participant_id, status)")
+      .eq("file_hash", fileHash)
+      .eq("artworks.participant_id", participantId)
+      .in("artworks.status", ["published", "pending"])
+      .limit(1);
+
+    if (error) {
+      // Compatibilidade transitória caso a migration 0005 ainda não tenha sido executada no banco remoto
+      if (
+        error.code === "42703" ||
+        (error.message ?? "").toLowerCase().includes("file_hash")
+      ) {
+        return false;
+      }
+      throw new Error(error.message);
+    }
+
+    return Array.isArray(data) && data.length > 0;
   }
 
   async deleteArtworkByArtistAtomic(params: {
@@ -642,13 +678,12 @@ export class SupabaseCirculationRepository implements CirculationRepository {
   async listPublishedArtworks(
     filter: ListPublishedArtworksFilter = {}
   ): Promise<PublicArtworkDTO[]> {
-    const buildQuery = (withMoralCols: boolean) => {
-      const selectCols = withMoralCols
+    const buildQuery = (withTechnicalSheetCols: boolean) => {
+      const selectCols: string = withTechnicalSheetCols
         ? `
-        id, slug, qr_code, title, description, status,
+        id, slug, qr_code, title, description, materials, technical_sheet, status,
         audio_bucket, audio_path, audio_title,
-        print_available, print_price_cents, print_info,
-        sparks_count, moral, created_at,
+        print_available, print_price_cents, print_info, created_at,
         participants!inner(vulgo, vulgo_slug, accent_color),
         neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
         artwork_images(id, bucket, path, position, width, height)
@@ -709,10 +744,9 @@ export class SupabaseCirculationRepository implements CirculationRepository {
       .from("artworks")
       .select(
         `
-        id, slug, qr_code, title, description, status,
+        id, slug, qr_code, title, description, materials, technical_sheet, status,
         audio_bucket, audio_path, audio_title,
-        print_available, print_price_cents, print_info,
-        sparks_count, moral, created_at,
+        print_available, print_price_cents, print_info, created_at,
         participants!inner(vulgo, vulgo_slug, accent_color),
         neighborhoods!inner(id, state_code, city_name, city_slug, name, slug),
         artwork_images(id, bucket, path, position, width, height)
@@ -762,28 +796,74 @@ export class SupabaseCirculationRepository implements CirculationRepository {
     artwork: V4Artwork;
     images: V4ArtworkImage[];
   } | null> {
-    const { data: artwork, error: artError } = await this.client
+    const primaryArt = await this.client
       .from("artworks")
       .select(
-        "id, participant_id, neighborhood_id, qr_code, slug, title, description, status, audio_bucket, audio_path, audio_title, print_available, print_price_cents, print_info, created_at, updated_at"
+        "id, participant_id, neighborhood_id, qr_code, slug, title, description, materials, technical_sheet, status, audio_bucket, audio_path, audio_title, print_available, print_price_cents, print_info, created_at, updated_at"
       )
       .eq("id", id)
       .maybeSingle();
 
-    if (artError) throw new Error(artError.message);
-    if (!artwork) return null;
+    let artworkData: V4Artwork | null = null;
+    if (
+      primaryArt.error &&
+      (primaryArt.error.code === "42703" ||
+        (primaryArt.error.message ?? "").toLowerCase().includes("does not exist"))
+    ) {
+      const legacyArt = await this.client
+        .from("artworks")
+        .select(
+          "id, participant_id, neighborhood_id, qr_code, slug, title, description, status, audio_bucket, audio_path, audio_title, print_available, print_price_cents, print_info, created_at, updated_at"
+        )
+        .eq("id", id)
+        .maybeSingle();
+      if (legacyArt.error) throw new Error(legacyArt.error.message);
+      if (!legacyArt.data) return null;
+      artworkData = {
+        ...(legacyArt.data as Omit<V4Artwork, "materials" | "technical_sheet">),
+        materials: null,
+        technical_sheet: null,
+      };
+    } else if (primaryArt.error) {
+      throw new Error(primaryArt.error.message);
+    } else if (!primaryArt.data) {
+      return null;
+    } else {
+      artworkData = primaryArt.data as V4Artwork;
+    }
 
-    const { data: images, error: imgError } = await this.client
+    const primaryImg = await this.client
       .from("artwork_images")
-      .select("id, artwork_id, bucket, path, position, width, height, created_at")
+      .select(
+        "id, artwork_id, bucket, path, position, width, height, file_hash, created_at"
+      )
       .eq("artwork_id", id)
       .order("position", { ascending: true });
 
-    if (imgError) throw new Error(imgError.message);
+    let imagesData: V4ArtworkImage[];
+    if (
+      primaryImg.error &&
+      (primaryImg.error.code === "42703" ||
+        (primaryImg.error.message ?? "").toLowerCase().includes("file_hash"))
+    ) {
+      const legacyImg = await this.client
+        .from("artwork_images")
+        .select("id, artwork_id, bucket, path, position, width, height, created_at")
+        .eq("artwork_id", id)
+        .order("position", { ascending: true });
+      if (legacyImg.error) throw new Error(legacyImg.error.message);
+      imagesData = ((legacyImg.data ?? []) as Omit<V4ArtworkImage, "file_hash">[]).map(
+        (img) => ({ ...img, file_hash: null })
+      );
+    } else if (primaryImg.error) {
+      throw new Error(primaryImg.error.message);
+    } else {
+      imagesData = (primaryImg.data ?? []) as V4ArtworkImage[];
+    }
 
     return {
-      artwork: artwork as V4Artwork,
-      images: (images ?? []) as V4ArtworkImage[],
+      artwork: artworkData,
+      images: imagesData,
     };
   }
 

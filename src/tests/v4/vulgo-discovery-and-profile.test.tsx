@@ -21,8 +21,7 @@ const YURA_ARTWORKS: PublicArtworkDTO[] = [
     id: "art-yura-1",
     slug: "brasa-no-viaduto-1",
     title: "Brasa no Viaduto",
-    moral: 14,
-    sparks: { total_sparks: 10, unique_visitors: 2, recent_sparks: 10 },
+    created_at: "2026-12-20T12:00:00.000Z",
     participant: {
       vulgo: "Yura",
       vulgo_slug: "yura",
@@ -34,8 +33,7 @@ const YURA_ARTWORKS: PublicArtworkDTO[] = [
     id: "art-yura-2",
     slug: "sinal-de-concreto-2",
     title: "Sinal de Concreto",
-    moral: 9,
-    sparks: { total_sparks: 7, unique_visitors: 1, recent_sparks: 7 },
+    created_at: "2026-12-19T12:00:00.000Z",
     participant: {
       vulgo: "Yura",
       vulgo_slug: "yura",
@@ -47,8 +45,7 @@ const YURA_ARTWORKS: PublicArtworkDTO[] = [
     id: "art-kora-1",
     slug: "muro-aberto-3",
     title: "Muro Aberto",
-    moral: 4,
-    sparks: { total_sparks: 4, unique_visitors: 1, recent_sparks: 4 },
+    created_at: "2026-12-18T12:00:00.000Z",
     participant: {
       vulgo: "Kora",
       // Simula registro legado sem vulgo_slug preenchido para validar fallback seguro
@@ -121,7 +118,7 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
     vi.restoreAllMocks();
   });
 
-  it("GET /api/vulgos?q=... encontra artista pelo vulgo, devolve artworksCount/totalMoral e NUNCA expõe pin_hash", async () => {
+  it("GET /api/vulgos?q=... encontra artista pelo vulgo, devolve artworksCount e NUNCA expõe pin_hash", async () => {
     const service = createVulgoHarness();
     vi.spyOn(
       vulgoServiceModule,
@@ -147,7 +144,6 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
       vulgo: "Yura",
       vulgoSlug: "yura",
       artworksCount: 2,
-      totalMoral: 23,
     });
     expect("pin_hash" in json.artists[0]).toBe(false);
 
@@ -156,7 +152,7 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
     expect(badRes.status).toBe(400);
   });
 
-  it("serviço de /vulgo/[vulgo_slug] agrega obras, moral total e bairros dominados, e retorna null para slug inexistente", async () => {
+  it("serviço de /vulgo/[vulgo_slug] agrega obras e bairros dominados, e retorna null para slug inexistente", async () => {
     const service = createVulgoHarness();
 
     // Resolução case-insensitive e normalizada
@@ -166,7 +162,6 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
       vulgo: "Yura",
       vulgoSlug: "yura",
       artworksCount: 2,
-      totalMoral: 23,
       dominatedNeighborhoodsCount: 2,
     });
     expect(profile?.dominatedNeighborhoods.map((n) => n.name)).toEqual([
@@ -180,7 +175,6 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
     const emptyProfile = await service.getPublicProfileBySlug("nilo");
     expect(emptyProfile).not.toBeNull();
     expect(emptyProfile?.artworksCount).toBe(0);
-    expect(emptyProfile?.totalMoral).toBe(0);
     expect(emptyProfile?.dominatedNeighborhoodsCount).toBe(0);
 
     // Slug inexistente retorna null (acionando notFound() na página)
@@ -203,7 +197,6 @@ describe("ISKRA — Descoberta por Vulgo (/api/vulgos, /vulgo/[vulgo_slug] e sel
                 vulgoSlug: "yura",
                 accentColor: "#ff4d2e",
                 artworksCount: 3,
-                totalMoral: 27,
               },
             ],
           }),

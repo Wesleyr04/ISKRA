@@ -15,9 +15,9 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  ARTIST_ARTWORK_LIMIT_MESSAGE,
-  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
-  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  buildDailyArtworkLimitMessage,
+  DAILY_ARTWORK_LIMIT_REACHED_CODE,
+  DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY,
   V4_MEDIA_LIMITS,
 } from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
@@ -41,8 +41,8 @@ interface VulgoCheckState {
   readonly vulgo_slug: string;
   readonly available: boolean;
   readonly restricted: boolean;
-  readonly visible_artworks_count?: number;
-  readonly max_visible_artworks?: number;
+  readonly artworks_today_count?: number;
+  readonly max_artworks_per_day?: number;
   readonly suggested_accent_color: string;
 }
 
@@ -185,6 +185,11 @@ export function SendArtworkForm({
 
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
+  const [materials, setMaterials] = React.useState("");
+  const [techTechnique, setTechTechnique] = React.useState("");
+  const [techDimensions, setTechDimensions] = React.useState("");
+  const [techYear, setTechYear] = React.useState("");
+  const [techSupport, setTechSupport] = React.useState("");
   const [audioTitle, setAudioTitle] = React.useState("");
   const [contactValue, setContactValue] = React.useState("");
 
@@ -239,12 +244,13 @@ export function SendArtworkForm({
     Boolean(selectedState && selectedCitySlug) &&
     neighborhoodsForCity.length === 0;
 
-  const maxVisibleArtworks =
-    vulgoCheck?.max_visible_artworks ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST;
-  const visibleArtworksCount = vulgoCheck?.visible_artworks_count ?? 0;
-  const isQuotaReached =
+  const maxArtworksPerDay =
+    vulgoCheck?.max_artworks_per_day ??
+    DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY;
+  const artworksTodayCount = vulgoCheck?.artworks_today_count ?? 0;
+  const isDailyLimitReached =
     Boolean(vulgoCheck && !vulgoCheck.available) &&
-    visibleArtworksCount >= maxVisibleArtworks;
+    artworksTodayCount >= maxArtworksPerDay;
 
   const handleCheckVulgo = async () => {
     const trimmed = vulgo.trim();
@@ -414,20 +420,28 @@ export function SendArtworkForm({
       const authData = await authRes.json();
       if (!authRes.ok) {
         if (
-          authRes.status === 409 &&
-          authData.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE
+          authRes.status === 429 &&
+          authData.code === DAILY_ARTWORK_LIMIT_REACHED_CODE
         ) {
+          const limit =
+            typeof authData.limit === "number"
+              ? authData.limit
+              : DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY;
           setVulgoCheck((prev) =>
             prev
               ? {
                   ...prev,
                   available: false,
-                  visible_artworks_count: authData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
-                  max_visible_artworks: authData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                  artworks_today_count: limit,
+                  max_artworks_per_day: limit,
                 }
               : prev
           );
-          throw new Error(authData.error ?? authData.message ?? ARTIST_ARTWORK_LIMIT_MESSAGE);
+          throw new Error(
+            authData.message ??
+              authData.error ??
+              buildDailyArtworkLimitMessage(limit)
+          );
         }
         throw new Error(
           authData.message ?? authData.error ?? "Não foi possível autorizar o envio."
@@ -466,6 +480,12 @@ export function SendArtworkForm({
       setStepMessage(
         "3/3 · Validando arquivos, removendo metadados de localização e gerando o QR Code..."
       );
+      const technicalSheetPayload: Record<string, string> = {};
+      if (techTechnique.trim()) technicalSheetPayload.technique = techTechnique.trim();
+      if (techDimensions.trim()) technicalSheetPayload.dimensions = techDimensions.trim();
+      if (techYear.trim()) technicalSheetPayload.year = techYear.trim();
+      if (techSupport.trim()) technicalSheetPayload.support = techSupport.trim();
+
       const createRes = await fetch("/api/artworks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -487,6 +507,11 @@ export function SendArtworkForm({
             : undefined,
           title: title.trim(),
           description: description.trim(),
+          materials: materials.trim() || undefined,
+          technical_sheet:
+            Object.keys(technicalSheetPayload).length > 0
+              ? technicalSheetPayload
+              : undefined,
           audio_title: audioTitle.trim() || undefined,
           contact_value: contactValue.trim() || undefined,
         }),
@@ -495,23 +520,27 @@ export function SendArtworkForm({
       const createData = await createRes.json();
       if (!createRes.ok) {
         if (
-          createRes.status === 409 &&
-          createData.code === ARTIST_ARTWORK_LIMIT_REACHED_CODE
+          createRes.status === 429 &&
+          createData.code === DAILY_ARTWORK_LIMIT_REACHED_CODE
         ) {
+          const limit =
+            typeof createData.limit === "number"
+              ? createData.limit
+              : DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY;
           setVulgoCheck((prev) =>
             prev
               ? {
                   ...prev,
                   available: false,
-                  visible_artworks_count:
-                    createData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
-                  max_visible_artworks:
-                    createData.limit ?? MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+                  artworks_today_count: limit,
+                  max_artworks_per_day: limit,
                 }
               : prev
           );
           throw new Error(
-            createData.error ?? createData.message ?? ARTIST_ARTWORK_LIMIT_MESSAGE
+            createData.message ??
+              createData.error ??
+              buildDailyArtworkLimitMessage(limit)
           );
         }
         throw new Error(
@@ -692,24 +721,24 @@ export function SendArtworkForm({
 
                 {!vulgoCheck.available ? (
                   <span
-                    data-testid="artist-artwork-quota"
+                    data-testid="artist-daily-limit"
                     className={
-                      isQuotaReached
+                      isDailyLimitReached
                         ? "rounded-sm border border-[#ff4d2e]/50 bg-[#ff4d2e]/10 px-2 py-0.5 font-mono text-[11px] text-[#ff4d2e] tabular-nums"
                         : "rounded-sm border border-white/15 bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-[#f4f1ea]/80 tabular-nums"
                     }
                   >
-                    {visibleArtworksCount}/{maxVisibleArtworks} obras visíveis
+                    {artworksTodayCount}/{maxArtworksPerDay} obras hoje
                   </span>
                 ) : null}
               </div>
 
-              {isQuotaReached ? (
+              {isDailyLimitReached ? (
                 <p
                   role="alert"
                   className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[#f4f1ea]"
                 >
-                  {ARTIST_ARTWORK_LIMIT_MESSAGE}
+                  {buildDailyArtworkLimitMessage(maxArtworksPerDay)}
                 </p>
               ) : null}
             </div>
@@ -913,6 +942,78 @@ export function SendArtworkForm({
           />
         </label>
 
+        {/* Ficha técnica opcional (v4.6 — Seção 9.5) */}
+        <details className="rounded-xl border border-white/10 bg-[#09090B]/60 p-4">
+          <summary className="cursor-pointer font-mono text-[11px] tracking-[0.14em] text-[#F5F5F7]/80 uppercase select-none">
+            Ficha técnica (opcional)
+          </summary>
+          <div className="mt-4 space-y-3">
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-[#F5F5F7]">
+                Materiais utilizados
+              </span>
+              <input
+                type="text"
+                maxLength={500}
+                value={materials}
+                onChange={(e) => setMaterials(e.target.value)}
+                placeholder="Ex.: tinta acrílica, spray, papel algodão 300g"
+                className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+              />
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-[#F5F5F7]">Técnica</span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={techTechnique}
+                  onChange={(e) => setTechTechnique(e.target.value)}
+                  placeholder="Ex.: serigrafia, lambe-lambe, fotografia"
+                  className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-[#F5F5F7]">Dimensões</span>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={techDimensions}
+                  onChange={(e) => setTechDimensions(e.target.value)}
+                  placeholder="Ex.: 42 × 59 cm"
+                  className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-[#F5F5F7]">Suporte</span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={techSupport}
+                  onChange={(e) => setTechSupport(e.target.value)}
+                  placeholder="Ex.: parede, tela, papel kraft, digital"
+                  className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-[#F5F5F7]">Ano</span>
+                <input
+                  type="text"
+                  maxLength={16}
+                  value={techYear}
+                  onChange={(e) => setTechYear(e.target.value)}
+                  placeholder="Ex.: 2026"
+                  className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2 text-sm text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
+        </details>
+
         {/* Imagens (1 a 3) */}
         <div className="space-y-2">
           <div className="space-y-1 text-xs">
@@ -1067,13 +1168,13 @@ export function SendArtworkForm({
 
       <button
         type="submit"
-        disabled={submitting || vulgoCheck?.restricted || isQuotaReached}
+        disabled={submitting || vulgoCheck?.restricted || isDailyLimitReached}
         className="w-full rounded-xl bg-white px-5 py-3.5 font-mono text-xs font-medium tracking-[0.14em] text-[#09090B] uppercase transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
       >
         {submitting
           ? "Processando envio..."
-          : isQuotaReached
-            ? "Limite de 10 obras visíveis atingido"
+          : isDailyLimitReached
+            ? "Limite diário de publicações atingido"
             : "Enviar obra e gerar QR Code"}
       </button>
     </form>

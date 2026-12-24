@@ -1,10 +1,16 @@
 import { z } from "zod";
 
-export const MAX_VISIBLE_ARTWORKS_PER_ARTIST = 10 as const;
-export const ARTIST_ARTWORK_LIMIT_REACHED_CODE =
-  "ARTIST_ARTWORK_LIMIT_REACHED" as const;
-export const ARTIST_ARTWORK_LIMIT_MESSAGE =
-  "Você atingiu o limite de 10 obras visíveis. Remova uma obra antiga para publicar uma nova." as const;
+export const DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY = 5 as const;
+export const DAILY_ARTWORK_LIMIT_REACHED_CODE =
+  "DAILY_ARTWORK_LIMIT_REACHED" as const;
+export const DUPLICATE_IMAGE_HASH_CODE = "DUPLICATE_IMAGE_HASH" as const;
+
+export function buildDailyArtworkLimitMessage(limit: number): string {
+  return `Você atingiu o limite diário de ${limit} ${limit === 1 ? "obra publicada" : "obras publicadas"} hoje. Volte amanhã para publicar novas obras.`;
+}
+
+export const DUPLICATE_IMAGE_HASH_MESSAGE =
+  "Esta imagem já foi publicada anteriormente por este vulgo. Envie uma imagem diferente." as const;
 
 export const V4_MEDIA_LIMITS = {
   minImages: 1,
@@ -139,6 +145,45 @@ export const municipalityFallbackSchema = z.object({
   city_name: z.string().trim().min(2).max(120),
 });
 
+const optionalShortField = (maxLen: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen, `${label} excede ${maxLen} caracteres.`)
+    .optional()
+    .or(z.literal(""));
+
+export const technicalSheetInputSchema = z
+  .object({
+    technique: optionalShortField(120, "A técnica"),
+    dimensions: optionalShortField(80, "As dimensões"),
+    year: optionalShortField(16, "O ano"),
+    support: optionalShortField(120, "O suporte"),
+    edition: optionalShortField(120, "A edição"),
+    notes: optionalShortField(500, "As observações técnicas"),
+  })
+  .strict()
+  .transform((sheet) => {
+    const cleaned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(sheet)) {
+      if (typeof v === "string" && v.trim().length > 0) {
+        cleaned[k] = v.trim();
+      }
+    }
+    return Object.keys(cleaned).length > 0 ? cleaned : null;
+  });
+
+export const materialsInputSchema = z
+  .string()
+  .trim()
+  .max(500, "Os materiais excedem 500 caracteres.")
+  .optional()
+  .or(z.literal(""))
+  .transform((val) => {
+    const trimmed = val?.trim() ?? "";
+    return trimmed.length > 0 ? trimmed : null;
+  });
+
 export const createArtworkRequestSchema = z
   .object({
     upload_session_id: z.string().uuid("upload_session_id inválido."),
@@ -164,6 +209,8 @@ export const createArtworkRequestSchema = z
       .trim()
       .max(4000, "A descrição excede 4000 caracteres.")
       .default(""),
+    materials: materialsInputSchema.optional(),
+    technical_sheet: technicalSheetInputSchema.nullable().optional(),
     audio_title: z
       .string()
       .trim()

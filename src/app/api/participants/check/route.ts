@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import {
-  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
-  participantCheckQuerySchema,
-} from "@/domain/schemas/circulation.schema";
+import { participantCheckQuerySchema } from "@/domain/schemas/circulation.schema";
 import {
   deriveParticipantAccentColor,
   normalizeVulgo,
 } from "@/lib/circulation/vulgo";
+import { getServerSupabaseEnv } from "@/lib/env";
 import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
 import {
   CirculationServiceError,
@@ -56,8 +54,9 @@ export async function GET(request: Request) {
           vulgo_slug: vulgoSlug,
           available: !existsInPreview,
           restricted: false,
-          visible_artworks_count: previewCount,
-          max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+          artworks_today_count: 0,
+          max_artworks_per_day:
+            getServerSupabaseEnv().maxArtworksPerParticipantPerDay,
           suggested_accent_color: deriveParticipantAccentColor(vulgoSlug),
           source: "preview",
         },

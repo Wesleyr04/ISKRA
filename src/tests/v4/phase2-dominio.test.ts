@@ -16,9 +16,15 @@ import { DominioService } from "@/services/dominio.service";
 const TEST_SESSION_SECRET = "iskra-v4-session-hmac-secret-test-64chars-0123456789abcdef";
 const TEST_NETWORK_SECRET = "iskra-v4-network-salt-secret-test-64chars-0123456789abcdef";
 
+let sampleImageSeed = 0;
+
 async function createSampleImage() {
+  sampleImageSeed += 1;
+  const r = (sampleImageSeed * 53) % 256;
+  const g = (sampleImageSeed * 97) % 256;
+  const b = (sampleImageSeed * 151) % 256;
   return sharp({
-    create: { width: 32, height: 32, channels: 3, background: { r: 200, g: 180, b: 90 } },
+    create: { width: 32, height: 32, channels: 3, background: { r, g, b } },
   })
     .jpeg()
     .toBuffer();

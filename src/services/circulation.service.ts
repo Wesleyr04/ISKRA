@@ -1,10 +1,12 @@
 import "server-only";
 import crypto from "node:crypto";
 import {
-  ARTIST_ARTWORK_LIMIT_MESSAGE,
-  ARTIST_ARTWORK_LIMIT_REACHED_CODE,
+  buildDailyArtworkLimitMessage,
   createArtworkRequestSchema,
-  MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+  DAILY_ARTWORK_LIMIT_REACHED_CODE,
+  DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY,
+  DUPLICATE_IMAGE_HASH_CODE,
+  DUPLICATE_IMAGE_HASH_MESSAGE,
   removeArtistArtworkSchema,
   uploadAuthorizeRequestSchema,
   V4_MEDIA_LIMITS,
@@ -53,8 +55,21 @@ import {
   SupabaseCirculationRepository,
   SupabaseCirculationStorage,
 } from "@/repositories/supabase/supabase-circulation.repository";
-import { SupabaseSparksRepository } from "@/repositories/supabase/supabase-sparks.repository";
-import { EMPTY_ARTWORK_SPARK_SUMMARY } from "@/domain/types/sparks";
+
+/**
+ * Calcula o instante UTC equivalente à meia-noite (00:00:00) do dia civil atual
+ * no fuso oficial `America/Sao_Paulo` (BRT, UTC-03:00).
+ */
+export function getSaoPauloDayStartUtcIso(now: Date = new Date()): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const brtDate = formatter.format(now); // YYYY-MM-DD
+  return new Date(`${brtDate}T00:00:00-03:00`).toISOString();
+}
 
 export class CirculationServiceError extends Error {
   readonly status: number;
@@ -81,6 +96,8 @@ export interface CirculationServiceDeps {
   readonly siteUrl: string;
   readonly networkSaltSecret: string;
   readonly autoPublish: boolean;
+  readonly maxArtworksPerDay?: number;
+  readonly nowFn?: () => Date;
 }
 
 export function createProductionCirculationService(options?: {
@@ -107,11 +124,24 @@ export function createProductionCirculationService(options?: {
     siteUrl: resolvedSiteUrl,
     networkSaltSecret,
     autoPublish: env.artworkAutoPublish,
+    maxArtworksPerDay: env.maxArtworksPerParticipantPerDay,
   });
 }
 
 export class CirculationService {
   constructor(private readonly deps: CirculationServiceDeps) {}
+
+  private getMaxArtworksPerDay(): number {
+    return (
+      this.deps.maxArtworksPerDay ??
+      DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY
+    );
+  }
+
+  private getCurrentDayStartIso(): string {
+    const now = this.deps.nowFn ? this.deps.nowFn() : new Date();
+    return getSaoPauloDayStartUtcIso(now);
+  }
 
   async checkVulgoAvailability(rawVulgo: string) {
     const { displayVulgo, vulgoSlug } = normalizeVulgo(rawVulgo);
@@ -126,8 +156,12 @@ export class CirculationService {
     const existing =
       await this.deps.repository.findParticipantByVulgoSlug(vulgoSlug);
 
-    const visibleArtworksCount = existing
-      ? await this.deps.repository.countVisibleArtworksByParticipant(existing.id)
+    const maxPerDay = this.getMaxArtworksPerDay();
+    const todayCount = existing
+      ? await this.deps.repository.countArtworksCreatedSinceByParticipant(
+          existing.id,
+          this.getCurrentDayStartIso()
+        )
       : 0;
 
     return {
@@ -135,8 +169,8 @@ export class CirculationService {
       vulgo_slug: vulgoSlug,
       available: existing === null,
       restricted: existing?.status === "restricted",
-      visible_artworks_count: visibleArtworksCount,
-      max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+      artworks_today_count: todayCount,
+      max_artworks_per_day: maxPerDay,
       suggested_accent_color:
         existing?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
     };
@@ -287,15 +321,17 @@ export class CirculationService {
         vulgoSlug,
         parsed.data.pin
       );
-      const visibleCount =
-        await this.deps.repository.countVisibleArtworksByParticipant(
-          verified.participantId
+      const maxPerDay = this.getMaxArtworksPerDay();
+      const todayCount =
+        await this.deps.repository.countArtworksCreatedSinceByParticipant(
+          verified.participantId,
+          this.getCurrentDayStartIso()
         );
-      if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+      if (todayCount >= maxPerDay) {
         throw new CirculationServiceError(
-          409,
-          ARTIST_ARTWORK_LIMIT_REACHED_CODE,
-          ARTIST_ARTWORK_LIMIT_MESSAGE
+          429,
+          DAILY_ARTWORK_LIMIT_REACHED_CODE,
+          buildDailyArtworkLimitMessage(maxPerDay)
         );
       }
     }
@@ -496,11 +532,13 @@ export class CirculationService {
       accentColor = verified.accentColor;
 
       // Fail-fast ANTES de processar imagens com sharp ou gravar no bucket final
-      const visibleCount =
-        await this.deps.repository.countVisibleArtworksByParticipant(
-          verified.participantId
+      const maxPerDay = this.getMaxArtworksPerDay();
+      const todayCount =
+        await this.deps.repository.countArtworksCreatedSinceByParticipant(
+          verified.participantId,
+          this.getCurrentDayStartIso()
         );
-      if (visibleCount >= MAX_VISIBLE_ARTWORKS_PER_ARTIST) {
+      if (todayCount >= maxPerDay) {
         await this.deps.storage
           .removeFiles("iskra-media-quarantine", quarantinePaths)
           .catch(() => {});
@@ -508,9 +546,9 @@ export class CirculationService {
           .markUploadSessionStatus(session.id, "aborted")
           .catch(() => {});
         throw new CirculationServiceError(
-          409,
-          ARTIST_ARTWORK_LIMIT_REACHED_CODE,
-          ARTIST_ARTWORK_LIMIT_MESSAGE
+          429,
+          DAILY_ARTWORK_LIMIT_REACHED_CODE,
+          buildDailyArtworkLimitMessage(maxPerDay)
         );
       }
     }
@@ -546,9 +584,11 @@ export class CirculationService {
         position: 0 | 1 | 2;
         width: number;
         height: number;
+        file_hash: string;
       }> = [];
+      const seenBatchHashes = new Set<string>();
 
-      // Vistoria + reprocessamento sharp (remove EXIF/GPS -> WebP)
+      // Vistoria + reprocessamento sharp (remove EXIF/GPS -> WebP) + verificação SHA-256 (Seção 2.4 / 8.2)
       for (const spec of imageSpecs) {
         const rawBuf = await this.deps.storage.downloadBuffer(
           "iskra-media-quarantine",
@@ -558,6 +598,30 @@ export class CirculationService {
           buffer: rawBuf,
           declaredMime: spec.mime_type,
         });
+
+        if (seenBatchHashes.has(reprocessed.fileHash)) {
+          throw new CirculationServiceError(
+            409,
+            DUPLICATE_IMAGE_HASH_CODE,
+            DUPLICATE_IMAGE_HASH_MESSAGE
+          );
+        }
+        seenBatchHashes.add(reprocessed.fileHash);
+
+        if (existingParticipantId) {
+          const alreadyExistsForParticipant =
+            await this.deps.repository.hasParticipantImageWithHash(
+              existingParticipantId,
+              reprocessed.fileHash
+            );
+          if (alreadyExistsForParticipant) {
+            throw new CirculationServiceError(
+              409,
+              DUPLICATE_IMAGE_HASH_CODE,
+              DUPLICATE_IMAGE_HASH_MESSAGE
+            );
+          }
+        }
 
         const pos = (spec.position ?? 0) as 0 | 1 | 2;
         const finalPath = `artworks/${mediaBatchId}/img-${pos}.${reprocessed.extension}`;
@@ -575,6 +639,7 @@ export class CirculationService {
           position: pos,
           width: reprocessed.width,
           height: reprocessed.height,
+          file_hash: reprocessed.fileHash,
         });
       }
 
@@ -628,6 +693,8 @@ export class CirculationService {
             slug,
             title: parsed.data.title,
             description: parsed.data.description,
+            materials: parsed.data.materials ?? null,
+            technicalSheet: parsed.data.technical_sheet ?? null,
             status: targetStatus,
             audioBucket,
             audioPath,
@@ -640,6 +707,7 @@ export class CirculationService {
               parsed.data.contact_value && parsed.data.contact_value.length >= 3
                 ? parsed.data.contact_value
                 : null,
+            maxArtworksPerDay: this.getMaxArtworksPerDay(),
           });
           break;
         } catch (err) {
@@ -714,7 +782,12 @@ export class CirculationService {
         throw new CirculationServiceError(422, err.code, err.message);
       }
       if (err instanceof RepositoryConflictError) {
-        const status = err.code === "NEIGHBORHOOD_INACTIVE" ? 422 : 409;
+        const status =
+          err.code === "NEIGHBORHOOD_INACTIVE"
+            ? 422
+            : err.code === "DAILY_ARTWORK_LIMIT_REACHED"
+              ? 429
+              : 409;
         throw new CirculationServiceError(status, err.code, err.message);
       }
       throw new CirculationServiceError(
@@ -804,9 +877,10 @@ export class CirculationService {
       await this.deps.storage.removeFiles("iskra-media-private", privatePaths);
     }
 
-    const remainingVisibleCount =
-      await this.deps.repository.countVisibleArtworksByParticipant(
-        verified.participantId
+    const todayCount =
+      await this.deps.repository.countArtworksCreatedSinceByParticipant(
+        verified.participantId,
+        this.getCurrentDayStartIso()
       );
 
     return {
@@ -815,8 +889,8 @@ export class CirculationService {
       slug: deleted.slug,
       vulgo_slug: deleted.vulgoSlug || vulgoSlug,
       removed_files_count: deleted.mediaFiles.length,
-      visible_artworks_count: remainingVisibleCount,
-      max_visible_artworks: MAX_VISIBLE_ARTWORKS_PER_ARTIST,
+      artworks_today_count: todayCount,
+      max_artworks_per_day: this.getMaxArtworksPerDay(),
     };
   }
 
@@ -1076,28 +1150,10 @@ export async function listPublicArtworks(
 
   const repo = new SupabaseCirculationRepository(adminClient, siteUrl);
   const artworks = await repo.listPublishedArtworks(filter);
-  const sparksRepo = new SupabaseSparksRepository(adminClient);
-  const sparkMap = await sparksRepo
-    .getSparkSummariesByArtworkIds(artworks.map((a) => a.id))
-    .catch(() => new Map());
 
   return {
     source: "supabase",
-    artworks: artworks.map((art) => {
-      const sparkSummary = sparkMap.get(art.id) ?? EMPTY_ARTWORK_SPARK_SUMMARY;
-      const totalSparks = Math.max(
-        art.sparks?.total_sparks ?? 0,
-        sparkSummary.total_sparks
-      );
-      return {
-        ...art,
-        moral: Math.max(art.moral ?? 0, totalSparks),
-        sparks: {
-          ...sparkSummary,
-          total_sparks: totalSparks,
-        },
-      };
-    }),
+    artworks,
   };
 }
 
@@ -1113,31 +1169,7 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
 
   const repo = new SupabaseCirculationRepository(adminClient);
   const artwork = await repo.findPublicArtworkBySlug(slug);
-  if (!artwork) {
-    return { source: "supabase", artwork: null };
-  }
-
-  const sparksRepo = new SupabaseSparksRepository(adminClient);
-  const summary = await sparksRepo
-    .getArtworkSparkSummary(artwork.id)
-    .catch(() => EMPTY_ARTWORK_SPARK_SUMMARY);
-
-  const totalSparks = Math.max(
-    artwork.sparks?.total_sparks ?? 0,
-    summary.total_sparks
-  );
-
-  return {
-    source: "supabase",
-    artwork: {
-      ...artwork,
-      moral: Math.max(artwork.moral ?? 0, totalSparks),
-      sparks: {
-        ...summary,
-        total_sparks: totalSparks,
-      },
-    },
-  };
+  return { source: "supabase", artwork };
 }
 
 export async function getPublicParticipantBySlug(vulgoSlug: string): Promise<{
@@ -1231,18 +1263,11 @@ export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
   const ranked = [...withCover].sort((a, b) => {
     const scanA = moralByArtwork.get(a.id) ?? { general: 0, territorial: 0 };
     const scanB = moralByArtwork.get(b.id) ?? { general: 0, territorial: 0 };
-    const sparksA = a.sparks?.total_sparks ?? 0;
-    const sparksB = b.sparks?.total_sparks ?? 0;
 
-    // Moral real da obra: prioriza `artworks.moral` persistido atomicamente (com fallback seguro)
-    const totalMoralA = Math.max(a.moral ?? 0, sparksA + scanA.general);
-    const totalMoralB = Math.max(b.moral ?? 0, sparksB + scanB.general);
-
-    if (totalMoralB !== totalMoralA) return totalMoralB - totalMoralA;
+    if (scanB.general !== scanA.general) return scanB.general - scanA.general;
     if (scanB.territorial !== scanA.territorial) {
       return scanB.territorial - scanA.territorial;
     }
-    if (sparksB !== sparksA) return sparksB - sparksA;
 
     return b.created_at.localeCompare(a.created_at);
   });
@@ -1250,8 +1275,6 @@ export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
   const cap = Math.min(3, Math.max(0, limit));
   return ranked.slice(0, cap).map((art, index) => {
     const scanGeneral = moralByArtwork.get(art.id)?.general ?? 0;
-    const sparksTotal = art.sparks?.total_sparks ?? 0;
-    const moral = Math.max(art.moral ?? 0, sparksTotal + scanGeneral);
     const rank = (index + 1) as 1 | 2 | 3;
     return {
       id: art.id,
@@ -1259,7 +1282,7 @@ export async function listTopMoralArtworksForOrbit(limit = 3): Promise<
       vulgo: art.participant.vulgo,
       imageUrl: art.images[0].url,
       href: `/obra/${art.slug}`,
-      moral,
+      moral: scanGeneral,
       rank,
     };
   });

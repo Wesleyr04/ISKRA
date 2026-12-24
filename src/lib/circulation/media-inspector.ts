@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import { V4_MEDIA_LIMITS } from "@/domain/schemas/circulation.schema";
 
@@ -29,6 +30,8 @@ export interface ReprocessedImageResult {
   readonly width: number;
   readonly height: number;
   readonly sizeBytes: number;
+  /** SHA-256 em hexadecimal minúsculo do arquivo WebP final processado (Seção 2.4 / 9.6). */
+  readonly fileHash: string;
 }
 
 export interface InspectedAudioResult {
@@ -265,6 +268,8 @@ export async function inspectAndReprocessImage(input: {
       );
     }
 
+    const fileHash = crypto.createHash("sha256").update(data).digest("hex");
+
     return {
       buffer: data,
       mimeType: "image/webp",
@@ -272,6 +277,7 @@ export async function inspectAndReprocessImage(input: {
       width: info.width,
       height: info.height,
       sizeBytes: data.byteLength,
+      fileHash,
     };
   } catch (err) {
     if (err instanceof MediaInspectionError) throw err;

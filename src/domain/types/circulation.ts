@@ -1,6 +1,14 @@
-import type { ArtworkSparkSummary } from "./sparks";
-
 export type ParticipantStatus = "active" | "restricted";
+
+/** Campos complementares opcionais da ficha técnica da obra (Seção 9.5). */
+export interface ArtworkTechnicalSheet {
+  readonly technique?: string;
+  readonly dimensions?: string;
+  readonly year?: string;
+  readonly support?: string;
+  readonly edition?: string;
+  readonly notes?: string;
+}
 
 export type ArtworkStatus = "pending" | "published" | "hidden" | "deleted";
 
@@ -63,6 +71,8 @@ export interface V4Artwork {
   readonly slug: string;
   readonly title: string;
   readonly description: string;
+  readonly materials: string | null;
+  readonly technical_sheet: ArtworkTechnicalSheet | null;
   readonly status: ArtworkStatus;
   readonly audio_bucket: ArtworkMediaBucket | null;
   readonly audio_path: string | null;
@@ -82,6 +92,7 @@ export interface V4ArtworkImage {
   readonly position: 0 | 1 | 2;
   readonly width: number;
   readonly height: number;
+  readonly file_hash: string | null;
   readonly created_at: string;
 }
 
@@ -138,6 +149,8 @@ export interface PublicArtworkDTO {
   readonly qr_url: string;
   readonly title: string;
   readonly description: string;
+  readonly materials?: string | null;
+  readonly technical_sheet?: ArtworkTechnicalSheet | null;
   readonly status: ArtworkStatus;
   readonly created_at: string;
   readonly participant: {
@@ -163,10 +176,6 @@ export interface PublicArtworkDTO {
     readonly price_cents: number | null;
     readonly info: string | null;
   } | null;
-  /** Moral acumulada real persistida em `public.artworks.moral`. */
-  readonly moral?: number;
-  /** Agregados públicos de ignição/faíscas (nunca expõe visitor_hash nem dados individuais). */
-  readonly sparks?: ArtworkSparkSummary;
 }
 
 export interface PublicParticipantProfileDTO {

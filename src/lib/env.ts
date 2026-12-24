@@ -22,9 +22,20 @@ const serverEnvSchema = publicEnvSchema.extend({
     .min(1)
     .max(500)
     .default(50),
+  MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(5),
+  MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(30),
   ISKRA_SESSION_HMAC_SECRET: z.string().min(16).optional(),
   ISKRA_NETWORK_SALT_SECRET: z.string().min(16).optional(),
-  ISKRA_VISITOR_SALT: z.string().min(16).optional(),
   ISKRA_GEOLOCATION_MAX_ACCURACY_METERS: z.coerce
     .number()
     .int()
@@ -97,9 +108,12 @@ export function getServerSupabaseEnv() {
     ARTWORK_AUTO_PUBLISH: nonEmpty(process.env.ARTWORK_AUTO_PUBLISH) ?? "true",
     MAX_FORCE_PER_ARTWORK_PER_MONTH:
       nonEmpty(process.env.MAX_FORCE_PER_ARTWORK_PER_MONTH) ?? "50",
+    MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY:
+      nonEmpty(process.env.MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY) ?? "5",
+    MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY:
+      nonEmpty(process.env.MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY) ?? "30",
     ISKRA_SESSION_HMAC_SECRET: nonEmpty(process.env.ISKRA_SESSION_HMAC_SECRET),
     ISKRA_NETWORK_SALT_SECRET: nonEmpty(process.env.ISKRA_NETWORK_SALT_SECRET),
-    ISKRA_VISITOR_SALT: nonEmpty(process.env.ISKRA_VISITOR_SALT),
     ISKRA_GEOLOCATION_MAX_ACCURACY_METERS:
       nonEmpty(process.env.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS) ?? "500",
     ISKRA_GEOLOCATION_TIMEOUT_MS:
@@ -118,9 +132,10 @@ export function getServerSupabaseEnv() {
       serviceRoleKey: undefined,
       artworkAutoPublish: true,
       maxForcePerArtworkPerMonth: 50,
+      maxArtworksPerParticipantPerDay: 5,
+      maxNewPinsPerParticipantPerDay: 30,
       sessionHmacSecret: undefined,
       networkSaltSecret: undefined,
-      visitorSalt: undefined,
       geolocationMaxAccuracyMeters: 500,
       geolocationTimeoutMs: 10000,
     };
@@ -133,9 +148,12 @@ export function getServerSupabaseEnv() {
     serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,
     artworkAutoPublish: parsed.data.ARTWORK_AUTO_PUBLISH,
     maxForcePerArtworkPerMonth: parsed.data.MAX_FORCE_PER_ARTWORK_PER_MONTH,
+    maxArtworksPerParticipantPerDay:
+      parsed.data.MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY,
+    maxNewPinsPerParticipantPerDay:
+      parsed.data.MAX_NEW_PINS_PER_PARTICIPANT_PER_DAY,
     sessionHmacSecret: parsed.data.ISKRA_SESSION_HMAC_SECRET,
     networkSaltSecret: parsed.data.ISKRA_NETWORK_SALT_SECRET,
-    visitorSalt: parsed.data.ISKRA_VISITOR_SALT,
     geolocationMaxAccuracyMeters:
       parsed.data.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS,
     geolocationTimeoutMs: parsed.data.ISKRA_GEOLOCATION_TIMEOUT_MS,

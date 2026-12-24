@@ -8,7 +8,6 @@ export interface VulgoSearchResultDTO {
   readonly vulgoSlug: string;
   readonly accentColor: string;
   readonly artworksCount: number;
-  readonly totalMoral: number;
 }
 
 export interface DominatedNeighborhoodDTO {
@@ -26,7 +25,6 @@ export interface PublicVulgoProfileDTO {
   readonly accentColor: string;
   readonly createdAt: string;
   readonly artworksCount: number;
-  readonly totalMoral: number;
   readonly dominatedNeighborhoodsCount: number;
   readonly dominatedNeighborhoods: readonly DominatedNeighborhoodDTO[];
   readonly artworks: readonly PublicArtworkDTO[];

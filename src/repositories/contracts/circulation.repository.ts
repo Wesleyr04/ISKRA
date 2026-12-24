@@ -1,6 +1,7 @@
 import type {
   ArtworkMediaBucket,
   ArtworkStatus,
+  ArtworkTechnicalSheet,
   DeclaredUploadFileSpec,
   Neighborhood,
   Participant,
@@ -32,6 +33,8 @@ export interface AtomicArtworkCreationParams {
   readonly slug: string;
   readonly title: string;
   readonly description: string;
+  readonly materials: string | null;
+  readonly technicalSheet: ArtworkTechnicalSheet | null;
   readonly status: "pending" | "published";
   readonly audioBucket: ArtworkMediaBucket | null;
   readonly audioPath: string | null;
@@ -42,8 +45,10 @@ export interface AtomicArtworkCreationParams {
     readonly position: 0 | 1 | 2;
     readonly width: number;
     readonly height: number;
+    readonly file_hash: string;
   }[];
   readonly contactValue: string | null;
+  readonly maxArtworksPerDay: number;
 }
 
 export interface AtomicArtworkCreationResult {
@@ -109,7 +114,15 @@ export interface CirculationRepository {
     params: AtomicArtworkCreationParams
   ): Promise<AtomicArtworkCreationResult>;
 
-  countVisibleArtworksByParticipant(participantId: string): Promise<number>;
+  countArtworksCreatedSinceByParticipant(
+    participantId: string,
+    sinceIso: string
+  ): Promise<number>;
+
+  hasParticipantImageWithHash(
+    participantId: string,
+    fileHash: string
+  ): Promise<boolean>;
 
   deleteArtworkByArtistAtomic(params: {
     readonly artworkId: string;

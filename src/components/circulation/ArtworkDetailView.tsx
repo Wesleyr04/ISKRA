@@ -4,18 +4,24 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, MapPin, Share2 } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
-import {
-  STREET_COIN_VALUES,
-  type StreetCoinWalletDTO,
-} from "@/domain/types/coins";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
-import { StreetCoinsControl } from "./StreetCoinsControl";
 
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
-  initialWallet?: StreetCoinWalletDTO;
 }
+
+const TECHNICAL_SHEET_LABELS: ReadonlyArray<{
+  readonly key: "technique" | "dimensions" | "year" | "support" | "edition" | "notes";
+  readonly label: string;
+}> = [
+  { key: "technique", label: "Técnica" },
+  { key: "dimensions", label: "Dimensões" },
+  { key: "year", label: "Ano" },
+  { key: "support", label: "Suporte" },
+  { key: "edition", label: "Edição" },
+  { key: "notes", label: "Observações" },
+];
 
 function formatPriceBRL(cents: number | null): string {
   if (cents === null) return "Sob consulta";
@@ -29,10 +35,7 @@ function formatPriceBRL(cents: number | null): string {
  * Visualização pública da obra (`/obra/[slug]` — Seção 5.1).
  * REGRA ABSOLUTA: esta página jamais gera pontuação para o DOMÍNIO.
  */
-export function ArtworkDetailView({
-  artwork,
-  initialWallet,
-}: ArtworkDetailViewProps) {
+export function ArtworkDetailView({ artwork }: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
 
@@ -41,14 +44,13 @@ export function ArtworkDetailView({
     artwork.participant.vulgo_slug,
     artwork.participant.vulgo
   );
-  const resolvedWallet: StreetCoinWalletDTO = initialWallet ?? {
-    dayBrt: "",
-    availableCoins: [...STREET_COIN_VALUES],
-    usedCoins: [],
-    thrownOnArtwork: null,
-    hasStreetPass: false,
-    moral: artwork.moral ?? artwork.sparks?.total_sparks ?? 0,
-  };
+
+  const materialsText = artwork.materials?.trim() || null;
+  const technicalRows = TECHNICAL_SHEET_LABELS.flatMap(({ key, label }) => {
+    const val = artwork.technical_sheet?.[key]?.trim();
+    return val ? [{ key, label, value: val }] : [];
+  });
+  const hasTechnicalInfo = Boolean(materialsText || technicalRows.length > 0);
 
   const handleShare = async () => {
     const shareUrl =
@@ -203,11 +205,37 @@ export function ArtworkDetailView({
             </p>
           ) : null}
 
-          <StreetCoinsControl
-            artworkId={artwork.id}
-            artworkSlug={artwork.slug}
-            initialWallet={resolvedWallet}
-          />
+          {hasTechnicalInfo ? (
+            <section
+              aria-label="Ficha técnica da obra"
+              className="rounded-xl border border-white/[0.08] bg-[#111113] p-5 space-y-3"
+            >
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#8E8E93] uppercase">
+                Ficha técnica
+              </p>
+              <dl className="space-y-2 text-xs">
+                {materialsText ? (
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+                    <dt className="shrink-0 font-mono text-[11px] text-[#8E8E93] sm:w-28">
+                      Materiais
+                    </dt>
+                    <dd className="text-[#F5F5F7]/90">{materialsText}</dd>
+                  </div>
+                ) : null}
+                {technicalRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="flex flex-col gap-0.5 sm:flex-row sm:gap-3"
+                  >
+                    <dt className="shrink-0 font-mono text-[11px] text-[#8E8E93] sm:w-28">
+                      {row.label}
+                    </dt>
+                    <dd className="text-[#F5F5F7]/90">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
 
           {artwork.audio ? (
             <ArtworkAudioPlayer

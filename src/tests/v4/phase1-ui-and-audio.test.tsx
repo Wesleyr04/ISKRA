@@ -66,6 +66,31 @@ describe("ISKRA v4.4 — Fase 1: Teste 13 (Áudio sem autoplay/pausa ao sair e v
     expect(
       screen.queryByRole("link", { name: "Print disponível" })
     ).not.toBeInTheDocument();
+    // Sem ficha técnica cadastrada -> o bloco "Ficha técnica da obra" é omitido (não inventa campos)
+    expect(
+      screen.queryByRole("region", { name: "Ficha técnica da obra" })
+    ).not.toBeInTheDocument();
+
+    // Com materials e technical_sheet parciais -> renderiza apenas os campos informados
+    rerender(
+      <ArtworkDetailView
+        artwork={{
+          ...withoutPrint,
+          materials: "Pigmento mineral e spray",
+          technical_sheet: {
+            technique: "Estêncil manual",
+            year: "2026",
+          },
+        }}
+      />
+    );
+    const sheetRegion = screen.getByRole("region", {
+      name: "Ficha técnica da obra",
+    });
+    expect(sheetRegion).toHaveTextContent("Pigmento mineral e spray");
+    expect(sheetRegion).toHaveTextContent("Estêncil manual");
+    expect(sheetRegion).toHaveTextContent("2026");
+    expect(sheetRegion).not.toHaveTextContent("Dimensões");
   });
 
   it("permite seleção em cascata Estado -> Cidade -> Bairro com bairros homônimos e geração de PIN em /enviar", () => {

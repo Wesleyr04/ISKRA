@@ -27,13 +27,16 @@ import {
 
 const TEST_NETWORK_SECRET = "iskra-v4-test-network-salt-secret-32chars!!";
 
-async function makeValidJpegBuffer(withExif = false): Promise<Buffer> {
+async function makeValidJpegBuffer(
+  withExif = false,
+  bg: { r: number; g: number; b: number } = { r: 210, g: 189, b: 101 }
+): Promise<Buffer> {
   let pipeline = sharp({
     create: {
       width: 64,
       height: 48,
       channels: 3,
-      background: { r: 210, g: 189, b: 101 },
+      background: bg,
     },
   });
 
@@ -59,18 +62,26 @@ function makeValidMp3Buffer(): Buffer {
   return Buffer.concat([header, Buffer.alloc(64, 0xaa)]);
 }
 
-function createHarness(autoPublish = true) {
+function createHarness(
+  autoPublish = true,
+  options?: { maxArtworksPerDay?: number; nowFn?: () => Date }
+) {
   const storage = new InMemoryCirculationStorage();
   const repository = new InMemoryCirculationRepository(
     storage,
     "https://iskra.art.br"
   );
+  if (options?.nowFn) {
+    repository.nowFn = options.nowFn;
+  }
   const service = new CirculationService({
     repository,
     storage,
     siteUrl: "https://iskra.art.br",
     networkSaltSecret: TEST_NETWORK_SECRET,
     autoPublish,
+    maxArtworksPerDay: options?.maxArtworksPerDay,
+    nowFn: options?.nowFn,
   });
   return { storage, repository, service };
 }
@@ -692,6 +703,44 @@ describe("ISKRA v4.4 — Fase 1: Testes Obrigatórios (Identidade, PIN, Mídia, 
     expect(rlsSql).toContain("iskra-media-public");
     expect(rlsSql).toContain("iskra-media-quarantine");
 
+    // Delta v4.6 Fase 1: materials, technical_sheet, file_hash, limite diário e duplicata SHA-256
+    const v46DeltaSql = fs.readFileSync(
+      path.join(migrationsDir, "202612240001_iskra_v46_phase1_delta.sql"),
+      "utf8"
+    );
+    expect(v46DeltaSql).toContain("ADD COLUMN IF NOT EXISTS materials text");
+    expect(v46DeltaSql).toContain("ADD COLUMN IF NOT EXISTS technical_sheet jsonb");
+    expect(v46DeltaSql).toContain("ADD COLUMN IF NOT EXISTS file_hash text");
+    expect(v46DeltaSql).toContain("idx_artwork_images_file_hash");
+    expect(v46DeltaSql).toContain("DAILY_ARTWORK_LIMIT_REACHED");
+    expect(v46DeltaSql).toContain("DUPLICATE_IMAGE_HASH");
+    expect(v46DeltaSql).toContain("SET search_path = ''");
+    expect(v46DeltaSql).toContain("FROM PUBLIC, anon, authenticated;");
+    expect(v46DeltaSql).toContain("TO service_role;");
+
+    // Migrations pré-v4.6 de Faíscas/Moedas não devem mais existir
+    expect(
+      fs.existsSync(
+        path.join(migrationsDir, "202612200005_iskra_v4_artwork_sparks.sql")
+      )
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(
+          migrationsDir,
+          "202612210001_iskra_v4_ignition_sparks_atomic.sql"
+        )
+      )
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(
+          migrationsDir,
+          "202612220001_iskra_v4_street_coins_and_artist_quota.sql"
+        )
+      )
+    ).toBe(false);
+
     // Hash de rede rotaciona diariamente em America/Sao_Paulo e jamais contém o IP puro
     const hDay1 = computeDailyNetworkHash(
       "203.0.113.99",
@@ -706,5 +755,282 @@ describe("ISKRA v4.4 — Fase 1: Testes Obrigatórios (Identidade, PIN, Mídia, 
     expect(hDay1).not.toBe(hDay2);
     expect(hDay1).not.toContain("203.0.113.99");
     expect(generateOpaqueQrCode(12)).toMatch(/^[A-Za-z0-9]{12}$/);
+  });
+
+  it("14. Persiste materials e technical_sheet validados no servidor e rejeita campos desconhecidos no schema", async () => {
+    const { service, storage, repository } = createHarness(true);
+    const imgBuf = await makeValidJpegBuffer(false, { r: 40, g: 120, b: 180 });
+
+    const auth = await service.authorizeUpload(
+      {
+        vulgo: "Tinta",
+        pin: "T1nt4Pin",
+        is_new_participant: true,
+        files: [
+          {
+            slot: "image",
+            position: 0,
+            mime_type: "image/jpeg",
+            size_bytes: imgBuf.length,
+          },
+        ],
+      },
+      "203.0.113.60"
+    );
+    await storage.uploadBuffer(
+      "iskra-media-quarantine",
+      auth.uploads[0].quarantine_path,
+      imgBuf,
+      "image/jpeg"
+    );
+
+    // Rejeita campo arbitrário não autorizado em technical_sheet (schema .strict())
+    await expect(
+      service.finalizeArtworkSubmission(
+        {
+          upload_session_id: auth.upload_session_id,
+          vulgo: "Tinta",
+          pin: "T1nt4Pin",
+          is_new_participant: true,
+          neighborhood_id: "nb-sp-sao-paulo-centro",
+          title: "Estudo Inválido",
+          description: "",
+          technical_sheet: {
+            technique: "Serigrafia",
+            __injected_field: "malicious",
+          },
+        },
+        "203.0.113.60"
+      )
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    // Persiste corretamente materials + technical_sheet limpo (omitindo chaves vazias)
+    const created = await service.finalizeArtworkSubmission(
+      {
+        upload_session_id: auth.upload_session_id,
+        vulgo: "Tinta",
+        pin: "T1nt4Pin",
+        is_new_participant: true,
+        neighborhood_id: "nb-sp-sao-paulo-centro",
+        title: "Estudo em Serigrafia",
+        description: "Impressão manual.",
+        materials: "  Tinta vinílica sobre papel algodão 300g  ",
+        technical_sheet: {
+          technique: "Serigrafia 2 cores",
+          dimensions: "42 × 59 cm",
+          year: "2026",
+          support: "   ",
+        },
+      },
+      "203.0.113.60"
+    );
+
+    const dto = await repository.findPublicArtworkBySlug(created.slug);
+    expect(dto?.materials).toBe("Tinta vinílica sobre papel algodão 300g");
+    expect(dto?.technical_sheet).toEqual({
+      technique: "Serigrafia 2 cores",
+      dimensions: "42 × 59 cm",
+      year: "2026",
+    });
+
+    // file_hash SHA-256 salvo em artwork_images
+    const stored = await repository.findArtworkById(created.artwork_id);
+    expect(stored?.images[0]?.file_hash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("15. Rejeita duplicata exata de imagem (SHA-256) pelo mesmo participante limpando temporários e permite a outro participante", async () => {
+    const { service, storage, repository } = createHarness(true);
+    const sameImageBuf = await makeValidJpegBuffer(false, {
+      r: 180,
+      g: 60,
+      b: 40,
+    });
+
+    // 1. Artista A publica a imagem pela primeira vez
+    const authA1 = await service.authorizeUpload(
+      {
+        vulgo: "Rastro",
+        pin: "Rastr012",
+        is_new_participant: true,
+        files: [
+          {
+            slot: "image",
+            position: 0,
+            mime_type: "image/jpeg",
+            size_bytes: sameImageBuf.length,
+          },
+        ],
+      },
+      "203.0.113.70"
+    );
+    await storage.uploadBuffer(
+      "iskra-media-quarantine",
+      authA1.uploads[0].quarantine_path,
+      sameImageBuf,
+      "image/jpeg"
+    );
+    await service.finalizeArtworkSubmission(
+      {
+        upload_session_id: authA1.upload_session_id,
+        vulgo: "Rastro",
+        pin: "Rastr012",
+        is_new_participant: true,
+        neighborhood_id: "nb-sp-sao-paulo-centro",
+        title: "Obra Original",
+        description: "",
+      },
+      "203.0.113.70"
+    );
+    expect(storage.buckets["iskra-media-public"].size).toBe(1);
+
+    // 2. Artista A tenta republicar a MESMA imagem -> bloqueado com 409 DUPLICATE_IMAGE_HASH e sem deixar órfãos
+    const authA2 = await service.authorizeUpload(
+      {
+        vulgo: "Rastro",
+        pin: "Rastr012",
+        is_new_participant: false,
+        files: [
+          {
+            slot: "image",
+            position: 0,
+            mime_type: "image/jpeg",
+            size_bytes: sameImageBuf.length,
+          },
+        ],
+      },
+      "203.0.113.70"
+    );
+    await storage.uploadBuffer(
+      "iskra-media-quarantine",
+      authA2.uploads[0].quarantine_path,
+      sameImageBuf,
+      "image/jpeg"
+    );
+
+    await expect(
+      service.finalizeArtworkSubmission(
+        {
+          upload_session_id: authA2.upload_session_id,
+          vulgo: "Rastro",
+          pin: "Rastr012",
+          is_new_participant: false,
+          neighborhood_id: "nb-sp-sao-paulo-centro",
+          title: "Obra Duplicada",
+          description: "",
+        },
+        "203.0.113.70"
+      )
+    ).rejects.toMatchObject({ status: 409, code: "DUPLICATE_IMAGE_HASH" });
+
+    expect(storage.buckets["iskra-media-quarantine"].size).toBe(0);
+    expect(storage.buckets["iskra-media-public"].size).toBe(1);
+    expect(repository.artworks.size).toBe(1);
+
+    // 3. Artista B envia a mesma imagem -> PERMITIDO (detecção é por participante)
+    const authB1 = await service.authorizeUpload(
+      {
+        vulgo: "Vulto",
+        pin: "Vult0123",
+        is_new_participant: true,
+        files: [
+          {
+            slot: "image",
+            position: 0,
+            mime_type: "image/jpeg",
+            size_bytes: sameImageBuf.length,
+          },
+        ],
+      },
+      "203.0.113.71"
+    );
+    await storage.uploadBuffer(
+      "iskra-media-quarantine",
+      authB1.uploads[0].quarantine_path,
+      sameImageBuf,
+      "image/jpeg"
+    );
+
+    const createdB = await service.finalizeArtworkSubmission(
+      {
+        upload_session_id: authB1.upload_session_id,
+        vulgo: "Vulto",
+        pin: "Vult0123",
+        is_new_participant: true,
+        neighborhood_id: "nb-sp-sao-paulo-centro",
+        title: "Mesma imagem em outro vulgo",
+        description: "",
+      },
+      "203.0.113.71"
+    );
+    expect(createdB.status).toBe("published");
+    expect(repository.artworks.size).toBe(2);
+  });
+
+  it("16. Aplica limite diário configurável (MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY) e libera no dia civil seguinte (BRT)", async () => {
+    let fakeNow = new Date("2026-12-24T15:00:00.000Z"); // 12:00 BRT
+    const { service, storage } = createHarness(true, {
+      maxArtworksPerDay: 2,
+      nowFn: () => fakeNow,
+    });
+
+    const publishOne = async (
+      isNew: boolean,
+      idx: number,
+      rgb: { r: number; g: number; b: number }
+    ) => {
+      const img = await makeValidJpegBuffer(false, rgb);
+      const auth = await service.authorizeUpload(
+        {
+          vulgo: "Fagulha",
+          pin: "Fag12345",
+          is_new_participant: isNew,
+          files: [
+            {
+              slot: "image",
+              position: 0,
+              mime_type: "image/jpeg",
+              size_bytes: img.length,
+            },
+          ],
+        },
+        "203.0.113.80"
+      );
+      await storage.uploadBuffer(
+        "iskra-media-quarantine",
+        auth.uploads[0].quarantine_path,
+        img,
+        "image/jpeg"
+      );
+      return service.finalizeArtworkSubmission(
+        {
+          upload_session_id: auth.upload_session_id,
+          vulgo: "Fagulha",
+          pin: "Fag12345",
+          is_new_participant: isNew,
+          neighborhood_id: "nb-sp-sao-paulo-centro",
+          title: `Obra ${idx}`,
+          description: "",
+        },
+        "203.0.113.80"
+      );
+    };
+
+    // 2 publicações no mesmo dia -> aceitas
+    await publishOne(true, 1, { r: 10, g: 20, b: 30 });
+    await publishOne(false, 2, { r: 40, g: 50, b: 60 });
+
+    const checkToday = await service.checkVulgoAvailability("Fagulha");
+    expect(checkToday.artworks_today_count).toBe(2);
+    expect(checkToday.max_artworks_per_day).toBe(2);
+
+    // 3ª publicação no mesmo dia -> bloqueada com HTTP 429 DAILY_ARTWORK_LIMIT_REACHED
+    await expect(
+      publishOne(false, 3, { r: 70, g: 80, b: 90 })
+    ).rejects.toMatchObject({ status: 429, code: "DAILY_ARTWORK_LIMIT_REACHED" });
+
+    // Avança para o dia civil seguinte em America/Sao_Paulo -> volta a liberar
+    fakeNow = new Date("2026-12-25T03:05:00.000Z"); // 00:05 BRT do dia seguinte
+    const createdNextDay = await publishOne(false, 3, { r: 70, g: 80, b: 90 });
+    expect(createdNextDay.status).toBe("published");
   });
 });

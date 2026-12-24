@@ -14,7 +14,7 @@ export interface HomeMunicipalCityOption {
   readonly city_name: string;
 }
 
-export type HomeSortMode = "recent" | "most_sparks" | "trending";
+export type HomeSortMode = "recent" | "oldest";
 
 export interface CirculationHomeClientProps {
   artworks: readonly PublicArtworkDTO[];
@@ -80,28 +80,15 @@ export function CirculationHomeClient({
       return true;
     });
 
-    if (sortMode === "most_sparks") {
-      return [...filtered].sort((a, b) => {
-        const moralA = Math.max(a.moral ?? 0, a.sparks?.total_sparks ?? 0);
-        const moralB = Math.max(b.moral ?? 0, b.sparks?.total_sparks ?? 0);
-        if (moralB !== moralA) return moralB - moralA;
-        return Date.parse(b.created_at) - Date.parse(a.created_at);
-      });
+    if (sortMode === "oldest") {
+      return [...filtered].sort(
+        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)
+      );
     }
 
-    if (sortMode === "trending") {
-      return [...filtered].sort((a, b) => {
-        const recentDiff =
-          (b.sparks?.recent_sparks ?? 0) - (a.sparks?.recent_sparks ?? 0);
-        if (recentDiff !== 0) return recentDiff;
-        const totalDiff =
-          (b.sparks?.total_sparks ?? 0) - (a.sparks?.total_sparks ?? 0);
-        if (totalDiff !== 0) return totalDiff;
-        return Date.parse(b.created_at) - Date.parse(a.created_at);
-      });
-    }
-
-    return filtered;
+    return [...filtered].sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
+    );
   }, [artworks, stateFilter, cityFilter, neighborhoodFilter, sortMode]);
 
   return (
@@ -116,8 +103,7 @@ export function CirculationHomeClient({
             Obras em circulação
           </h1>
           <p className="hidden text-sm leading-relaxed text-white/60 sm:block">
-            Filtre por estado, cidade e bairro ou ordene pelas obras com mais
-            moral acumulada na rua.
+            Filtre por estado, cidade, bairro ou pesquise artistas pelo vulgo.
           </p>
         </div>
 
@@ -212,11 +198,8 @@ export function CirculationHomeClient({
             <option value="recent" className="bg-[#0c0c0c]">
               Ordenar: Recentes
             </option>
-            <option value="most_sparks" className="bg-[#0c0c0c]">
-              Ordenar: Mais moral
-            </option>
-            <option value="trending" className="bg-[#0c0c0c]">
-              Ordenar: Em alta
+            <option value="oldest" className="bg-[#0c0c0c]">
+              Ordenar: Mais antigas
             </option>
           </select>
         </div>
@@ -361,14 +344,6 @@ export function CirculationHomeClient({
                       </span>
                     </span>
                     <div className="flex shrink-0 items-center gap-3">
-                      <span
-                        title={`${Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)} moral`}
-                        aria-label={`${Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)} moral`}
-                        className="inline-flex items-center gap-1 font-mono text-[#F5F5F7]/90 tabular-nums"
-                      >
-                        <span>{Math.max(artwork.moral ?? 0, artwork.sparks?.total_sparks ?? 0)}</span>
-                        <span className="text-[10px] text-[#8E8E93]">moral</span>
-                      </span>
                       <Link
                         href={`/obra/${artwork.slug}`}
                         className="text-[#F5F5F7] hover:underline"
