@@ -4,12 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
-import type {
-  ArtworkPinPlacement,
-  ArtworkPinsStateDTO,
-} from "@/domain/types/moral";
+import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
-import { ArtworkPinOverlay } from "@/components/moral/ArtworkPinOverlay";
+import {
+  ArtworkPinOverlay,
+  type PinPointCoords,
+} from "@/components/moral/ArtworkPinOverlay";
 import { ArtworkPinsPanel } from "@/components/moral/ArtworkPinsPanel";
 import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
 
@@ -62,15 +63,10 @@ export function ArtworkDetailView({
   );
   const [showPinsLayer, setShowPinsLayer] = React.useState(true);
   const [isComposingPin, setIsComposingPin] = React.useState(false);
-  const [draftPlacement, setDraftPlacement] =
-    React.useState<ArtworkPinPlacement>({
-      x: 0.5,
-      y: 0.5,
-      scale: 1,
-      rotation: -4,
-      style: "stamp",
-      note: null,
-    });
+  const [draftCoords, setDraftCoords] = React.useState<PinPointCoords>({
+    x: 0.5,
+    y: 0.5,
+  });
 
   const activeImage = artwork.images[activeIndex] ?? artwork.images[0];
   const safeVulgoSlug = resolveSafeVulgoSlug(
@@ -97,15 +93,19 @@ export function ArtworkDetailView({
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-        {/* Galeria de 1 a 3 imagens (fidelidade cromática preservada, alfinetes em camada independente) */}
-        <div className="space-y-4">
+        {/* Galeria de 1 a 3 imagens + barra de alfinete acoplada (obra e confirmação visíveis juntas no mobile) */}
+        <div className="space-y-3">
           {activeImage ? (
             <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeImage.url}
                 alt={`${artwork.title} — imagem ${activeImage.position + 1}`}
-                className="mx-auto max-h-[76vh] w-full object-contain"
+                className={
+                  isComposingPin
+                    ? "mx-auto max-h-[44vh] w-full object-contain sm:max-h-[68vh]"
+                    : "mx-auto max-h-[72vh] w-full object-contain"
+                }
               />
               {activeIndex === 0 ? (
                 <ArtworkPinOverlay
@@ -114,16 +114,31 @@ export function ArtworkDetailView({
                       ? pinsState.pins
                       : []
                   }
-                  draftPlacement={isComposingPin ? draftPlacement : null}
-                  draftVulgo={pinsState.viewer_vulgo ?? "Seu alfinete"}
+                  draftCoords={isComposingPin ? draftCoords : null}
                   pickingPosition={isComposingPin}
-                  onPickPosition={({ x, y }) =>
-                    setDraftPlacement((prev) => ({ ...prev, x, y }))
-                  }
+                  onPickPosition={(coords) => setDraftCoords(coords)}
                 />
               ) : null}
             </div>
           ) : null}
+
+          <ArtworkPinsPanel
+            artworkId={artwork.id}
+            state={pinsState}
+            showPinsLayer={showPinsLayer}
+            onTogglePinsLayer={() => setShowPinsLayer((prev) => !prev)}
+            isComposing={isComposingPin}
+            draftCoords={draftCoords}
+            onOpenComposer={() => {
+              setActiveIndex(0);
+              setIsComposingPin(true);
+            }}
+            onCloseComposer={() => setIsComposingPin(false)}
+            onStateUpdated={(next) => {
+              setPinsState(next);
+              setShowPinsLayer(true);
+            }}
+          />
 
           {artwork.images.length > 1 ? (
             <div
@@ -200,8 +215,13 @@ export function ArtworkDetailView({
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#8E8E93]">
               <MapPin className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
               <span>
-                {artwork.neighborhood.name} · {artwork.neighborhood.city_name} /{" "}
-                {artwork.neighborhood.state_code}
+                {formatArtworkLocation({
+                  neighborhoodName: artwork.neighborhood.name,
+                  neighborhoodSlug: artwork.neighborhood.slug,
+                  cityName: artwork.neighborhood.city_name,
+                  stateCode: artwork.neighborhood.state_code,
+                  includeState: true,
+                })}
               </span>
             </div>
           </div>
@@ -251,25 +271,6 @@ export function ArtworkDetailView({
               title={artwork.audio.title}
             />
           ) : null}
-
-          <ArtworkPinsPanel
-            artworkId={artwork.id}
-            state={pinsState}
-            showPinsLayer={showPinsLayer}
-            onTogglePinsLayer={() => setShowPinsLayer((prev) => !prev)}
-            isComposing={isComposingPin}
-            draftPlacement={draftPlacement}
-            onOpenComposer={() => {
-              setActiveIndex(0);
-              setIsComposingPin(true);
-            }}
-            onCloseComposer={() => setIsComposingPin(false)}
-            onChangeDraft={setDraftPlacement}
-            onStateUpdated={(next) => {
-              setPinsState(next);
-              setShowPinsLayer(true);
-            }}
-          />
 
           {/* Dimensão comercial complementar: exibida SOMENTE quando print_available === true (Seção 10) */}
           {artwork.print?.available ? (

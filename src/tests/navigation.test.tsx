@@ -37,6 +37,14 @@ describe("ISKRA navigation and layout shell", () => {
     expect(
       within(desktopNav).getByRole("link", { name: "Domínio" })
     ).toHaveAttribute("href", "/dominio");
+    expect(
+      within(desktopNav).getByRole("link", { name: "Coleção" })
+    ).toHaveAttribute("href", "/colecao");
+
+    // Topbar mobile expõe atalho direto e relativo para Coleção
+    expect(
+      within(headers[1]).getByRole("link", { name: /Coleção/i })
+    ).toHaveAttribute("href", "/colecao");
 
     const mobileBottomNav = screen.getByRole("navigation", {
       name: "Navegação principal mobile",

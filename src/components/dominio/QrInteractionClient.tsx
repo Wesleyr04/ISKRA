@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, MapPin, ShieldCheck } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 
 export interface QrInteractionClientProps {
   qrCode: string;
@@ -157,8 +158,14 @@ export function QrInteractionClient({
             {artwork.title}
           </h1>
           <p className="font-mono text-[11px] text-[#8E8E93]">
-            Origem: {artwork.neighborhood.name} ·{" "}
-            {artwork.neighborhood.city_name}/{artwork.neighborhood.state_code}
+            Origem:{" "}
+            {formatArtworkLocation({
+              neighborhoodName: artwork.neighborhood.name,
+              neighborhoodSlug: artwork.neighborhood.slug,
+              cityName: artwork.neighborhood.city_name,
+              stateCode: artwork.neighborhood.state_code,
+              includeState: true,
+            })}
           </p>
         </div>
       </div>

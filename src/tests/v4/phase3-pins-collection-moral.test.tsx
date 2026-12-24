@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import { CollectionClient } from "@/components/moral/CollectionClient";
 import {
+  formatArtworkLocation,
+  isGenericMunicipalNeighborhood,
+} from "@/lib/circulation/location-format";
+import {
   computeMoralBreakdown,
   computeTriangularMilestone,
   reconcileMoralFromLedger,
@@ -842,10 +846,57 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.create_artwork_pin(uuid, uuid, jsonb, integer)");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.create_artwork_pin(uuid, uuid, jsonb, integer)");
     expect(sql).toContain("NOTIFY pgrst, 'reload schema';");
+
+    // Valida também a migration 0002 que corrige ambiguidade PL/pgSQL 42702 em create_artwork_pin
+    const fixSqlPath = path.resolve(
+      import.meta.dirname,
+      "../../../supabase/migrations/202612250002_iskra_v46_fix_create_artwork_pin_ambiguity.sql"
+    );
+    const fixSql = fs.readFileSync(fixSqlPath, "utf8");
+    expect(fixSql).toContain("#variable_conflict use_column");
+    expect(fixSql).toContain(
+      "ON CONFLICT ON CONSTRAINT uq_artwork_collection_participant_artwork DO NOTHING"
+    );
+    expect(fixSql).toContain("SECURITY DEFINER");
+    expect(fixSql).toContain("SET search_path = ''");
+    expect(fixSql).toContain("GRANT EXECUTE ON FUNCTION public.create_artwork_pin(uuid, uuid, jsonb, integer)");
+    expect(fixSql).toContain("NOTIFY pgrst, 'reload schema';");
   });
 
-  it("UI Fase 3: ArtworkDetailView integra Alfinete/Hype mantendo /obra/[slug] limpa (sem QR/Artes/Compartilhar) e CollectionClient exibe obra original limpa", async () => {
-    const sample = PREVIEW_PUBLIC_ARTWORKS[0];
+  it("UI Fase 3 (minimalista + mobile + sessão + Área Municipal): alfinete físico SVG sem controles extras, popover de vulgo, sessão com Trocar e localização limpa", async () => {
+    const sampleWithAreaMunicipal = {
+      ...PREVIEW_PUBLIC_ARTWORKS[0],
+      neighborhood: {
+        ...PREVIEW_PUBLIC_ARTWORKS[0].neighborhood,
+        name: "Área Municipal",
+        slug: "area-municipal",
+        city_name: "Ribeirão Preto",
+        city_slug: "ribeirao-preto",
+        state_code: "SP",
+      },
+    };
+
+    // Helper de localização omite "Área Municipal · " e preserva bairros reais
+    expect(
+      formatArtworkLocation({
+        neighborhoodName: "Área Municipal",
+        neighborhoodSlug: "area-municipal",
+        cityName: "Ribeirão Preto",
+        stateCode: "SP",
+      })
+    ).toBe("Ribeirão Preto / SP");
+    expect(
+      formatArtworkLocation({
+        neighborhoodName: "Centro",
+        neighborhoodSlug: "centro",
+        cityName: "São Paulo",
+        stateCode: "SP",
+      })
+    ).toBe("Centro · São Paulo / SP");
+    expect(
+      isGenericMunicipalNeighborhood({ name: "Área Municipal", slug: "area-municipal" })
+    ).toBe(true);
+
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -854,10 +905,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
             ok: true,
             pin: { is_first_pin: true, hype_count: 1 },
             state: {
-              artwork_id: sample.id,
+              artwork_id: sampleWithAreaMunicipal.id,
               hype: 1,
               viewer_authenticated: true,
-              viewer_vulgo: "VisitanteUI",
+              viewer_vulgo: "Dcontra",
               viewer_is_author: false,
               viewer_has_unlocked: true,
               viewer_has_active_pin: true,
@@ -865,16 +916,16 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
               pins: [
                 {
                   id: "pin-ui-1",
-                  participant_vulgo: "VisitanteUI",
-                  participant_vulgo_slug: "visitanteui",
+                  participant_vulgo: "Dcontra",
+                  participant_vulgo_slug: "dcontra",
                   participant_accent_color: "#ff4d2e",
                   placement: {
-                    x: 0.5,
-                    y: 0.5,
+                    x: 0.42,
+                    y: 0.38,
                     scale: 1,
-                    rotation: -4,
+                    rotation: 0,
                     style: "stamp",
-                    note: "visto na rua",
+                    note: null,
                   },
                   created_at: "2026-12-24T17:00:00.000Z",
                   is_mine: true,
@@ -884,16 +935,22 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
           }),
           { status: 201, headers: { "Content-Type": "application/json" } }
         )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
       );
 
     const { unmount } = render(
       <ArtworkDetailView
-        artwork={sample}
+        artwork={sampleWithAreaMunicipal}
         initialPinsState={{
-          artwork_id: sample.id,
+          artwork_id: sampleWithAreaMunicipal.id,
           hype: 0,
           viewer_authenticated: true,
-          viewer_vulgo: "VisitanteUI",
+          viewer_vulgo: "Dcontra",
           viewer_is_author: false,
           viewer_has_unlocked: false,
           viewer_has_active_pin: false,
@@ -902,6 +959,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
         }}
       />
     );
+
+    // Localização limpa sem "Área Municipal · "
+    expect(screen.getByText("Ribeirão Preto / SP")).toBeInTheDocument();
+    expect(screen.queryByText(/Área Municipal/i)).not.toBeInTheDocument();
 
     // /obra/[slug] continua 100% limpa de QR permanente, Artes de divulgação e Compartilhar
     expect(screen.queryByText(/QR Code permanente/i)).not.toBeInTheDocument();
@@ -912,11 +973,33 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       screen.queryByRole("button", { name: /Compartilhar/i })
     ).not.toBeInTheDocument();
 
-    // Hype inicial = 0 e botão "Alfinetar obra" funcional
+    // Abre modo de cravar alfinete
     expect(screen.getByTestId("artwork-hype-count")).toHaveTextContent(
       "0 alfinetes ativos"
     );
     fireEvent.click(screen.getByRole("button", { name: /Alfinetar obra/i }));
+
+    // Garante ausência total das invenções removidas (Selo, Fita, Etiqueta, Cobertura, Escala, Inclinação, Seu alfinete, Nota curta)
+    for (const forbidden of [
+      /^Selo$/i,
+      /^Fita$/i,
+      /^Etiqueta$/i,
+      /^Cobertura$/i,
+      /Escala/i,
+      /Inclinação/i,
+      /Seu alfinete/i,
+      /Nota curta/i,
+    ]) {
+      expect(screen.queryByText(forbidden)).not.toBeInTheDocument();
+    }
+
+    // Prévia exibe apenas o alfinete SVG (sem texto) + sessão reconhecida ("Alfinetando como @Dcontra")
+    expect(screen.getByTestId("draft-pin-marker")).toBeInTheDocument();
+    expect(screen.getByText(/Toque na imagem para cravar o alfinete/i)).toBeInTheDocument();
+    expect(screen.getByText(/@Dcontra/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Trocar/i })).toBeInTheDocument();
+
+    // Confirma o alfinete enviando apenas coordenadas { x, y }
     fireEvent.click(screen.getByRole("button", { name: /Confirmar alfinete/i }));
 
     await waitFor(() => {
@@ -927,16 +1010,56 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     expect(
       screen.getByRole("button", { name: /Retirar meu alfinete/i })
     ).toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const postBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    expect(postBody).toEqual({ placement: { x: 0.5, y: 0.5 } });
+
+    // Clicar no alfinete cravado abre popover discreto com apenas o vulgo e link relativo
+    const pinnedBtn = screen.getByRole("button", { name: "Alfinete de Dcontra" });
+    fireEvent.click(pinnedBtn);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Dcontra");
+    expect(
+      screen.getByRole("link", { name: "Dcontra" })
+    ).toHaveAttribute("href", "/vulgo/dcontra");
+
     unmount();
 
-    // CollectionClient exibe imagem original (sem camada de alfinetes) e ficha técnica
+    // Testa botão "Trocar" reabrindo campos de vulgo/PIN para sessão já autenticada
+    const { unmount: unmountSwitch } = render(
+      <ArtworkDetailView
+        artwork={sampleWithAreaMunicipal}
+        initialPinsState={{
+          artwork_id: sampleWithAreaMunicipal.id,
+          hype: 0,
+          viewer_authenticated: true,
+          viewer_vulgo: "Dcontra",
+          viewer_is_author: false,
+          viewer_has_unlocked: false,
+          viewer_has_active_pin: false,
+          viewer_active_pin_id: null,
+          pins: [],
+        }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Alfinetar obra/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Trocar/i }));
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Vulgo")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("PIN")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("link", { name: /publicar uma obra/i })
+    ).toHaveAttribute("href", "/enviar");
+    unmountSwitch();
+
+    // CollectionClient exibe imagem original limpa (sem camada de alfinetes), ficha técnica e localização sem "Área Municipal"
     render(
       <CollectionClient
         initialCollection={{
           participant: {
-            vulgo: "VisitanteUI",
-            vulgo_slug: "visitanteui",
+            vulgo: "Dcontra",
+            vulgo_slug: "dcontra",
             accent_color: "#ff4d2e",
           },
           total_items: 1,
@@ -944,22 +1067,22 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
             {
               entry_id: "entry-1",
               acquired_at: "2026-12-24T17:00:00.000Z",
-              artwork_id: sample.id,
-              slug: sample.slug,
-              title: sample.title,
-              description: sample.description,
+              artwork_id: sampleWithAreaMunicipal.id,
+              slug: sampleWithAreaMunicipal.slug,
+              title: sampleWithAreaMunicipal.title,
+              description: sampleWithAreaMunicipal.description,
               materials: "Tinta acrílica sobre tela",
               technical_sheet: { technique: "Acrílica", year: "2026" },
-              original_image_url: sample.images[0]?.url ?? null,
+              original_image_url: sampleWithAreaMunicipal.images[0]?.url ?? null,
               artist: {
-                vulgo: sample.participant.vulgo,
-                vulgo_slug: sample.participant.vulgo_slug,
-                accent_color: sample.participant.accent_color,
+                vulgo: sampleWithAreaMunicipal.participant.vulgo,
+                vulgo_slug: sampleWithAreaMunicipal.participant.vulgo_slug,
+                accent_color: sampleWithAreaMunicipal.participant.accent_color,
               },
               territory: {
-                neighborhood_name: sample.neighborhood.name,
-                city_name: sample.neighborhood.city_name,
-                state_code: sample.neighborhood.state_code,
+                neighborhood_name: "Área Municipal",
+                city_name: "Ribeirão Preto",
+                state_code: "SP",
               },
               has_active_pin: true,
             },
@@ -970,6 +1093,8 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
 
     expect(screen.getByText(/Obras que você alfinetou/i)).toBeInTheDocument();
     expect(screen.getByText("Tinta acrílica sobre tela")).toBeInTheDocument();
+    expect(screen.getByText("Ribeirão Preto / SP")).toBeInTheDocument();
+    expect(screen.queryByText(/Área Municipal/i)).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText("Camada de alfinetes ativos")
     ).not.toBeInTheDocument();

@@ -177,6 +177,10 @@ export async function POST(
 
     console.error("[ISKRA:POST /api/artworks/[id]/pins] unexpected", {
       error_name: err instanceof Error ? err.name : "UnknownError",
+      error_message:
+        err instanceof Error
+          ? err.message.replace(/scrypt\$[^\s"'`]+/gi, "[REDACTED]")
+          : "UnknownError",
     });
     return NextResponse.json(
       {

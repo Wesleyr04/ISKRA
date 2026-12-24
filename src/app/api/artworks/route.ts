@@ -7,6 +7,11 @@ import {
 import { getServerSupabaseEnv } from "@/lib/env";
 import { extractTrustedClientIp } from "@/lib/circulation/network-hash";
 import {
+  buildParticipantCookieOptions,
+  ISKRA_PARTICIPANT_COOKIE_NAME,
+} from "@/lib/moral/participant-session";
+import { createProductionMoralService } from "@/services/moral.service";
+import {
   resolvePublicSiteUrl,
   SiteUrlConfigurationError,
   tryResolvePublicSiteUrl,
@@ -95,10 +100,34 @@ export async function POST(request: Request) {
       revalidatePath(`/vulgo/${created.participant.vulgo_slug}`);
     }
 
-    return NextResponse.json(created, {
+    const response = NextResponse.json(created, {
       status: 201,
       headers: { "Cache-Control": "no-store" },
     });
+
+    // Emite automaticamente a sessão HttpOnly do participante ao publicar obra
+    // para que ele não precise redigitar vulgo/PIN ao alfinetar ou abrir /colecao
+    if (created.participant?.vulgo_slug) {
+      try {
+        const moralService = createProductionMoralService();
+        const token = moralService
+          ? await moralService.issueSessionTokenByVulgoSlug(
+              created.participant.vulgo_slug
+            )
+          : null;
+        if (token) {
+          response.cookies.set(
+            ISKRA_PARTICIPANT_COOKIE_NAME,
+            token,
+            buildParticipantCookieOptions()
+          );
+        }
+      } catch {
+        // Nunca falhar a publicação por erro auxiliar de sessão
+      }
+    }
+
+    return response;
   } catch (err) {
     if (err instanceof SiteUrlConfigurationError) {
       return NextResponse.json(

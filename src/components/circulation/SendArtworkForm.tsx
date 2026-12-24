@@ -22,6 +22,7 @@ import {
 } from "@/domain/schemas/circulation.schema";
 import type { Neighborhood } from "@/domain/types/circulation";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
+import { isGenericMunicipalNeighborhood } from "@/lib/circulation/location-format";
 import { optimizeImageForUpload } from "@/lib/circulation/client-image-optimizer";
 import {
   normalizeQuarantineContentType,
@@ -253,7 +254,10 @@ export function SendArtworkForm({
   const neighborhoodsForCity = React.useMemo(() => {
     if (!selectedState || !selectedCitySlug) return [];
     return neighborhoods.filter(
-      (n) => n.state_code === selectedState && n.city_slug === selectedCitySlug
+      (n) =>
+        n.state_code === selectedState &&
+        n.city_slug === selectedCitySlug &&
+        !isGenericMunicipalNeighborhood({ name: n.name, slug: n.slug })
     );
   }, [neighborhoods, selectedState, selectedCitySlug]);
 

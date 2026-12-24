@@ -151,6 +151,17 @@ export class MoralService {
   }
 
   /**
+   * Emite cookie de sessão assinado para um participante recém-autenticado
+   * no próprio servidor (ex.: logo após publicar obra em `POST /api/artworks`).
+   */
+  async issueSessionTokenByVulgoSlug(vulgoSlug: string): Promise<string | null> {
+    const participant =
+      await this.deps.repository.findParticipantByVulgoSlug(vulgoSlug);
+    if (!participant || participant.status !== "active") return null;
+    return this.issueSessionToken(participant);
+  }
+
+  /**
    * Autentica participante existente via vulgo + PIN (`scrypt`), aplicando
    * bloqueio progressivo contra brute force em `participant_credentials`.
    */

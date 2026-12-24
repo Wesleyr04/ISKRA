@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 
 export interface PrintsCatalogViewProps {
@@ -142,9 +143,13 @@ export function PrintsCatalogView({ prints }: PrintsCatalogViewProps) {
                     <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#8E8E93]">
                       <MapPin className="size-3" aria-hidden="true" />
                       <span>
-                        {artwork.neighborhood.name} ·{" "}
-                        {artwork.neighborhood.city_name}/
-                        {artwork.neighborhood.state_code}
+                        {formatArtworkLocation({
+                          neighborhoodName: artwork.neighborhood.name,
+                          neighborhoodSlug: artwork.neighborhood.slug,
+                          cityName: artwork.neighborhood.city_name,
+                          stateCode: artwork.neighborhood.state_code,
+                          includeState: true,
+                        })}
                       </span>
                     </p>
 

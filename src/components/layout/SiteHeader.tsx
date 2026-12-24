@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Layers, Map, Plus } from "lucide-react";
+import { Bookmark, Home, Layers, Map, Plus } from "lucide-react";
 import { ISKRA_PRIMARY_ACTION } from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +93,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         </div>
       </header>
 
-      {/* Mobile Topbar mínima (apenas marca) */}
+      {/* Mobile Topbar mínima (marca + acesso direto à Coleção) */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-[#0c0c0c]/85 px-5 backdrop-blur-md md:hidden">
         <Link
           href="/"
@@ -102,9 +102,19 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         >
           ISKRA
         </Link>
-        <span className="font-mono text-[10px] uppercase tracking-widest text-white/40">
-          circulação urbano-digital
-        </span>
+        <Link
+          href="/colecao"
+          aria-current={isRouteActive(pathname, "/colecao") ? "page" : undefined}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors",
+            isRouteActive(pathname, "/colecao")
+              ? "border-[#ff4d2e] bg-[#ff4d2e]/15 text-[#ff4d2e]"
+              : "border-white/15 bg-white/[0.03] text-white/80 hover:border-white/40 hover:text-white"
+          )}
+        >
+          <Bookmark className="h-3 w-3" aria-hidden="true" />
+          <span>Coleção</span>
+        </Link>
       </header>
 
       {/* Mobile Bottom Navigation */}

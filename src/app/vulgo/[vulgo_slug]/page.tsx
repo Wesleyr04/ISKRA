@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowRight, MapPin } from "lucide-react";
 import { SiteShell } from "@/components/layout";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 import { getPublicParticipantMoralSafe } from "@/services/moral.service";
 import { getPublicVulgoProfile } from "@/services/vulgo.service";
 
@@ -196,9 +197,13 @@ async function VulgoProfileContent({
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <MapPin className="size-3 shrink-0" aria-hidden="true" />
                       <span className="truncate">
-                        {artwork.neighborhood.name} ·{" "}
-                        {artwork.neighborhood.city_name} /{" "}
-                        {artwork.neighborhood.state_code}
+                        {formatArtworkLocation({
+                          neighborhoodName: artwork.neighborhood.name,
+                          neighborhoodSlug: artwork.neighborhood.slug,
+                          cityName: artwork.neighborhood.city_name,
+                          stateCode: artwork.neighborhood.state_code,
+                          includeState: true,
+                        })}
                       </span>
                     </span>
 

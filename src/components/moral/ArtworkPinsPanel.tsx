@@ -3,11 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { Eye, EyeOff, Layers, Pin, PinOff } from "lucide-react";
-import type {
-  ArtworkPinPlacement,
-  ArtworkPinsStateDTO,
-  ArtworkPinStyle,
-} from "@/domain/types/moral";
+import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
+import type { PinPointCoords } from "./ArtworkPinOverlay";
 
 export interface ArtworkPinsPanelProps {
   readonly artworkId: string;
@@ -15,42 +12,64 @@ export interface ArtworkPinsPanelProps {
   readonly showPinsLayer: boolean;
   readonly onTogglePinsLayer: () => void;
   readonly isComposing: boolean;
-  readonly draftPlacement: ArtworkPinPlacement;
+  readonly draftCoords: PinPointCoords;
   readonly onOpenComposer: () => void;
   readonly onCloseComposer: () => void;
-  readonly onChangeDraft: (next: ArtworkPinPlacement) => void;
   readonly onStateUpdated: (nextState: ArtworkPinsStateDTO) => void;
 }
 
-const PIN_STYLES: ReadonlyArray<{
-  readonly value: ArtworkPinStyle;
-  readonly label: string;
-}> = [
-  { value: "stamp", label: "Selo" },
-  { value: "tape", label: "Fita" },
-  { value: "tag", label: "Etiqueta" },
-  { value: "cover", label: "Cobertura" },
-];
-
+/**
+ * Barra compacta de Alfinete + Hype acoplada diretamente abaixo da imagem da obra.
+ * - Zero controles de estilo/escala/rotação/nota (o gesto é apenas cravar o alfinete);
+ * - Mantém obra e confirmação visíveis juntos na viewport mobile;
+ * - Reutiliza sessão HttpOnly do participante ("Alfinetando como @vulgo · Trocar")
+ *   para evitar redigitar vulgo e PIN a cada alfinete.
+ */
 export function ArtworkPinsPanel({
   artworkId,
   state,
   showPinsLayer,
   onTogglePinsLayer,
   isComposing,
-  draftPlacement,
+  draftCoords,
   onOpenComposer,
   onCloseComposer,
-  onChangeDraft,
   onStateUpdated,
 }: ArtworkPinsPanelProps) {
   const [vulgo, setVulgo] = React.useState("");
   const [pin, setPin] = React.useState("");
   const [showPin, setShowPin] = React.useState(false);
+  const [switchingAccount, setSwitchingAccount] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
   const submittingRef = React.useRef(false);
+
+  const needsCredentials = !state.viewer_authenticated || switchingAccount;
+
+  const handleSwitchParticipant = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setSwitchingAccount(true);
+    try {
+      await fetch("/api/participants/session", {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      onStateUpdated({
+        ...state,
+        viewer_authenticated: false,
+        viewer_vulgo: null,
+        viewer_is_author: false,
+        viewer_has_unlocked: false,
+        viewer_has_active_pin: false,
+        viewer_active_pin_id: null,
+        pins: [],
+      });
+    } catch {
+      // Mesmo se falhar rede, abre os campos para trocar vulgo+PIN
+    }
+  };
 
   const handleSubmitPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +77,7 @@ export function ArtworkPinsPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!state.viewer_authenticated) {
+    if (needsCredentials) {
       if (vulgo.trim().length < 2 || pin.trim().length < 4) {
         setErrorMessage("Informe seu vulgo e seu PIN para alfinetar esta obra.");
         return;
@@ -69,19 +88,25 @@ export function ArtworkPinsPanel({
     setBusy(true);
     try {
       const payload: Record<string, unknown> = {
-        placement: draftPlacement,
+        placement: {
+          x: draftCoords.x,
+          y: draftCoords.y,
+        },
       };
-      if (!state.viewer_authenticated) {
+      if (needsCredentials) {
         payload.vulgo = vulgo.trim();
         payload.pin = pin;
       }
 
-      const res = await fetch(`/api/artworks/${encodeURIComponent(artworkId)}/pins`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(
+        `/api/artworks/${encodeURIComponent(artworkId)}/pins`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify(payload),
+        }
+      );
 
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -98,11 +123,12 @@ export function ArtworkPinsPanel({
 
       onStateUpdated(data.state);
       onCloseComposer();
+      setSwitchingAccount(false);
       setPin("");
       setSuccessMessage(
         data.pin?.is_first_pin
-          ? "Alfinete fixado! Obra adicionada à sua Coleção."
-          : "Alfinete fixado novamente na obra."
+          ? "Alfinete cravado! Obra salva na sua Coleção."
+          : "Alfinete cravado novamente."
       );
     } catch (err) {
       setErrorMessage(
@@ -146,7 +172,7 @@ export function ArtworkPinsPanel({
 
       onStateUpdated(data.state);
       setSuccessMessage(
-        "Seu alfinete foi retirado. A obra continua salva na sua Coleção."
+        "Alfinete retirado. A obra continua salva na sua Coleção."
       );
     } catch (err) {
       setErrorMessage(
@@ -163,256 +189,199 @@ export function ArtworkPinsPanel({
   return (
     <section
       aria-label="Alfinetes e Hype da obra"
-      className="rounded-xl border border-white/[0.08] bg-[#111113] p-5 space-y-4"
+      className="rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3.5 space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="font-mono text-[10px] tracking-[0.16em] text-[#8E8E93] uppercase">
-            Hype · Alfinetes
-          </p>
+      {/* Linha principal compacta acoplada à imagem */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
           <p
             data-testid="artwork-hype-count"
-            className="font-mono text-sm text-[#F5F5F7] tabular-nums"
+            className="font-mono text-xs text-[#F5F5F7] tabular-nums"
           >
             {state.hype} {state.hype === 1 ? "alfinete ativo" : "alfinetes ativos"}
           </p>
+
+          {state.viewer_has_unlocked && state.pins.length > 0 ? (
+            <button
+              type="button"
+              onClick={onTogglePinsLayer}
+              aria-pressed={showPinsLayer}
+              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1 font-mono text-[10px] tracking-[0.1em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 cursor-pointer"
+            >
+              <Layers className="size-3" aria-hidden="true" />
+              <span>{showPinsLayer ? "Obra limpa" : "Ver alfinetes"}</span>
+            </button>
+          ) : null}
         </div>
 
-        {state.viewer_has_unlocked && state.pins.length > 0 ? (
-          <button
-            type="button"
-            onClick={onTogglePinsLayer}
-            aria-pressed={showPinsLayer}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#16161A] px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 cursor-pointer"
-          >
-            <Layers className="size-3.5" aria-hidden="true" />
-            <span>{showPinsLayer ? "Ver obra limpa" : "Ver intervenções"}</span>
-          </button>
+        {!isComposing ? (
+          state.viewer_is_author ? (
+            <div className="flex items-center gap-2 text-[11px] text-[#8E8E93]">
+              <span>Sua obra ({state.viewer_vulgo})</span>
+              <button
+                type="button"
+                onClick={handleSwitchParticipant}
+                className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+              >
+                Trocar
+              </button>
+            </div>
+          ) : state.viewer_has_active_pin ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRemovePin}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#ff4d2e] hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
+              >
+                <PinOff className="size-3.5" aria-hidden="true" />
+                <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
+              </button>
+
+              <Link
+                href="/colecao"
+                className="font-mono text-[11px] text-[#8E8E93] underline underline-offset-4 hover:text-[#F5F5F7]"
+              >
+                Coleção →
+              </Link>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setErrorMessage(null);
+                setSuccessMessage(null);
+                onOpenComposer();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#ff4d2e] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            >
+              <Pin className="size-3.5" aria-hidden="true" />
+              <span>
+                {state.viewer_has_unlocked
+                  ? "Alfinetar novamente"
+                  : "Alfinetar obra"}
+              </span>
+            </button>
+          )
         ) : null}
       </div>
 
-      {!state.viewer_has_unlocked && state.hype > 0 ? (
-        <p className="text-xs leading-relaxed text-[#8E8E93]">
-          Alfinete esta obra com seu vulgo e PIN para ver as intervenções ativas
-          e salvá-la na sua Coleção.
-        </p>
-      ) : null}
-
-      {state.viewer_is_author ? (
-        <p className="rounded-lg border border-white/10 bg-[#09090B] px-3.5 py-2.5 text-xs text-[#8E8E93]">
-          Esta obra pertence ao seu vulgo ({state.viewer_vulgo}). Cada
-          participante só pode alfinetar obras de outros artistas.
-        </p>
-      ) : state.viewer_has_active_pin ? (
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleRemovePin}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-4 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#ff4d2e] hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
-          >
-            <PinOff className="size-3.5" aria-hidden="true" />
-            <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
-          </button>
-
-          <Link
-            href="/colecao"
-            className="font-mono text-[11px] text-[#8E8E93] underline underline-offset-4 hover:text-[#F5F5F7]"
-          >
-            Abrir minha Coleção →
-          </Link>
-        </div>
-      ) : !isComposing ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setErrorMessage(null);
-              setSuccessMessage(null);
-              onOpenComposer();
-            }}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#ff4d2e] px-4 py-2.5 font-mono text-[11px] font-medium tracking-[0.12em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
-          >
-            <Pin className="size-3.5" aria-hidden="true" />
-            <span>
-              {state.viewer_has_unlocked ? "Alfinetar novamente" : "Alfinetar obra"}
-            </span>
-          </button>
-
-          {state.viewer_authenticated ? (
-            <span className="font-mono text-[11px] text-[#8E8E93]">
-              como <strong className="text-[#F5F5F7]">{state.viewer_vulgo}</strong>
-            </span>
-          ) : null}
-        </div>
-      ) : (
+      {/* Formulário mínimo de confirmação acoplado logo abaixo da imagem */}
+      {isComposing ? (
         <form
           onSubmit={handleSubmitPin}
-          className="space-y-4 rounded-xl border border-white/15 bg-[#09090B] p-4"
+          className="space-y-3 border-t border-white/[0.08] pt-3"
         >
-          <p className="text-xs leading-relaxed text-[#8E8E93]">
-            Toque ou clique sobre a imagem da obra para posicionar o alfinete. A
-            imagem original permanece intacta.
+          <p className="font-mono text-[11px] text-[#D0BD65]">
+            Toque na imagem para cravar o alfinete
           </p>
 
-          <div className="space-y-2">
-            <span className="block font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-              Estilo da intervenção
-            </span>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PIN_STYLES.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() =>
-                    onChangeDraft({ ...draftPlacement, style: opt.value })
-                  }
-                  className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] uppercase transition-colors cursor-pointer ${
-                    draftPlacement.style === opt.value
-                      ? "border-[#ff4d2e] bg-[#ff4d2e]/15 text-[#F5F5F7]"
-                      : "border-white/10 bg-[#111113] text-[#8E8E93] hover:border-white/30"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          {!needsCredentials && state.viewer_vulgo ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#8E8E93]">
+              <span>
+                Alfinetando como{" "}
+                <strong className="font-mono text-[#F5F5F7]">
+                  @{state.viewer_vulgo}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleSwitchParticipant}
+                className="font-mono text-[11px] text-[#F5F5F7] underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+              >
+                Trocar
+              </button>
             </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-xs">
-              <span className="block font-mono text-[10px] text-[#8E8E93] uppercase">
-                Escala ({draftPlacement.scale.toFixed(1)}×)
-              </span>
-              <input
-                type="range"
-                min={0.5}
-                max={2.5}
-                step={0.1}
-                value={draftPlacement.scale}
-                onChange={(e) =>
-                  onChangeDraft({
-                    ...draftPlacement,
-                    scale: Number(e.target.value),
-                  })
-                }
-                className="w-full accent-[#ff4d2e]"
-              />
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="block font-mono text-[10px] text-[#8E8E93] uppercase">
-                Inclinação ({draftPlacement.rotation}°)
-              </span>
-              <input
-                type="range"
-                min={-35}
-                max={35}
-                step={1}
-                value={draftPlacement.rotation}
-                onChange={(e) =>
-                  onChangeDraft({
-                    ...draftPlacement,
-                    rotation: Number(e.target.value),
-                  })
-                }
-                className="w-full accent-[#ff4d2e]"
-              />
-            </label>
-          </div>
-
-          <label className="block space-y-1 text-xs">
-            <span className="block font-mono text-[10px] text-[#8E8E93] uppercase">
-              Nota curta no alfinete (opcional, máx. 40 caracteres)
-            </span>
-            <input
-              type="text"
-              maxLength={40}
-              value={draftPlacement.note ?? ""}
-              onChange={(e) =>
-                onChangeDraft({
-                  ...draftPlacement,
-                  note: e.target.value || null,
-                })
-              }
-              placeholder="Ex.: visto na rua, peso!"
-              className="w-full rounded-lg border border-white/15 bg-[#111113] px-3 py-2 text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
-            />
-          </label>
-
-          {!state.viewer_authenticated ? (
-            <div className="grid gap-3 border-t border-white/[0.08] pt-3 sm:grid-cols-2">
-              <label className="block space-y-1 text-xs">
-                <span className="block font-medium text-[#F5F5F7]">
-                  Seu vulgo *
-                </span>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={40}
-                  value={vulgo}
-                  onChange={(e) => setVulgo(e.target.value)}
-                  placeholder="Seu vulgo cadastrado"
-                  className="w-full rounded-lg border border-white/15 bg-[#111113] px-3 py-2 text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1 text-xs">
-                <span className="block font-medium text-[#F5F5F7]">
-                  Seu PIN *
-                </span>
-                <div className="relative">
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="block space-y-1 text-xs">
+                  <span className="block font-medium text-[#F5F5F7]">
+                    Seu vulgo *
+                  </span>
                   <input
-                    type={showPin ? "text" : "password"}
+                    type="text"
                     required
-                    minLength={4}
-                    maxLength={12}
-                    autoComplete="off"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    placeholder="4 a 12 caracteres"
-                    className="w-full rounded-lg border border-white/15 bg-[#111113] py-2 pr-9 pl-3 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+                    minLength={2}
+                    maxLength={40}
+                    value={vulgo}
+                    onChange={(e) => setVulgo(e.target.value)}
+                    placeholder="Vulgo"
+                    className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    aria-label={showPin ? "Ocultar PIN" : "Mostrar PIN"}
-                    onClick={() => setShowPin((v) => !v)}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#8E8E93] hover:text-[#F5F5F7] cursor-pointer"
-                  >
-                    {showPin ? (
-                      <EyeOff className="size-3.5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-3.5" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </label>
-            </div>
-          ) : null}
+                </label>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <label className="block space-y-1 text-xs">
+                  <span className="block font-medium text-[#F5F5F7]">
+                    Seu PIN *
+                  </span>
+                  <div className="relative">
+                    <input
+                      type={showPin ? "text" : "password"}
+                      required
+                      minLength={4}
+                      maxLength={12}
+                      autoComplete="off"
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value)}
+                      placeholder="PIN"
+                      className="w-full rounded-lg border border-white/15 bg-[#09090B] py-2 pr-8 pl-3 font-mono text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPin ? "Ocultar PIN" : "Mostrar PIN"}
+                      onClick={() => setShowPin((v) => !v)}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 text-[#8E8E93] hover:text-[#F5F5F7] cursor-pointer"
+                    >
+                      {showPin ? (
+                        <EyeOff className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+              </div>
+
+              <p className="text-[11px] leading-snug text-[#8E8E93]">
+                Ainda não tem vulgo? Ele é criado ao{" "}
+                <Link
+                  href="/enviar"
+                  className="font-mono text-[#F5F5F7] underline underline-offset-4 hover:text-[#ff4d2e]"
+                >
+                  publicar uma obra
+                </Link>
+                .
+              </p>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#ff4d2e] px-4 py-2 font-mono text-[11px] font-medium text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#ff4d2e] px-4 py-2.5 font-mono text-[11px] font-medium text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer sm:flex-none"
             >
               <Pin className="size-3.5" aria-hidden="true" />
-              <span>{busy ? "Fixando..." : "Confirmar alfinete"}</span>
+              <span>{busy ? "Cravando..." : "Confirmar alfinete"}</span>
             </button>
 
             <button
               type="button"
               disabled={busy}
-              onClick={onCloseComposer}
-              className="rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2 font-mono text-[11px] text-[#8E8E93] uppercase hover:text-[#F5F5F7] cursor-pointer"
+              onClick={() => {
+                setSwitchingAccount(false);
+                setErrorMessage(null);
+                onCloseComposer();
+              }}
+              className="rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2.5 font-mono text-[11px] text-[#8E8E93] uppercase hover:text-[#F5F5F7] cursor-pointer"
             >
               Cancelar
             </button>
           </div>
         </form>
-      )}
+      ) : null}
 
       {errorMessage ? (
         <p
@@ -435,34 +404,6 @@ export function ArtworkPinsPanel({
           >
             Ver Coleção →
           </Link>
-        </div>
-      ) : null}
-
-      {state.viewer_has_unlocked && state.pins.length > 0 ? (
-        <div className="space-y-2 border-t border-white/[0.06] pt-3">
-          <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-            Intervenções ativas nesta obra
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {state.pins.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/vulgo/${item.participant_vulgo_slug}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#09090B] px-2.5 py-1 font-mono text-[11px] text-[#F5F5F7]/85 hover:border-white/30"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: item.participant_accent_color }}
-                  />
-                  <span>{item.participant_vulgo}</span>
-                  {item.is_mine ? (
-                    <span className="text-[10px] text-[#D0BD65]">(seu)</span>
-                  ) : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </div>
       ) : null}
     </section>

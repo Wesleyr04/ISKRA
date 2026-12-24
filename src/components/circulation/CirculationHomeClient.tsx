@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, MapPin, Plus, Volume2 } from "lucide-react";
 import type { Neighborhood, PublicArtworkDTO } from "@/domain/types/circulation";
 import { CityCombobox } from "@/components/ui/CityCombobox";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
 import { VulgoSearchBar } from "./VulgoSearchBar";
 
@@ -339,8 +340,13 @@ export function CirculationHomeClient({
                     <span className="inline-flex items-center gap-1 truncate">
                       <MapPin className="size-3 shrink-0" aria-hidden="true" />
                       <span className="truncate">
-                        {artwork.neighborhood.name} ·{" "}
-                        {artwork.neighborhood.city_name}
+                        {formatArtworkLocation({
+                          neighborhoodName: artwork.neighborhood.name,
+                          neighborhoodSlug: artwork.neighborhood.slug,
+                          cityName: artwork.neighborhood.city_name,
+                          stateCode: artwork.neighborhood.state_code,
+                          includeState: false,
+                        })}
                       </span>
                     </span>
                     <div className="flex shrink-0 items-center gap-3">

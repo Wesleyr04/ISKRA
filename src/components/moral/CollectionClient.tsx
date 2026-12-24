@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { BookmarkCheck, Eye, EyeOff, LogOut, MapPin, Pin } from "lucide-react";
 import type { ParticipantCollectionDTO } from "@/domain/types/moral";
+import { formatArtworkLocation } from "@/lib/circulation/location-format";
 
 export interface CollectionClientProps {
   readonly initialCollection: ParticipantCollectionDTO | null;
@@ -286,8 +287,12 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                   <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#8E8E93]">
                     <MapPin className="size-3" aria-hidden="true" />
                     <span>
-                      {item.territory.neighborhood_name} ·{" "}
-                      {item.territory.city_name}/{item.territory.state_code}
+                      {formatArtworkLocation({
+                        neighborhoodName: item.territory.neighborhood_name,
+                        cityName: item.territory.city_name,
+                        stateCode: item.territory.state_code,
+                        includeState: true,
+                      })}
                     </span>
                   </p>
 

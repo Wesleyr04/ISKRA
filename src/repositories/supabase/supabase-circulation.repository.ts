@@ -428,22 +428,36 @@ export class SupabaseCirculationRepository implements CirculationRepository {
   }
 
   async listActiveNeighborhoods(): Promise<Neighborhood[]> {
-    const { data, error } = await this.client
-      .from("neighborhoods")
-      .select(
-        "id, state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order, created_at"
-      )
-      .eq("active", true)
-      .order("state_code", { ascending: true })
-      .order("city_name", { ascending: true })
-      .order("display_order", { ascending: true })
-      .order("name", { ascending: true });
+    const pageSize = 1000;
+    const allRows: Neighborhood[] = [];
 
-    if (error) throw new Error(error.message);
-    return ((data ?? []) as Neighborhood[]).map((n) => ({
-      ...n,
-      state_code: n.state_code.trim(),
-    }));
+    for (let from = 0; from < 20000; from += pageSize) {
+      const { data, error } = await this.client
+        .from("neighborhoods")
+        .select(
+          "id, state_code, city_name, city_slug, name, slug, svg_region_id, active, display_order, created_at"
+        )
+        .eq("active", true)
+        .order("state_code", { ascending: true })
+        .order("city_name", { ascending: true })
+        .order("display_order", { ascending: true })
+        .order("name", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw new Error(error.message);
+      const batch = (data ?? []) as Neighborhood[];
+      for (const n of batch) {
+        allRows.push({
+          ...n,
+          state_code: n.state_code.trim(),
+        });
+      }
+      if (batch.length < pageSize) {
+        break;
+      }
+    }
+
+    return allRows;
   }
 
   async findNeighborhoodById(id: string): Promise<Neighborhood | null> {
