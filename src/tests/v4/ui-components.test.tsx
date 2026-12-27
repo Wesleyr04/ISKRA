@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -179,6 +181,29 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
+
+    // Vídeo em loop 2:3 no centro da órbita com recorte em arco, poster WebP e fontes WebM + MP4 otimizadas
+    const heroVideo = screen.getByTestId("orbit-hero-video") as HTMLVideoElement;
+    expect(heroVideo).toHaveAttribute("poster", "/assets/hero-picho-poster.webp");
+    expect(heroVideo).toHaveAttribute("autoplay");
+    expect(heroVideo).toHaveAttribute("loop");
+    expect(heroVideo).toHaveAttribute("playsinline");
+    expect(heroVideo.muted).toBe(true);
+    const sources = Array.from(heroVideo.querySelectorAll("source"));
+    expect(sources.map((s) => [s.getAttribute("src"), s.getAttribute("type")])).toEqual([
+      ["/assets/hero-picho-flicker.webm", "video/webm"],
+      ["/assets/hero-picho-flicker.mp4", "video/mp4"],
+    ]);
+
+    const assetsDir = path.join(process.cwd(), "public", "assets");
+    const mp4Size = fs.statSync(path.join(assetsDir, "hero-picho-flicker.mp4")).size;
+    const webmSize = fs.statSync(path.join(assetsDir, "hero-picho-flicker.webm")).size;
+    const posterSize = fs.statSync(path.join(assetsDir, "hero-picho-poster.webp")).size;
+    expect(mp4Size).toBeGreaterThan(10_000);
+    expect(mp4Size).toBeLessThanOrEqual(700 * 1024);
+    expect(webmSize).toBeGreaterThan(10_000);
+    expect(webmSize).toBeLessThanOrEqual(700 * 1024);
+    expect(posterSize).toBeGreaterThan(5_000);
   });
 
   it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {

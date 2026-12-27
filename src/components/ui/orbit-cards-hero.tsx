@@ -23,7 +23,13 @@ export interface OrbitHeroProps {
   featuredArtworks?: readonly OrbitFeaturedArtwork[];
   /** Compatibilidade opcional: URLs simples de capas usadas se `featuredArtworks` não for informado. */
   artworks?: readonly string[];
-  /** Obra central exibida no eixo do anel 3D. */
+  /** Vídeo central em loop (.webm) exibido no eixo do anel 3D. */
+  heroVideoWebmSrc?: string;
+  /** Vídeo central em loop (.mp4) exibido no eixo do anel 3D. */
+  heroVideoMp4Src?: string;
+  /** Poster estático (.webp) exibido antes do primeiro frame do vídeo. */
+  heroPosterSrc?: string;
+  /** Compatibilidade opcional para overrides antigos de imagem central. */
   heroImageSrc?: string;
   heroImageAlt?: string;
   className?: string;
@@ -235,8 +241,11 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 export function OrbitHero({
   featuredArtworks,
   artworks,
-  heroImageSrc = "/artworks/obra-01.jpg",
-  heroImageAlt = "Obra editorial em alto contraste do acervo ISKRA",
+  heroVideoWebmSrc = "/assets/hero-picho-flicker.webm",
+  heroVideoMp4Src = "/assets/hero-picho-flicker.mp4",
+  heroPosterSrc,
+  heroImageSrc = "/assets/hero-picho-poster.webp",
+  heroImageAlt = "Pixação ISKRA iluminada por poste urbano noturno com oscilação elétrica",
   className,
 }: OrbitHeroProps) {
   const router = useRouter();
@@ -262,9 +271,15 @@ export function OrbitHero({
     [tilesSignature]
   );
 
-  const safeHeroSrc = isSafeImageSrc(heroImageSrc)
-    ? heroImageSrc
-    : "/artworks/obra-01.jpg";
+  const safeHeroPosterSrc = isSafeImageSrc(heroPosterSrc ?? heroImageSrc)
+    ? (heroPosterSrc ?? heroImageSrc)
+    : "/assets/hero-picho-poster.webp";
+  const safeHeroWebmSrc = isSafeImageSrc(heroVideoWebmSrc)
+    ? heroVideoWebmSrc
+    : "/assets/hero-picho-flicker.webm";
+  const safeHeroMp4Src = isSafeImageSrc(heroVideoMp4Src)
+    ? heroVideoMp4Src
+    : "/assets/hero-picho-flicker.mp4";
 
   // Escala proporcional do `.iskra-world` via scale3d (preserva 100% do preserve-3d no desktop e no mobile)
   React.useEffect(() => {
@@ -599,11 +614,11 @@ export function OrbitHero({
           left: 0;
           top: 0;
           width: 244px;
-          height: 348px;
+          height: 366px;
           transform: translate(-50%, -50%) translateZ(0px);
-          border-radius: 122px 122px 2px 2px;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: #141414;
+          border-radius: 9999px 9999px 0 0;
+          border: 1px solid #222222;
+          background: #0b0b0b;
           overflow: hidden;
           pointer-events: none;
         }
@@ -756,26 +771,29 @@ export function OrbitHero({
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Obra central no eixo Z = 0 */}
-          <div className="iskra-center-art">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={safeHeroSrc}
-              alt={heroImageAlt}
-              draggable={false}
-              className="artwork-surface h-full w-full object-cover object-center"
-            />
+          {/* Loop de vídeo central 2:3 em arco vertical no eixo Z = 0 */}
+          <div className="iskra-center-art relative overflow-hidden rounded-t-full border border-[#222222] bg-[#0b0b0b]">
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              poster={safeHeroPosterSrc}
+              aria-label={heroImageAlt}
+              data-testid="orbit-hero-video"
+              className="h-full w-full object-cover opacity-85 transition-opacity duration-500 hover:opacity-100"
+            >
+              <source src={safeHeroWebmSrc} type="video/webm" />
+              <source src={safeHeroMp4Src} type="video/mp4" />
+            </video>
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-24"
-              style={{
-                background:
-                  "linear-gradient(to top, #0c0c0c 0%, rgba(12,12,12,0.58) 52%, rgba(12,12,12,0) 100%)",
-              }}
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0b]/60 via-transparent to-transparent"
             />
           </div>
 
-          {/* Anel 3D inclinado em perspectiva com 4 rotas + Top 3 obras */}
+          {/* Anel 3D inclinado em perspectiva com 3 rotas + Top 3 obras */}
           <div className="iskra-ringwrap">
             <div className="iskra-orb">
               <div ref={spinRef} className="iskra-spin" />
