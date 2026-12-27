@@ -73,7 +73,7 @@ const ROUTE_CARDS: readonly OrbitRouteCard[] = [
   {
     kind: "route",
     id: "prints",
-    title: "Prints",
+    title: "Prints disponíveis",
     subtitle: "Edições impressas",
     href: "/prints",
     iconSvgPath:
@@ -88,15 +88,6 @@ const ROUTE_CARDS: readonly OrbitRouteCard[] = [
     iconSvgPath:
       '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
   },
-  {
-    kind: "route",
-    id: "diario",
-    title: "Diário",
-    subtitle: "Vídeos e notas",
-    href: "#diario",
-    iconSvgPath:
-      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
-  },
 ] as const;
 
 const FALLBACK_ARTWORK_TILES: readonly string[] = [
@@ -108,11 +99,11 @@ const FALLBACK_ARTWORK_TILES: readonly string[] = [
 // Parâmetros geométricos e físicos do cilindro 3D curvo em tiras verticais
 const RING_SECONDS = 32;
 const RING_RADIUS = 305;
-const ROUTE_CARD_WIDTH = 178;
+const ROUTE_CARD_WIDTH = 204;
 const ROUTE_CARD_HEIGHT = 86;
 const TILE_CARD_WIDTH = 112;
 const TILE_CARD_HEIGHT = 136;
-const ROUTE_STRIPS = 11;
+const ROUTE_STRIPS = 12;
 const TILE_STRIPS = 9;
 const TILT_X_DEG = 15.7;
 const TILT_Z_DEG = -2.8;
@@ -152,12 +143,13 @@ function escapeSvgText(text: string): string {
 function buildRouteCardDataUri(card: OrbitRouteCard): string {
   const title = escapeSvgText(card.title);
   const subtitle = escapeSvgText(card.subtitle);
+  const titleFontSize = card.title.length > 12 ? "13.5" : "15";
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${ROUTE_CARD_WIDTH}" height="${ROUTE_CARD_HEIGHT}" viewBox="0 0 ${ROUTE_CARD_WIDTH} ${ROUTE_CARD_HEIGHT}">`,
-    `<rect x="0.5" y="0.5" width="${ROUTE_CARD_WIDTH - 1}" height="${ROUTE_CARD_HEIGHT - 1}" fill="rgba(20,20,20,0.9)" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>`,
-    `<rect x="14" y="25" width="36" height="36" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>`,
-    `<g transform="translate(22,33) scale(0.833)" fill="none" stroke="#ff4d2e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${card.iconSvgPath}</g>`,
-    `<text x="62" y="40" fill="#f4f1ea" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="500" letter-spacing="-0.2">${title}</text>`,
+    `<rect x="0.5" y="0.5" width="${ROUTE_CARD_WIDTH - 1}" height="${ROUTE_CARD_HEIGHT - 1}" fill="rgba(17,17,17,0.92)" stroke="#222222" stroke-width="1"/>`,
+    `<rect x="14" y="25" width="36" height="36" fill="rgba(255,255,255,0.03)" stroke="#222222" stroke-width="1"/>`,
+    `<g transform="translate(22,33) scale(0.833)" fill="none" stroke="#d9483b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${card.iconSvgPath}</g>`,
+    `<text x="62" y="40" fill="#f4f1ea" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="${titleFontSize}" font-weight="500" letter-spacing="-0.2">${title}</text>`,
     `<text x="62" y="59" fill="rgba(244,241,234,0.58)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.3">${subtitle}</text>`,
     `</svg>`,
   ].join("");
@@ -221,8 +213,8 @@ function resolveTopThreeTiles(
 }
 
 function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
-  // 7 slots intercalados em 360°: 4 rotas reais + Top 3 obras (sem numeração visível por enquanto)
-  // Ordem: Obras -> Obra 1 -> Prints -> Obra 2 -> Domínio -> Obra 3 -> Diário
+  // 6 slots intercalados em 360°: 3 rotas reais + Top 3 obras (sem Feed na órbita)
+  // Ordem: Obras -> Obra 1 -> Prints disponíveis -> Obra 2 -> Domínio -> Obra 3
   const slots: OrbitSlot[] = [];
   for (let i = 0; i < ROUTE_CARDS.length; i++) {
     slots.push(ROUTE_CARDS[i]);

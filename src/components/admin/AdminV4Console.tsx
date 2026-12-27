@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Film,
   KeyRound,
   Layers,
   MapPin,
@@ -29,10 +30,12 @@ import type {
 } from "@/domain/types/admin-v4";
 import { BRAZILIAN_STATES } from "@/lib/circulation/brazil-states";
 import { cn } from "@/lib/utils";
+import { AdminFeedTab } from "./AdminFeedTab";
 import { AdminQrTemplatesTab } from "./AdminQrTemplatesTab";
 
 export type AdminV4Tab =
   | "obras"
+  | "feed"
   | "participantes"
   | "territorios"
   | "artes_qr"
@@ -580,6 +583,11 @@ export function AdminV4Console({
       label: "Obras",
       count: overview.artworks.length,
       icon: Layers,
+    },
+    {
+      id: "feed",
+      label: "Feed",
+      icon: Film,
     },
     {
       id: "participantes",
@@ -1626,6 +1634,8 @@ export function AdminV4Console({
       ) : null}
       {/* ABA 4B: ARTES QR */}
       {activeTab === "artes_qr" && isAdmin ? <AdminQrTemplatesTab /> : null}
+      {/* ABA FEED: ACERVO EM FLUXO */}
+      {activeTab === "feed" ? <AdminFeedTab /> : null}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import type { AdminV4OverviewDTO } from "@/domain/types/admin-v4";
 
 const VALID_TABS = new Set<AdminV4Tab>([
   "obras",
+  "feed",
   "participantes",
   "territorios",
   "artes_qr",

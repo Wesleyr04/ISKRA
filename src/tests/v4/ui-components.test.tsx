@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IskraLogo } from "@/components/brand";
 import { CirculationHomeClient } from "@/components/circulation/CirculationHomeClient";
-import { HomeDiarioCarousel } from "@/components/home/HomeDiarioCarousel";
 import { CityCombobox } from "@/components/ui/CityCombobox";
 import { OrbitHero } from "@/components/ui/orbit-cards-hero";
 import {
@@ -18,7 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: routerPushMock, replace: routerReplaceMock }),
 }));
 
-describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contraste mobile, HomeDiarioCarousel e OrbitHero", () => {
+describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contraste mobile e OrbitHero", () => {
   afterEach(() => {
     routerPushMock.mockReset();
     routerReplaceMock.mockReset();
@@ -86,35 +85,7 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(word).not.toHaveClass("text-paper");
   });
 
-  it("HomeDiarioCarousel renderiza slides 100% largura no mobile com setas clicáveis e micro-indicadores", () => {
-    const scrollToMock = vi.fn();
-    HTMLElement.prototype.scrollTo = scrollToMock;
-
-    render(<HomeDiarioCarousel posts={[]} />);
-
-    const printsCard = screen.getByRole("article", {
-      name: "Prints disponíveis",
-    });
-    expect(printsCard).toHaveClass("w-full", "shrink-0", "snap-center");
-    expect(
-      screen.getByRole("link", { name: "Ver prints à venda →" })
-    ).toHaveAttribute("href", "/prints");
-
-    // No slide 0, seta esquerda não aparece e seta direita avança para o slide 1
-    expect(
-      screen.queryByRole("button", { name: "Bloco anterior do diário" })
-    ).not.toBeInTheDocument();
-    const nextBtn = screen.getByRole("button", {
-      name: "Próximo bloco do diário",
-    });
-    fireEvent.click(nextBtn);
-    expect(scrollToMock).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole("button", { name: "Bloco anterior do diário" })
-    ).toBeInTheDocument();
-  });
-
-  it("OrbitHero renderiza intro contida sem CTAs redundantes, 4 rotas + Top 3 obras (7 slots), sem numeração e com fallback na fase de testes", () => {
+  it("OrbitHero renderiza intro contida sem CTAs redundantes, 3 rotas (Obras, Prints disponíveis, Domínio) + Top 3 obras (6 slots), sem Feed/Diário na órbita", () => {
     const featured = [
       {
         id: "obra-real-1",
@@ -140,11 +111,12 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
 
     const { container } = render(<OrbitHero featuredArtworks={featured} />);
 
-    // Sem navegação interna duplicada, sem SVG lateral, sem cards laterais fixos e sem CTAs redundantes
+    // Sem navegação interna duplicada, sem SVG lateral, sem cards laterais fixos e sem Feed/Diário na órbita
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector("svg.lines")).toBeNull();
     expect(screen.queryByText(/Do asfalto para o arquivo/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Prints disponíveis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Diário/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Feed$/i)).not.toBeInTheDocument();
     expect(screen.queryByText("QR Code")).not.toBeInTheDocument();
     expect(screen.queryByText("Vulgo")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Explorar obras/i })).not.toBeInTheDocument();
@@ -162,17 +134,19 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
       screen.getByText(/conectados por vulgo, PIN e QR Codes/i)
     ).toBeInTheDocument();
 
-    // Apenas as 4 rotas reais no anel
+    // Apenas as 3 rotas reais no anel (com rótulo corrigido "Prints disponíveis")
+    expect(screen.getByText("Obras")).toBeInTheDocument();
     expect(screen.getByText("Acervo vivo")).toBeInTheDocument();
+    expect(screen.getByText("Prints disponíveis")).toBeInTheDocument();
     expect(screen.getByText("Edições impressas")).toBeInTheDocument();
+    expect(screen.getByText("Domínio")).toBeInTheDocument();
     expect(screen.getByText("Mapa mensal")).toBeInTheDocument();
-    expect(screen.getByText("Vídeos e notas")).toBeInTheDocument();
 
-    // Cena 3D monta 7 painéis curvos (4 rotas + 3 obras: 2 reais + 1 fallback local)
+    // Cena 3D monta 6 painéis curvos (3 rotas + 3 obras: 2 reais + 1 fallback local)
     const spinEl = container.querySelector(".iskra-spin") as HTMLElement;
     expect(spinEl).toBeInTheDocument();
     expect(spinEl.style.transform).toMatch(/rotateY\(/);
-    expect(container.querySelectorAll(".iskra-pnl")).toHaveLength(7);
+    expect(container.querySelectorAll(".iskra-pnl")).toHaveLength(6);
     const tilePanels = container.querySelectorAll(".iskra-pnl-tile");
     expect(tilePanels).toHaveLength(3);
 
@@ -185,7 +159,7 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(tilePanels[2].getAttribute("data-fallback")).toBe("true");
     expect(tilePanels[2].getAttribute("data-href")).toBe("/obras");
 
-    // Clique simples na obra #1 em destaque (visível na frente em 51.43°) navega para /obra/chama-de-asfalto
+    // Clique simples na obra #1 em destaque (visível na frente em 60°) navega para /obra/chama-de-asfalto
     fireEvent.click(tilePanels[0]);
     expect(routerPushMock).toHaveBeenCalledWith("/obra/chama-de-asfalto");
 
