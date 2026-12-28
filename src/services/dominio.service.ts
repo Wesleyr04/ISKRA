@@ -12,6 +12,11 @@ import type {
 } from "@/domain/types/dominio";
 import { computeDailyNetworkHash } from "@/lib/circulation/network-hash";
 import { detectAutomationOrPrefetch } from "@/lib/dominio/bot-detection";
+import {
+  isWithinSupportedTerritoryBounds,
+  quantizePointToHexCell,
+  resolveFallbackCityCenter,
+} from "@/lib/dominio/hex-grid";
 import { computeDominioOverview } from "@/lib/dominio/ranking";
 import { getSaoPauloSeasonMonth } from "@/lib/dominio/season";
 import { computeVisitorSessionHash } from "@/lib/dominio/session";
@@ -170,6 +175,7 @@ export class DominioService {
     let detectedNeighborhoodId: string | null = null;
     let detectedCitySlug: string | null = null;
     let detectedStateCode: string | null = null;
+    let hexCellId: string | null = null;
     let accuracyMeters: number | null = null;
 
     if (bodyCheck.data.mode === "with_location") {
@@ -181,23 +187,34 @@ export class DominioService {
         locationStatus = "inaccurate";
         locationScope = "general";
       } else if (!preRejectionReason) {
-        // Coordenadas usadas APENAS em memória para resolver a geometria mais específica
-        const resolved =
-          await this.deps.repository.resolveTerritoryFromCoordinates(
-            bodyCheck.data.latitude,
-            bodyCheck.data.longitude
-          );
+        const rawLat = bodyCheck.data.latitude;
+        const rawLng = bodyCheck.data.longitude;
 
-        if (resolved && resolved.location_scope !== "general") {
-          locationScope = resolved.location_scope;
-          locationStatus = "verified";
-          detectedNeighborhoodId = resolved.detected_neighborhood_id;
-          detectedCitySlug = resolved.detected_city_slug;
-          detectedStateCode = resolved.detected_state_code;
-        } else {
-          // Fora de geometrias conhecidas -> influência geral sem aproximação!
+        // Validação de bounds geográficos (rejeita 0,0, NaN e pontos fora do Brasil)
+        if (!isWithinSupportedTerritoryBounds(rawLat, rawLng)) {
           locationScope = "general";
           locationStatus = "unavailable";
+        } else {
+          // Coordenadas usadas APENAS em memória para resolver a geometria mais específica
+          // e quantizar em célula hexagonal (~750 m); lat/lng exatas são descartadas aqui.
+          const resolved =
+            await this.deps.repository.resolveTerritoryFromCoordinates(
+              rawLat,
+              rawLng
+            );
+
+          if (resolved && resolved.location_scope !== "general") {
+            locationScope = resolved.location_scope;
+            locationStatus = "verified";
+            detectedNeighborhoodId = resolved.detected_neighborhood_id;
+            detectedCitySlug = resolved.detected_city_slug;
+            detectedStateCode = resolved.detected_state_code;
+            hexCellId = quantizePointToHexCell(rawLat, rawLng);
+          } else {
+            // Fora de geometrias conhecidas -> influência geral sem aproximação!
+            locationScope = "general";
+            locationStatus = "unavailable";
+          }
         }
       } else {
         locationStatus = "not_requested";
@@ -216,6 +233,7 @@ export class DominioService {
       detectedNeighborhoodId,
       detectedCitySlug,
       detectedStateCode,
+      hexCellId,
       accuracyMeters,
       preRejectionReason,
       now: params.now,
@@ -240,22 +258,44 @@ export class DominioService {
     }
 
     const month = parsed.data.month ?? getSaoPauloSeasonMonth();
-    const [scans, participants, neighborhoods, cityMaps, cityBoundaries] =
-      await Promise.all([
-        this.deps.repository.listScansBySeasonMonth(month),
-        this.deps.repository.listAllParticipantsPublic(),
-        this.deps.repository.listAllNeighborhoods(),
-        this.deps.repository.listAllCityMaps(),
-        this.deps.repository.listActiveCityBoundaries
-          ? this.deps.repository.listActiveCityBoundaries()
-          : Promise.resolve([]),
-      ]);
+    const shouldResolveCityCenter =
+      parsed.data.scope === "city" &&
+      Boolean(parsed.data.state) &&
+      Boolean(parsed.data.city);
+
+    const [
+      scans,
+      participants,
+      neighborhoods,
+      cityMaps,
+      cityBoundaries,
+      dbCityCenter,
+    ] = await Promise.all([
+      this.deps.repository.listScansBySeasonMonth(month),
+      this.deps.repository.listAllParticipantsPublic(),
+      this.deps.repository.listAllNeighborhoods(),
+      this.deps.repository.listAllCityMaps(),
+      this.deps.repository.listActiveCityBoundaries
+        ? this.deps.repository.listActiveCityBoundaries()
+        : Promise.resolve([]),
+      shouldResolveCityCenter && this.deps.repository.getCityBoundaryCenter
+        ? this.deps.repository
+            .getCityBoundaryCenter(parsed.data.state!, parsed.data.city!)
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const cityCenter = shouldResolveCityCenter
+      ? (dbCityCenter ??
+        resolveFallbackCityCenter(parsed.data.state, parsed.data.city))
+      : null;
 
     return computeDominioOverview({
       month,
       scope: parsed.data.scope,
       state: parsed.data.state ?? null,
       city: parsed.data.city ?? null,
+      cityCenter,
       scans,
       participants,
       neighborhoods,
@@ -321,11 +361,16 @@ export function buildEmptyPreviewDominioOverview(params: {
   city?: string | null;
 }): DominioOverviewResponse {
   const month = params.month ?? getSaoPauloSeasonMonth();
+  const scope = params.scope ?? "br";
   return computeDominioOverview({
     month,
-    scope: params.scope ?? "br",
+    scope,
     state: params.state ?? null,
     city: params.city ?? null,
+    cityCenter:
+      scope === "city"
+        ? resolveFallbackCityCenter(params.state, params.city)
+        : null,
     scans: [],
     participants: PREVIEW_PUBLIC_ARTWORKS.map((a, idx) => ({
       id: `preview-p-${idx}`,

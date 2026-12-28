@@ -478,6 +478,7 @@ export class InMemoryDominioRepository implements DominioRepository {
         detected_neighborhood_id: detNbId,
         detected_city_slug: detCity,
         detected_state_code: detState,
+        hex_cell_id: countDominio ? (input.hexCellId ?? null) : null,
         location_scope: finalScope,
         location_status: input.locationStatus,
         accuracy_meters: input.accuracyMeters,
@@ -545,6 +546,27 @@ export class InMemoryDominioRepository implements DominioRepository {
         state_code: b.state_code,
         city_slug: b.city_slug,
       }));
+  }
+
+  async getCityBoundaryCenter(
+    stateCode: string,
+    citySlug: string
+  ): Promise<{ lat: number; lng: number } | null> {
+    const uf = stateCode.trim().toUpperCase();
+    const slug = citySlug.trim().toLowerCase();
+    const match = this.boundaries.find(
+      (b) =>
+        b.active &&
+        b.territory_type === "city" &&
+        b.state_code === uf &&
+        b.city_slug === slug
+    );
+    if (!match) return null;
+    const [minLng, minLat, maxLng, maxLat] = match.bbox;
+    return {
+      lat: (minLat + maxLat) / 2,
+      lng: (minLng + maxLng) / 2,
+    };
   }
 
   async listUnlockedTerritoriesForSession(params: {

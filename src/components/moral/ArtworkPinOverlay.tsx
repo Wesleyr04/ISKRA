@@ -19,53 +19,96 @@ export interface ArtworkPinOverlayProps {
   readonly onPickPosition?: (coords: PinPointCoords) => void;
 }
 
+/** Cor fixa vermelha oficial dos alfinetes nas obras (nunca verde). */
+export const ARTWORK_PIN_RED = "#ef4444" as const;
+export const ARTWORK_PIN_RED_DARK = "#b91c1c" as const;
+
 /**
- * Ícone SVG de alfinete/tachinha física (~26px) com ponta fincada no ponto exato (x, y).
- * Zero texto, zero caixa e zero borda tracejada sobre a obra.
+ * Ícone SVG de alfinete/tachinha física em vermelho fixo com contorno escuro
+ * e `drop-shadow` sutil para alto contraste mesmo sobre fundos quentes/laranja.
+ *
+ * A ponta exata da agulha termina em `(16, 32)` no `viewBox="0 0 32 32"`,
+ * correspondendo exatamente a `transform: translate(-50%, -100%)`.
  */
 function PhysicalPinSvg({
-  color,
+  isOwn = false,
   isDraft = false,
 }: {
-  readonly color: string;
+  readonly isOwn?: boolean;
   readonly isDraft?: boolean;
 }) {
   return (
     <svg
-      width="26"
-      height="26"
-      viewBox="0 0 26 26"
+      viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
+      data-pin-color={ARTWORK_PIN_RED}
+      style={{
+        width: "clamp(48px, 9cqw, 64px)",
+        height: "clamp(48px, 9cqw, 64px)",
+      }}
       className={
         isDraft
-          ? "drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)]"
-          : "drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+          ? "block drop-shadow-[0_4px_8px_rgba(0,0,0,0.92)]"
+          : "block drop-shadow-[0_3px_6px_rgba(0,0,0,0.88)]"
       }
     >
-      {/* Sombra sutil no ponto onde a ponta perfura a imagem */}
-      <ellipse cx="13" cy="24" rx="3.4" ry="1.2" fill="rgba(0,0,0,0.55)" />
-      {/* Haste metálica fina */}
+      {/* Halo discreto branco/claro apenas quando for o alfinete do próprio visitante (nunca verde) */}
+      {isOwn ? (
+        <circle
+          cx="16"
+          cy="10"
+          r="9.2"
+          stroke="#f4f1ea"
+          strokeOpacity="0.65"
+          strokeWidth="1.15"
+        />
+      ) : null}
+      {/* Ponto de contato no exato (16, 32) — ponta da agulha */}
+      <ellipse cx="16" cy="31.1" rx="3.2" ry="0.9" fill="rgba(0,0,0,0.6)" />
+      {/* Haste metálica com contorno escuro para contraste sobre fundos quentes */}
       <path
-        d="M13 13.5L13 23.6"
-        stroke="#D4D4D8"
-        strokeWidth="1.7"
+        d="M16 17.5L16 31.8"
+        stroke="#09090B"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16 17.5L16 31.6"
+        stroke="#E4E4E7"
+        strokeWidth="1.8"
         strokeLinecap="round"
       />
       {/* Pescoço / base da cabeça da tachinha */}
-      <ellipse cx="13" cy="12.2" rx="4.2" ry="1.9" fill={color} fillOpacity="0.82" />
-      {/* Corpo da cabeça do alfinete */}
-      <circle cx="13" cy="8.2" r="5.6" fill={color} stroke="#09090B" strokeWidth="1.2" />
-      {/* Brilho sutil especular */}
-      <circle cx="11.2" cy="6.6" r="1.5" fill="#FFFFFF" fillOpacity="0.45" />
+      <ellipse
+        cx="16"
+        cy="15.8"
+        rx="5.4"
+        ry="2.3"
+        fill={ARTWORK_PIN_RED_DARK}
+        stroke="#09090B"
+        strokeWidth="1.2"
+      />
+      {/* Corpo da cabeça do alfinete (sempre vermelho com contorno fino escuro) */}
+      <circle
+        cx="16"
+        cy="10"
+        r="7.4"
+        fill={ARTWORK_PIN_RED}
+        stroke="#09090B"
+        strokeWidth="1.5"
+      />
+      {/* Reflexo especular discreto */}
+      <circle cx="13.5" cy="7.6" r="2.1" fill="#FFFFFF" fillOpacity="0.42" />
     </svg>
   );
 }
 
 /**
  * Camada visual independente de alfinetes sobre a imagem original (Seção 6.6):
- * - Renderiza literalmente apenas alfinetes físicos em SVG (~26px) fincados no ponto (x, y);
- * - Jamais exibe texto, caixa, etiqueta fixa ou borda tracejada sobre a obra;
+ * - Todos os alfinetes são sempre vermelhos (#ef4444) com contorno escuro e sombra;
+ * - Tamanho proporcional ao frame da obra (`clamp(48px, 9cqw, 64px)` — ~2x a 2.5x maior);
+ * - Ancorados exatamente na ponta da agulha (`transform: translate(-50%, -100%)`);
  * - Ao tocar/clicar (ou hover no desktop) em um alfinete cravado, abre tooltip discreto
  *   exibindo apenas o vulgo de quem alfinetou com link relativo para `/vulgo/[slug]`.
  */
@@ -100,6 +143,7 @@ export function ArtworkPinOverlay({
     <div
       aria-label="Camada de alfinetes ativos"
       onClick={handleContainerClick}
+      style={{ containerType: "inline-size" }}
       className={`absolute inset-0 overflow-hidden ${
         pickingPosition ? "cursor-crosshair" : "pointer-events-none"
       }`}
@@ -109,10 +153,11 @@ export function ArtworkPinOverlay({
         return (
           <div
             key={pin.id}
+            data-testid={`pin-marker-${pin.id}`}
             style={{
               left: `${pin.placement.x * 100}%`,
               top: `${pin.placement.y * 100}%`,
-              transform: "translate(-50%, -92%)",
+              transform: "translate(-50%, -100%)",
             }}
             className="group pointer-events-auto absolute"
             onMouseEnter={() => {
@@ -131,20 +176,20 @@ export function ArtworkPinOverlay({
                 e.stopPropagation();
                 setOpenPinId((prev) => (prev === pin.id ? null : pin.id));
               }}
-              className="block p-0.5 transition-transform hover:scale-110 focus:outline-none cursor-pointer"
+              className="block p-0 transition-transform hover:scale-105 focus:outline-none cursor-pointer"
             >
-              <PhysicalPinSvg color={pin.participant_accent_color} />
+              <PhysicalPinSvg isOwn={pin.is_mine} />
             </button>
 
             {isTooltipOpen && !pickingPosition ? (
               <div
                 role="tooltip"
                 onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-full left-1/2 z-20 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-white/15 bg-[#0c0c0c]/95 px-2.5 py-1 shadow-lg backdrop-blur-sm"
+                className="absolute bottom-full left-1/2 z-20 mb-1 -translate-x-1/2 whitespace-nowrap rounded-none border border-[#222222] bg-[#0b0b0b]/95 px-2.5 py-1 shadow-lg backdrop-blur-sm"
               >
                 <Link
                   href={`/vulgo/${pin.participant_vulgo_slug}`}
-                  className="font-mono text-[11px] text-[#f4f1ea] hover:text-[#ff4d2e]"
+                  className="font-mono text-[11px] text-[#f4f1ea] hover:text-[#d9483b]"
                 >
                   {pin.participant_vulgo}
                 </Link>
@@ -160,11 +205,11 @@ export function ArtworkPinOverlay({
           style={{
             left: `${draftCoords.x * 100}%`,
             top: `${draftCoords.y * 100}%`,
-            transform: "translate(-50%, -92%)",
+            transform: "translate(-50%, -100%)",
           }}
           className="pointer-events-none absolute animate-pulse"
         >
-          <PhysicalPinSvg color="#ff4d2e" isDraft />
+          <PhysicalPinSvg isDraft />
         </div>
       ) : null}
     </div>

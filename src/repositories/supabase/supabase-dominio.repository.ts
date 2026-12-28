@@ -179,7 +179,7 @@ export class SupabaseDominioRepository implements DominioRepository {
   async registerQrScanAtomic(
     input: RegisterQrScanInput
   ): Promise<RegisterQrScanResult> {
-    const { data, error } = await this.client.rpc("register_qr_scan", {
+    const baseArgs = {
       p_qr_code: input.qrCode,
       p_session_hash: input.sessionHash,
       p_max_force_per_artwork: input.maxForcePerArtwork,
@@ -190,7 +190,24 @@ export class SupabaseDominioRepository implements DominioRepository {
       p_detected_state_code: input.detectedStateCode,
       p_accuracy_meters: input.accuracyMeters,
       p_pre_rejection_reason: input.preRejectionReason,
+    };
+
+    let { data, error } = await this.client.rpc("register_qr_scan", {
+      ...baseArgs,
+      p_hex_cell_id: input.hexCellId ?? null,
     });
+
+    // Compatibilidade segura caso a migration 202612280003 ainda não tenha sido aplicada no remoto
+    if (
+      error &&
+      (error.code === "PGRST202" ||
+        error.code === "42883" ||
+        /p_hex_cell_id/i.test(error.message ?? ""))
+    ) {
+      const fallback = await this.client.rpc("register_qr_scan", baseArgs);
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error || !Array.isArray(data) || data.length === 0) {
       throw new Error(
@@ -232,20 +249,61 @@ export class SupabaseDominioRepository implements DominioRepository {
   }
 
   async listScansBySeasonMonth(month: string): Promise<QrScanRecord[]> {
-    const { data, error } = await this.client
+    const fullColumns =
+      "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, hex_cell_id, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at";
+    const legacyColumns =
+      "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at";
+
+    let { data, error } = await this.client
       .from("qr_scans")
-      .select(
-        "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at"
-      )
+      .select(fullColumns)
       .eq("season_month", month)
       .eq("counted_for_general_influence", true)
       .order("created_at", { ascending: true });
 
+    if (
+      error &&
+      (error.code === "42703" || /hex_cell_id/i.test(error.message ?? ""))
+    ) {
+      const fallback = await this.client
+        .from("qr_scans")
+        .select(legacyColumns)
+        .eq("season_month", month)
+        .eq("counted_for_general_influence", true)
+        .order("created_at", { ascending: true });
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
+
     if (error) throw new Error(error.message);
-    return ((data ?? []) as QrScanRecord[]).map((r) => ({
+    return ((data ?? []) as unknown as QrScanRecord[]).map((r) => ({
       ...r,
+      hex_cell_id: r.hex_cell_id ?? null,
       detected_state_code: r.detected_state_code?.trim() ?? null,
     }));
+  }
+
+  async getCityBoundaryCenter(
+    stateCode: string,
+    citySlug: string
+  ): Promise<{ lat: number; lng: number } | null> {
+    try {
+      const { data, error } = await this.client.rpc(
+        "get_city_boundary_center",
+        {
+          p_state_code: stateCode.trim().toUpperCase(),
+          p_city_slug: citySlug.trim().toLowerCase(),
+        }
+      );
+      if (error || !Array.isArray(data) || data.length === 0) return null;
+      const row = data[0] as { center_lat?: unknown; center_lng?: unknown };
+      const lat = Number(row.center_lat);
+      const lng = Number(row.center_lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      return { lat, lng };
+    } catch {
+      return null;
+    }
   }
 
   async listAllParticipantsPublic(): Promise<Participant[]> {

@@ -2,6 +2,7 @@ import type { CityMap, Neighborhood, Participant } from "@/domain/types/circulat
 import type {
   DominioCityCatalogEntry,
   DominioExpansionSummary,
+  DominioHexCellSummary,
   DominioInfluenceSummary,
   DominioOverviewResponse,
   DominioRankingEntry,
@@ -11,6 +12,11 @@ import type {
 } from "@/domain/types/dominio";
 import { resolveSafeVulgoColor } from "@/lib/circulation/vulgo-palette";
 import { deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
+import {
+  BRAZIL_REFERENCE_CITIES,
+  isValidHexCellId,
+  resolveFallbackCityCenter,
+} from "@/lib/dominio/hex-grid";
 
 export const BRAZIL_STATES: readonly { readonly code: string; readonly name: string }[] = [
   { code: "AC", name: "Acre" },
@@ -150,6 +156,7 @@ export function computeDominioOverview(params: {
   scope: "br" | "city";
   state?: string | null;
   city?: string | null;
+  cityCenter?: { lat: number; lng: number } | null;
   scans: readonly QrScanRecord[];
   participants: readonly Participant[];
   neighborhoods: readonly Neighborhood[];
@@ -390,6 +397,17 @@ export function computeDominioOverview(params: {
       }
     }
   }
+  for (const refCity of BRAZIL_REFERENCE_CITIES) {
+    const key = `${refCity.state_code}:${refCity.city_slug}`;
+    if (!cityCatalogMap.has(key)) {
+      cityCatalogMap.set(key, {
+        state_code: refCity.state_code,
+        city_slug: refCity.city_slug,
+        city_name: refCity.city_name,
+        coverage: "city_only",
+      });
+    }
+  }
 
   const municipalCities = Array.from(cityCatalogMap.values()).sort((a, b) => {
     const ufCmp = a.state_code.localeCompare(b.state_code);
@@ -397,17 +415,73 @@ export function computeDominioOverview(params: {
     return a.city_name.localeCompare(b.city_name, "pt-BR");
   });
 
+  // Agregação Privacy-by-Design por célula hexagonal (~750 m):
+  // Apenas totais por vulgo por célula opaca `hx8:<q>:<r>` (zero lat/lng, zero timestamps, zero session_hash).
+  const hexGroups = new Map<string, QrScanRecord[]>();
+  for (const s of scopedDominioScans) {
+    if (isValidHexCellId(s.hex_cell_id)) {
+      const list = hexGroups.get(s.hex_cell_id);
+      if (list) list.push(s);
+      else hexGroups.set(s.hex_cell_id, [s]);
+    }
+  }
+
+  const hexCells: DominioHexCellSummary[] = Array.from(hexGroups.entries())
+    .map(([cellId, cellScans]) => {
+      const summary = buildRegionSummary({
+        regionKey: cellId,
+        regionLabel: cellId,
+        svgRegionId: null,
+        regionScans: cellScans,
+        participantMap,
+      });
+      return {
+        cell_id: cellId,
+        total_force: summary.total_force,
+        dominance_pct: summary.dominance_pct,
+        is_tied: Boolean(summary.is_tied),
+        leader: summary.leader
+          ? {
+              vulgo: summary.leader.vulgo,
+              vulgo_slug: summary.leader.vulgo_slug,
+              accent_color: summary.leader.accent_color,
+              force: summary.leader.force,
+            }
+          : null,
+        participants: (summary.participants ?? []).map((p) => ({
+          vulgo: p.vulgo,
+          vulgo_slug: p.vulgo_slug,
+          accent_color: p.accent_color,
+          force: p.force,
+          pct: p.pct,
+        })),
+      };
+    })
+    .sort((a, b) => {
+      if (b.total_force !== a.total_force) {
+        return b.total_force - a.total_force;
+      }
+      return a.cell_id.localeCompare(b.cell_id);
+    });
+
+  const resolvedCityCenter =
+    scope === "city"
+      ? (params.cityCenter ?? resolveFallbackCityCenter(targetState, targetCity))
+      : null;
+
   return {
     month,
     scope,
     state: targetState,
     city: targetCity,
+    city_center: resolvedCityCenter,
     has_active_svg_map: scope === "br" ? true : matchedCityMap !== null,
     city_map: matchedCityMap,
     active_city_maps: activeCityMaps,
     municipal_cities: municipalCities,
     rankings,
     regions,
+    hex_cells: hexCells,
     influence_summary: influenceSummary,
     expansion_summary: expansionSummary,
     source,

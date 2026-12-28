@@ -98,14 +98,13 @@ const SAMPLE_ENTRIES: FeedEntryDTO[] = [
 
 describe("ISKRA — Arquitetura do Feed, HomeFeedShowcase e Bancada /feed", () => {
   it("HomeFeedShowcase exibe destaque mais recente + exatamente 3 registros anteriores com links /feed?id= e rodapé com total real (sem Diário nem Prints estático)", () => {
-    render(
-      <HomeFeedShowcase entries={SAMPLE_ENTRIES} total={12} isStaff={false} />
-    );
+    render(<HomeFeedShowcase entries={SAMPLE_ENTRIES} total={12} />);
 
     // Zero terminologia proibida e zero card estático de Prints
     expect(screen.queryByText(/Diário/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Prints disponíveis/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/PUBLICAR OBRA/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+ PUBLICAR NO FEED/i)).not.toBeInTheDocument();
 
     // Destaque mais recente (esquerda)
     expect(
@@ -141,22 +140,18 @@ describe("ISKRA — Arquitetura do Feed, HomeFeedShowcase e Bancada /feed", () =
     expect(allLink).toHaveAttribute("href", "/feed");
   });
 
-  it("HomeFeedShowcase em estado vazio nunca usa Diário nem PUBLICAR OBRA e mostra + PUBLICAR NO FEED apenas para staff", () => {
-    const { rerender } = render(
-      <HomeFeedShowcase entries={[]} total={0} isStaff={false} />
-    );
+  it("HomeFeedShowcase em estado vazio nunca usa Diário, PUBLICAR OBRA nem + PUBLICAR NO FEED (mantém apenas ABRIR BANCADA DO FEED)", () => {
+    render(<HomeFeedShowcase entries={[]} total={0} />);
 
     expect(screen.queryByText(/Diário/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/PUBLICAR OBRA/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\+ PUBLICAR NO FEED/i)).not.toBeInTheDocument();
     expect(
+      screen.getByRole("link", { name: /ABRIR BANCADA DO FEED/i })
+    ).toHaveAttribute("href", "/feed");
+    expect(
       screen.getByText("VER TODOS OS 0 REGISTROS NO FEED →")
     ).toBeInTheDocument();
-
-    rerender(<HomeFeedShowcase entries={[]} total={0} isStaff={true} />);
-    expect(
-      screen.getByRole("link", { name: "+ PUBLICAR NO FEED" })
-    ).toHaveAttribute("href", "/feed?novo=1");
   });
 
   it("FeedBenchClient suporta busca instantânea, filtros com contadores dinâmicos, setas ↑/↓ no modo ÍNDICE + LEITOR e troca para PRANCHA", () => {

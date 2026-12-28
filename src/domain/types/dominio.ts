@@ -30,6 +30,8 @@ export interface QrScanRecord {
   readonly detected_neighborhood_id: string | null;
   readonly detected_city_slug: string | null;
   readonly detected_state_code: string | null;
+  /** Índice hexagonal agregado (~750m, equivalente H3 res 7/8). Nunca lat/lng exatas. */
+  readonly hex_cell_id?: string | null;
   readonly location_scope: LocationScope;
   readonly location_status: LocationStatus;
   readonly accuracy_meters: number | null;
@@ -125,17 +127,41 @@ export interface DominioCityCatalogEntry {
   readonly coverage: "svg_map" | "neighborhoods" | "city_only";
 }
 
+export interface DominioHexCellSummary {
+  readonly cell_id: string;
+  readonly total_force: number;
+  readonly dominance_pct: number;
+  readonly is_tied: boolean;
+  readonly leader: {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+    readonly force: number;
+  } | null;
+  readonly participants: readonly {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+    readonly force: number;
+    readonly pct: number;
+  }[];
+}
+
 export interface DominioOverviewResponse {
   readonly month: string;
   readonly scope: "br" | "city";
   readonly state: string | null;
   readonly city: string | null;
+  /** Centróide público da cidade selecionada (jamais coordenadas de usuários). */
+  readonly city_center?: { readonly lat: number; readonly lng: number } | null;
   readonly has_active_svg_map: boolean;
   readonly city_map: CityMap | null;
   readonly active_city_maps: readonly CityMap[];
   readonly municipal_cities?: readonly DominioCityCatalogEntry[];
   readonly rankings: readonly DominioRankingEntry[];
   readonly regions: readonly DominioRegionSummary[];
+  /** Dados exclusivamente agregados por célula hexagonal (~750m) sem timestamps individuais. */
+  readonly hex_cells?: readonly DominioHexCellSummary[];
   readonly influence_summary: DominioInfluenceSummary;
   readonly expansion_summary: DominioExpansionSummary;
   readonly source: "supabase" | "preview";

@@ -5,7 +5,6 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { HomeFeedShowcase } from "@/components/home/HomeFeedShowcase";
 import { SiteShell } from "@/components/layout";
 import { OrbitHero } from "@/components/ui/orbit-cards-hero";
-import { getCurrentStaffSession } from "@/services/auth.service";
 import { listTopMoralArtworksForOrbit } from "@/services/circulation.service";
 import { listFeedEntries } from "@/services/feed.service";
 
@@ -18,17 +17,8 @@ async function HomeHeroSection() {
 
 async function HomeFeedSection() {
   await connection();
-  const [{ entries, total }, staffSession] = await Promise.all([
-    listFeedEntries(4),
-    getCurrentStaffSession(),
-  ]);
-  return (
-    <HomeFeedShowcase
-      entries={entries}
-      total={total}
-      isStaff={Boolean(staffSession.user)}
-    />
-  );
+  const { entries, total } = await listFeedEntries(4);
+  return <HomeFeedShowcase entries={entries} total={total} />;
 }
 
 export default function HomePage() {

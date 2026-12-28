@@ -588,6 +588,7 @@ export function AdminV4Console({
       id: "feed",
       label: "Feed",
       icon: Film,
+      adminOnly: true,
     },
     {
       id: "participantes",
@@ -1634,8 +1635,8 @@ export function AdminV4Console({
       ) : null}
       {/* ABA 4B: ARTES QR */}
       {activeTab === "artes_qr" && isAdmin ? <AdminQrTemplatesTab /> : null}
-      {/* ABA FEED: ACERVO EM FLUXO */}
-      {activeTab === "feed" ? <AdminFeedTab /> : null}
+      {/* ABA FEED: ACERVO EM FLUXO (estritamente admin) */}
+      {activeTab === "feed" && isAdmin ? <AdminFeedTab /> : null}
     </div>
   );
 }

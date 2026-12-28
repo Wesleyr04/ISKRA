@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 export interface HomeFeedShowcaseProps {
   readonly entries: readonly FeedEntryDTO[];
   readonly total: number;
-  readonly isStaff?: boolean;
 }
 
 function CategoryIcon({ category }: { category: FeedCategory }) {
@@ -38,7 +37,6 @@ function CategoryIcon({ category }: { category: FeedCategory }) {
 export function HomeFeedShowcase({
   entries,
   total,
-  isStaff = false,
 }: HomeFeedShowcaseProps) {
   const featured = entries[0] ?? null;
   const previousThree = entries.slice(1, 4);
@@ -67,14 +65,6 @@ export function HomeFeedShowcase({
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#222222] pt-5">
-            {isStaff ? (
-              <Link
-                href="/feed?novo=1"
-                className="inline-flex items-center gap-2 rounded-none border border-[#d9483b] bg-[#d9483b]/10 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#d9483b] hover:text-white"
-              >
-                <span>+ PUBLICAR NO FEED</span>
-              </Link>
-            ) : null}
             <Link
               href="/feed"
               className="inline-flex items-center gap-2 rounded-none border border-[#222222] bg-[#0b0b0b] px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea]/80 transition hover:border-[#f4f1ea]/40 hover:text-white"
@@ -245,15 +235,6 @@ export function HomeFeedShowcase({
               <span>Abrir no leitor</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-
-            {isStaff ? (
-              <Link
-                href="/feed?novo=1"
-                className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#d9483b] transition hover:text-white"
-              >
-                + PUBLICAR NO FEED
-              </Link>
-            ) : null}
           </div>
         </div>
       </article>

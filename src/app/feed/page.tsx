@@ -29,7 +29,7 @@ async function FeedBenchLoader({
       initialEntries={entries}
       initialSelectedId={sp?.id ?? null}
       initialOpenNewModal={sp?.novo === "1"}
-      isStaff={Boolean(staffSession.user)}
+      isStaff={staffSession.user?.role === "admin"}
     />
   );
 }

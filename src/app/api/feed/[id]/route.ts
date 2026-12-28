@@ -3,14 +3,9 @@ import { AuthGuardError, requireStaffRole } from "@/services/auth.service";
 import { deleteFeedEntry, FeedServiceError } from "@/services/feed.service";
 
 function handleAuthError(err: AuthGuardError) {
-  const status =
-    err.code === "UNAUTHENTICATED"
-      ? 401
-      : err.code === "FORBIDDEN"
-        ? 403
-        : 503;
+  const status = err.code === "NOT_CONFIGURED" ? 503 : 403;
   return NextResponse.json(
-    { ok: false, error: err.code, message: err.message },
+    { ok: false, error: err.code === "NOT_CONFIGURED" ? err.code : "FORBIDDEN", message: err.message },
     { status, headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -25,7 +20,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const staff = await requireStaffRole(["admin", "editor"]);
+    const staff = await requireStaffRole(["admin"]);
     const { id } = await context.params;
     const deleted = await deleteFeedEntry({ id, staff });
     return NextResponse.json(

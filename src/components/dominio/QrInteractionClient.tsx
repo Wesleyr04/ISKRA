@@ -183,8 +183,9 @@ export function QrInteractionClient({
         <p className="inline-flex items-start gap-2 text-[11px] text-[#8E8E93]">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[#4ADE80]" aria-hidden="true" />
           <span>
-            Suas coordenadas precisas são descartadas imediatamente após a
-            identificação do território e nunca ficam salvas.
+            Privacy-by-Design (LGPD): suas coordenadas precisas são convertidas
+            imediatamente em uma zona agregada aproximada (~750 m / bairro ou
+            região) e descartadas — nunca salvamos localização exata.
           </span>
         </p>
       </div>

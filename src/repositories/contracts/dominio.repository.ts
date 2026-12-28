@@ -22,6 +22,8 @@ export interface RegisterQrScanInput {
   readonly detectedNeighborhoodId: string | null;
   readonly detectedCitySlug: string | null;
   readonly detectedStateCode: string | null;
+  /** Índice hexagonal agregado (~750m); jamais coordenadas brutas de usuário. */
+  readonly hexCellId?: string | null;
   readonly accuracyMeters: number | null;
   readonly preRejectionReason: string | null;
   readonly now?: Date;
@@ -53,6 +55,10 @@ export interface DominioRepository {
   listActiveCityBoundaries?(): Promise<
     Array<{ state_code: string; city_slug: string }>
   >;
+  getCityBoundaryCenter?(
+    stateCode: string,
+    citySlug: string
+  ): Promise<{ lat: number; lng: number } | null>;
 
   listUnlockedTerritoriesForSession(params: {
     sessionHash: string;

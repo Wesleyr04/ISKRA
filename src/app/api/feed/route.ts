@@ -8,14 +8,9 @@ import {
 } from "@/services/feed.service";
 
 function handleAuthError(err: AuthGuardError) {
-  const status =
-    err.code === "UNAUTHENTICATED"
-      ? 401
-      : err.code === "FORBIDDEN"
-        ? 403
-        : 503;
+  const status = err.code === "NOT_CONFIGURED" ? 503 : 403;
   return NextResponse.json(
-    { ok: false, error: err.code, message: err.message },
+    { ok: false, error: err.code === "NOT_CONFIGURED" ? err.code : "FORBIDDEN", message: err.message },
     { status, headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -60,7 +55,7 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
-    const staff = await requireStaffRole(["admin", "editor"]);
+    const staff = await requireStaffRole(["admin"]);
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
