@@ -184,15 +184,27 @@ export function ArtworkPinOverlay({
             {isTooltipOpen && !pickingPosition ? (
               <div
                 role="tooltip"
+                data-testid={`pin-popover-${pin.id}`}
                 onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-full left-1/2 z-20 mb-1 -translate-x-1/2 whitespace-nowrap rounded-none border border-[#222222] bg-[#0b0b0b]/95 px-2.5 py-1 shadow-lg backdrop-blur-sm"
+                className="absolute bottom-full left-1/2 z-20 mb-1.5 min-w-[140px] max-w-[240px] -translate-x-1/2 rounded-none border border-[#222222] bg-[#0b0b0b]/95 px-3 py-2 shadow-xl backdrop-blur-sm space-y-1"
               >
                 <Link
                   href={`/vulgo/${pin.participant_vulgo_slug}`}
-                  className="font-mono text-[11px] text-[#f4f1ea] hover:text-[#d9483b]"
+                  style={{ color: pin.participant_accent_color }}
+                  className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold underline-offset-4 hover:underline"
                 >
-                  {pin.participant_vulgo}
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: pin.participant_accent_color }}
+                  />
+                  <span>{pin.participant_vulgo}</span>
                 </Link>
+                {pin.salve || pin.placement.note ? (
+                  <p className="whitespace-normal break-words text-xs leading-snug text-[#f4f1ea]/90">
+                    {pin.salve ?? pin.placement.note}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>

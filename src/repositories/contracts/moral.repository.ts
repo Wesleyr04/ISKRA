@@ -3,6 +3,7 @@ import type {
   Participant,
   ParticipantCredentialsRecord,
 } from "@/domain/types/circulation";
+import type { ResolvedTerritory } from "@/domain/types/dominio";
 import type {
   ArtworkPinPlacement,
   ArtworkPinRecord,
@@ -28,6 +29,18 @@ export interface MoralRepository {
 
   findParticipantById(id: string): Promise<Participant | null>;
   findParticipantByVulgoSlug(vulgoSlug: string): Promise<Participant | null>;
+
+  createParticipantWithCredentials(params: {
+    readonly vulgo: string;
+    readonly vulgoSlug: string;
+    readonly pinHash: string;
+    readonly accentColor: string;
+  }): Promise<Participant>;
+
+  resolveTerritoryFromCoordinates?(
+    latitude: number,
+    longitude: number
+  ): Promise<ResolvedTerritory | null>;
 
   findParticipantCredentialsByParticipantId(
     participantId: string
@@ -62,13 +75,18 @@ export interface MoralRepository {
 
   listActivePinsWithAuthors(
     artworkId: string,
-    viewerParticipantId: string
+    viewerParticipantId: string | null
   ): Promise<PublicArtworkPinItem[]>;
 
   createPinAtomic(params: {
     readonly artworkId: string;
     readonly participantId: string;
     readonly placementData: ArtworkPinPlacement;
+    readonly salve?: string | null;
+    readonly hexCellId?: string | null;
+    readonly detectedStateCode?: string | null;
+    readonly detectedCitySlug?: string | null;
+    readonly detectedNeighborhoodId?: string | null;
     readonly maxNewPinsPerDay: number;
     readonly now?: Date;
   }): Promise<CreateArtworkPinResult>;
@@ -78,6 +96,22 @@ export interface MoralRepository {
     readonly participantId: string;
     readonly now?: Date;
   }): Promise<RemoveArtworkPinResult>;
+
+  isArtworkInCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<boolean>;
+
+  addArtworkToCollection(
+    participantId: string,
+    artworkId: string,
+    now?: Date
+  ): Promise<void>;
+
+  removeArtworkFromCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<void>;
 
   listParticipantCollection(
     participantId: string

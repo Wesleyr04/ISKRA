@@ -10,7 +10,7 @@ import { createProductionMoralService } from "@/services/moral.service";
 export const metadata: Metadata = {
   title: "Minha Coleção",
   description:
-    "Espaço privado com as obras originais que você alfinetou na ISKRA.",
+    "Espaço privado com as obras salvas na sua Coleção pessoal da ISKRA.",
   robots: { index: false, follow: false },
 };
 

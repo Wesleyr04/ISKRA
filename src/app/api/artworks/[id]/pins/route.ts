@@ -33,9 +33,10 @@ export async function GET(
           viewer_authenticated: false,
           viewer_vulgo: null,
           viewer_is_author: false,
-          viewer_has_unlocked: false,
+          viewer_has_unlocked: true,
           viewer_has_active_pin: false,
           viewer_active_pin_id: null,
+          viewer_in_collection: false,
           pins: [],
         },
         { status: 200, headers: { "Cache-Control": "no-store" } }
@@ -133,7 +134,7 @@ export async function POST(
       clientIp,
     });
 
-    revalidatePath("/colecao");
+    revalidatePath("/dominio");
 
     const response = NextResponse.json(
       { ok: true, pin, state },

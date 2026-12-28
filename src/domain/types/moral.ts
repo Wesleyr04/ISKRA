@@ -15,7 +15,7 @@ export interface ArtworkPinPlacement {
   readonly rotation: number;
   /** Estilo visual da camada de intervenção. */
   readonly style: ArtworkPinStyle;
-  /** Assinatura/marca curta opcional sobre o alfinete (máx. 40 caracteres). */
+  /** Mensagem curta "Um salve" associada ao alfinete (máx. 140 caracteres). */
   readonly note?: string | null;
 }
 
@@ -25,6 +25,11 @@ export interface ArtworkPinRecord {
   readonly participant_id: string;
   readonly status: ArtworkPinStatus;
   readonly placement_data: ArtworkPinPlacement;
+  readonly salve?: string | null;
+  readonly hex_cell_id?: string | null;
+  readonly detected_state_code?: string | null;
+  readonly detected_city_slug?: string | null;
+  readonly detected_neighborhood_id?: string | null;
   readonly created_at: string;
   readonly removed_at: string | null;
 }
@@ -35,6 +40,8 @@ export interface PublicArtworkPinItem {
   readonly participant_vulgo_slug: string;
   readonly participant_accent_color: string;
   readonly placement: ArtworkPinPlacement;
+  /** Mensagem opcional "Um salve" (máx. 140 chars), exibida apenas no popover do alfinete. */
+  readonly salve?: string | null;
   readonly created_at: string;
   readonly is_mine: boolean;
 }
@@ -50,17 +57,15 @@ export interface ArtworkPinsStateDTO {
   /** True quando o participante autenticado é o autor da obra (proibido autoalfinetar). */
   readonly viewer_is_author: boolean;
   /**
-   * Autorização histórica por obra (Seção 6.3):
-   * true se o participante já alfinetou esta obra ao menos uma vez (mesmo após retirar).
+   * Autorização histórica por obra (mantida para compatibilidade de metadado).
    */
   readonly viewer_has_unlocked: boolean;
   /** True se o participante possui alfinete ativo nesta obra neste momento. */
   readonly viewer_has_active_pin: boolean;
   readonly viewer_active_pin_id: string | null;
-  /**
-   * Lista de alfinetes ativos da obra.
-   * REGRA ZERO TRUST: sempre `[]` quando `viewer_has_unlocked === false`!
-   */
+  /** True se esta obra está salva na Coleção independente (`collection_items`) do visitante. */
+  readonly viewer_in_collection?: boolean;
+  /** Lista pública de alfinetes ativos da obra (revelada no front via toggle "Ver salves"). */
   readonly pins: readonly PublicArtworkPinItem[];
 }
 

@@ -32,6 +32,11 @@ const TEST_SESSION_SECRET =
   "iskra-v46-phase3-session-hmac-secret-test-64chars-0123456789abc";
 const TEST_NETWORK_SECRET =
   "iskra-v46-phase3-network-salt-secret-test-64chars-0123456789abc";
+const TEST_SP_LOCATION = {
+  latitude: -23.548,
+  longitude: -46.638,
+  accuracy_meters: 20,
+} as const;
 
 let imgSeed = 0;
 
@@ -195,12 +200,14 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       title: "Obra Bruno",
     });
 
-    // Alice e Bruno alfinetam a Obra A
+    // Alice e Bruno alfinetam a Obra A (com GPS quantizado em hex + salve)
     const pinAlice = await moralService.createPin({
       artworkIdentifier: obraA.artwork_id,
       rawBody: {
         vulgo: "Alice",
         pin: "Alic3111",
+        salve: "peso!",
+        location: TEST_SP_LOCATION,
         placement: { x: 0.3, y: 0.4, scale: 1, rotation: -5, style: "stamp", note: "peso!" },
       },
       headers: humanHeaders(),
@@ -211,22 +218,24 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       rawBody: {
         vulgo: "Bruno",
         pin: "Brun0111",
+        salve: "na rua",
+        location: TEST_SP_LOCATION,
         placement: { x: 0.7, y: 0.6, scale: 1.4, rotation: 8, style: "cover", note: "na rua" },
       },
       headers: humanHeaders(),
       clientIp: "198.51.100.2",
     });
 
-    // 1. Visitante anônimo vê Hype=2, mas NÃO recebe nenhum dado dos alfinetes
+    // 1. Alfinetes agora são públicos (obra abre limpa no front até clicar em "Ver salves")
     const anonView = await moralService.getArtworkPinsState({
       artworkIdentifier: obraA.artwork_id,
       sessionCookieToken: null,
     });
     expect(anonView.hype).toBe(2);
-    expect(anonView.viewer_has_unlocked).toBe(false);
-    expect(anonView.pins).toEqual([]);
+    expect(anonView.pins).toHaveLength(2);
+    expect(anonView.pins.map((p) => p.salve)).toEqual(["peso!", "na rua"]);
 
-    // 2. Alice (alfinetou Obra A) visualiza todos os 2 alfinetes ativos (o seu e o de Bruno)
+    // 2. Alice visualiza todos os 2 alfinetes ativos (com is_mine=true no seu)
     const aliceViewA = await moralService.getArtworkPinsState({
       artworkIdentifier: obraA.artwork_id,
       sessionCookieToken: pinAlice.issuedSessionToken,
@@ -239,11 +248,14 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       "Bruno",
     ]);
 
-    // 4. Ter alfinetado Obra A NÃO libera os alfinetes da Obra B (onde Bruno também alfinetou)
+    // 4. Histórico de autorização por obra continua isolado entre Obra A e Obra B
     await moralService.createPin({
       artworkIdentifier: obraB.artwork_id,
       sessionCookieToken: pinBruno.issuedSessionToken,
-      rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "tag" } },
+      rawBody: {
+        location: TEST_SP_LOCATION,
+        placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "tag" },
+      },
       headers: humanHeaders(),
       clientIp: "198.51.100.2",
     });
@@ -253,7 +265,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     });
     expect(aliceViewB.hype).toBe(1);
     expect(aliceViewB.viewer_has_unlocked).toBe(false);
-    expect(aliceViewB.pins).toEqual([]);
+    expect(aliceViewB.pins).toHaveLength(1);
 
     // 3. Após Alice retirar seu próprio alfinete na Obra A, continua autorizada historicamente a ver o de Bruno
     await moralService.removeMyPin({
@@ -311,6 +323,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
         rawBody: {
           vulgo: "Criadora",
           pin: "Cria1234",
+          location: TEST_SP_LOCATION,
           placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
         },
         headers: humanHeaders(),
@@ -325,6 +338,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
           artworkIdentifier: obra.artwork_id,
           sessionCookieToken: authC1.sessionToken,
           rawBody: {
+            location: TEST_SP_LOCATION,
             placement: { x: 0.4, y: 0.4, scale: 1, rotation: 0, style: "stamp" },
           },
           headers: humanHeaders(),
@@ -356,6 +370,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       artworkIdentifier: obra.artwork_id,
       sessionCookieToken: authC2.sessionToken,
       rawBody: {
+        location: TEST_SP_LOCATION,
         placement: { x: 0.6, y: 0.6, scale: 1, rotation: 0, style: "tape" },
       },
       headers: humanHeaders(),
@@ -378,6 +393,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       artworkIdentifier: obra.artwork_id,
       sessionCookieToken: authC1.sessionToken,
       rawBody: {
+        location: TEST_SP_LOCATION,
         placement: { x: 0.25, y: 0.75, scale: 1.2, rotation: 10, style: "tag" },
       },
       headers: humanHeaders(),
@@ -425,17 +441,22 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       clientIp: "198.51.100.30",
     });
 
-    // 11. 1.ª alfinetada -> cria entrada única na Coleção + emite +1 Circulação (Curadora) e +1 Reconhecimento (ArtistaBase)
+    // 11. 1.ª alfinetada -> emite +1 Circulação (Curadora) e +1 Reconhecimento (ArtistaBase),
+    //     e NÃO adiciona automaticamente na Coleção (separação definitiva!)
     const firstPin = await moralService.createPin({
       artworkIdentifier: obraAutor.artwork_id,
       sessionCookieToken: authCuradora.sessionToken,
       rawBody: {
+        location: TEST_SP_LOCATION,
         placement: { x: 0.5, y: 0.5, scale: 2.0, rotation: 0, style: "cover" },
       },
       headers: humanHeaders(),
       clientIp: "198.51.100.30",
     });
     expect(firstPin.pin.is_first_pin).toBe(true);
+    expect(
+      moralRepo.collectionEntries.filter((c) => c.participant_id === curadoraId)
+    ).toHaveLength(0);
 
     const curadoraBefore = await moralService.getInternalMoralBreakdown(curadoraId);
     const autorBefore = await moralService.getInternalMoralBreakdown(autorId);
@@ -450,7 +471,17 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     // 3*1 + 0 + 1*1 = 4
     expect(autorBefore.moral).toBe(4);
 
-    // 12. Retirada NÃO apaga Coleção e NÃO reverte eventos de Moral
+    // Salvar manualmente na Coleção dedicada (ZERO impacto na Moral!)
+    await moralService.addToCollection({
+      rawBody: { artwork_id: obraAutor.artwork_id },
+      sessionCookieToken: authCuradora.sessionToken,
+      headers: humanHeaders(),
+      clientIp: "198.51.100.30",
+    });
+    expect((await moralService.getInternalMoralBreakdown(curadoraId)).moral).toBe(5);
+    expect((await moralService.getInternalMoralBreakdown(autorId)).moral).toBe(4);
+
+    // 12. Retirada do alfinete NÃO apaga Coleção salva manualmente e NÃO reverte eventos de Moral
     await moralService.removeMyPin({
       artworkIdentifier: obraAutor.artwork_id,
       sessionCookieToken: authCuradora.sessionToken,
@@ -468,6 +499,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       artworkIdentifier: obraAutor.artwork_id,
       sessionCookieToken: authCuradora.sessionToken,
       rawBody: {
+        location: TEST_SP_LOCATION,
         placement: { x: 0.3, y: 0.3, scale: 1, rotation: 0, style: "stamp" },
       },
       headers: humanHeaders(),
@@ -597,6 +629,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       rawBody: {
         vulgo: "OutroArtista",
         pin: "Outr1234",
+        location: TEST_SP_LOCATION,
         placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
       },
       headers: humanHeaders(),
@@ -717,7 +750,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       moralService.createPin({
         artworkIdentifier: pendingArt.artwork_id,
         sessionCookieToken: authVis.sessionToken,
-        rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+        rawBody: {
+          location: TEST_SP_LOCATION,
+          placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+        },
         headers: humanHeaders(),
         clientIp: "198.51.100.70",
       })
@@ -727,7 +763,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       moralService.createPin({
         artworkIdentifier: art1.artwork_id,
         sessionCookieToken: authVis.sessionToken,
-        rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+        rawBody: {
+          location: TEST_SP_LOCATION,
+          placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+        },
         headers: new Headers({ "user-agent": "Googlebot/2.1" }),
         clientIp: "198.51.100.70",
       })
@@ -737,14 +776,20 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     await moralService.createPin({
       artworkIdentifier: art1.artwork_id,
       sessionCookieToken: authVis.sessionToken,
-      rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+      rawBody: {
+        location: TEST_SP_LOCATION,
+        placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+      },
       headers: humanHeaders(),
       clientIp: "198.51.100.70",
     });
     await moralService.createPin({
       artworkIdentifier: art2.artwork_id,
       sessionCookieToken: authVis.sessionToken,
-      rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+      rawBody: {
+        location: TEST_SP_LOCATION,
+        placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+      },
       headers: humanHeaders(),
       clientIp: "198.51.100.70",
     });
@@ -752,7 +797,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       moralService.createPin({
         artworkIdentifier: art3.artwork_id,
         sessionCookieToken: authVis.sessionToken,
-        rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+        rawBody: {
+          location: TEST_SP_LOCATION,
+          placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+        },
         headers: humanHeaders(),
         clientIp: "198.51.100.70",
       })
@@ -766,7 +814,10 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       moralService.createPin({
         artworkIdentifier: art3.artwork_id,
         sessionCookieToken: authVis.sessionToken,
-        rawBody: { placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" } },
+        rawBody: {
+          location: TEST_SP_LOCATION,
+          placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, style: "stamp" },
+        },
         headers: humanHeaders(),
         clientIp: "198.51.100.70",
       })
@@ -973,9 +1024,27 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       screen.queryByRole("button", { name: /Compartilhar/i })
     ).not.toBeInTheDocument();
 
+    // Simula GPS do navegador autorizado para o fluxo de cravar alfinete
+    const origGeo = navigator.geolocation;
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) => {
+          ok({
+            coords: {
+              latitude: -23.548,
+              longitude: -46.638,
+              accuracy: 18,
+            },
+          } as GeolocationPosition);
+        },
+      },
+    });
+
+    try {
     // Abre modo de cravar alfinete
     expect(screen.getByTestId("artwork-hype-count")).toHaveTextContent(
-      "0 alfinetes ativos"
+      "0 alfinetes"
     );
     fireEvent.click(screen.getByRole("button", { name: /Alfinetar obra/i }));
 
@@ -993,18 +1062,18 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       expect(screen.queryByText(forbidden)).not.toBeInTheDocument();
     }
 
-    // Prévia exibe apenas o alfinete SVG (sem texto) + sessão reconhecida ("Alfinetando como @Dcontra")
+    // Prévia exibe apenas o alfinete SVG + campo "Um salve" + sessão reconhecida ("Alfinetando como @Dcontra")
     expect(screen.getByTestId("draft-pin-marker")).toBeInTheDocument();
-    expect(screen.getByText(/Toque na imagem para cravar o alfinete/i)).toBeInTheDocument();
+    expect(screen.getByText(/Toque na imagem para posicionar a ponta do alfinete/i)).toBeInTheDocument();
     expect(screen.getByText(/@Dcontra/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Trocar/i })).toBeInTheDocument();
 
-    // Confirma o alfinete enviando apenas coordenadas { x, y }
+    // Confirma o alfinete enviando coordenadas { x, y }, salve e localização GPS
     fireEvent.click(screen.getByRole("button", { name: /Confirmar alfinete/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("artwork-hype-count")).toHaveTextContent(
-        "1 alfinete ativo"
+      expect(screen.getByTestId("toggle-salves-button")).toHaveTextContent(
+        "Ocultar alfinetes (1)"
       );
     });
     expect(
@@ -1012,9 +1081,13 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     ).toBeInTheDocument();
 
     const postBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
-    expect(postBody).toEqual({ placement: { x: 0.5, y: 0.5 } });
+    expect(postBody).toEqual({
+      placement: { x: 0.5, y: 0.5, note: null },
+      salve: null,
+      location: { latitude: -23.548, longitude: -46.638, accuracy_meters: 18 },
+    });
 
-    // Clicar no alfinete cravado abre popover discreto com apenas o vulgo e link relativo
+    // Clicar no alfinete cravado abre popover discreto com o vulgo e link relativo
     const pinnedBtn = screen.getByRole("button", { name: "Alfinete de Dcontra" });
     fireEvent.click(pinnedBtn);
     const tooltip = screen.getByRole("tooltip");
@@ -1025,7 +1098,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
 
     unmount();
 
-    // Testa botão "Trocar" reabrindo campos de vulgo/PIN para sessão já autenticada
+    // Testa botão "Trocar" reabrindo campos de vulgo/PIN + criação sob demanda
     const { unmount: unmountSwitch } = render(
       <ArtworkDetailView
         artwork={sampleWithAreaMunicipal}
@@ -1049,8 +1122,8 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
       expect(screen.getByPlaceholderText("PIN")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("link", { name: /publicar uma obra/i })
-    ).toHaveAttribute("href", "/enviar");
+      screen.getByText(/Se o vulgo ainda não existir, ele será criado automaticamente/i)
+    ).toBeInTheDocument();
     unmountSwitch();
 
     // CollectionClient exibe imagem original limpa (sem camada de alfinetes), ficha técnica e localização sem "Área Municipal"
@@ -1084,19 +1157,25 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
                 city_name: "Ribeirão Preto",
                 state_code: "SP",
               },
-              has_active_pin: true,
+              has_active_pin: false,
             },
           ],
         }}
       />
     );
 
-    expect(screen.getByText(/Obras que você alfinetou/i)).toBeInTheDocument();
+    expect(screen.getByText(/Obras na sua Coleção/i)).toBeInTheDocument();
     expect(screen.getByText("Tinta acrílica sobre tela")).toBeInTheDocument();
     expect(screen.getByText("Ribeirão Preto / SP")).toBeInTheDocument();
     expect(screen.queryByText(/Área Municipal/i)).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText("Camada de alfinetes ativos")
     ).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: origGeo,
+      });
+    }
   });
 });

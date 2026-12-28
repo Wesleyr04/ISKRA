@@ -4,6 +4,7 @@ import type {
   Participant,
   ParticipantCredentialsRecord,
 } from "@/domain/types/circulation";
+import type { ResolvedTerritory } from "@/domain/types/dominio";
 import type {
   ArtworkCollectionEntryRecord,
   ArtworkPinPlacement,
@@ -21,6 +22,7 @@ import type {
   PinTargetArtworkCore,
 } from "@/repositories/contracts/moral.repository";
 import type { InMemoryCirculationRepository } from "./in-memory-circulation.repository";
+import { DEFAULT_TEST_BOUNDARIES } from "./in-memory-dominio.repository";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -200,6 +202,59 @@ export class InMemoryMoralRepository implements MoralRepository {
     return this.core.findParticipantByVulgoSlug(vulgoSlug);
   }
 
+  async createParticipantWithCredentials(params: {
+    readonly vulgo: string;
+    readonly vulgoSlug: string;
+    readonly pinHash: string;
+    readonly accentColor: string;
+  }): Promise<Participant> {
+    const nowIso = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const participant: Participant = {
+      id,
+      vulgo: params.vulgo,
+      vulgo_slug: params.vulgoSlug,
+      accent_color: params.accentColor,
+      status: "active",
+      created_at: nowIso,
+    };
+    this.core.participants.set(id, participant);
+    this.core.credentials.set(id, {
+      participant_id: id,
+      pin_hash: params.pinHash,
+      failed_attempts: 0,
+      locked_until: null,
+      updated_at: nowIso,
+    });
+    return participant;
+  }
+
+  async resolveTerritoryFromCoordinates(
+    latitude: number,
+    longitude: number
+  ): Promise<ResolvedTerritory | null> {
+    const rank = { neighborhood: 1, city: 2, state: 3 };
+    const matches = DEFAULT_TEST_BOUNDARIES.filter((b) => {
+      if (!b.active) return false;
+      const [minLng, minLat, maxLng, maxLat] = b.bbox;
+      return (
+        longitude >= minLng &&
+        longitude <= maxLng &&
+        latitude >= minLat &&
+        latitude <= maxLat
+      );
+    }).sort((a, b) => rank[a.territory_type] - rank[b.territory_type]);
+
+    if (matches.length === 0) return null;
+    const top = matches[0];
+    return {
+      location_scope: top.territory_type,
+      detected_neighborhood_id: top.neighborhood_id,
+      detected_city_slug: top.city_slug,
+      detected_state_code: top.state_code,
+    };
+  }
+
   async findParticipantCredentialsByParticipantId(
     participantId: string
   ): Promise<ParticipantCredentialsRecord | null> {
@@ -277,21 +332,28 @@ export class InMemoryMoralRepository implements MoralRepository {
 
   async listActivePinsWithAuthors(
     artworkId: string,
-    viewerParticipantId: string
+    viewerParticipantId: string | null
   ): Promise<PublicArtworkPinItem[]> {
     return this.pins
       .filter((p) => p.artwork_id === artworkId && p.status === "active")
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((p) => {
         const author = this.core.participants.get(p.participant_id);
+        const resolvedSalve = p.salve ?? p.placement_data?.note ?? null;
         return {
           id: p.id,
           participant_vulgo: author?.vulgo ?? "Participante",
           participant_vulgo_slug: author?.vulgo_slug ?? "participante",
           participant_accent_color: author?.accent_color ?? "#ff4d2e",
-          placement: p.placement_data,
+          placement: {
+            ...p.placement_data,
+            note: resolvedSalve,
+          },
+          salve: resolvedSalve,
           created_at: p.created_at,
-          is_mine: p.participant_id === viewerParticipantId,
+          is_mine: Boolean(
+            viewerParticipantId && p.participant_id === viewerParticipantId
+          ),
         };
       });
   }
@@ -300,6 +362,11 @@ export class InMemoryMoralRepository implements MoralRepository {
     readonly artworkId: string;
     readonly participantId: string;
     readonly placementData: ArtworkPinPlacement;
+    readonly salve?: string | null;
+    readonly hexCellId?: string | null;
+    readonly detectedStateCode?: string | null;
+    readonly detectedCitySlug?: string | null;
+    readonly detectedNeighborhoodId?: string | null;
     readonly maxNewPinsPerDay: number;
     readonly now?: Date;
   }): Promise<CreateArtworkPinResult> {
@@ -337,6 +404,12 @@ export class InMemoryMoralRepository implements MoralRepository {
         throw new MoralRepositoryRuleError("ALREADY_PINNED");
       }
 
+      const hadPreviousPin = this.pins.some(
+        (p) =>
+          p.artwork_id === params.artworkId &&
+          p.participant_id === params.participantId
+      );
+
       const todayCount = this.pins.filter(
         (p) =>
           p.participant_id === params.participantId &&
@@ -347,33 +420,30 @@ export class InMemoryMoralRepository implements MoralRepository {
       }
 
       const pinId = crypto.randomUUID();
+      const resolvedSalve =
+        params.salve ?? params.placementData.note ?? null;
       const pinRecord: ArtworkPinRecord = {
         id: pinId,
         artwork_id: params.artworkId,
         participant_id: params.participantId,
         status: "active",
-        placement_data: params.placementData,
+        placement_data: {
+          ...params.placementData,
+          note: resolvedSalve,
+        },
+        salve: resolvedSalve,
+        hex_cell_id: params.hexCellId ?? null,
+        detected_state_code: params.detectedStateCode ?? null,
+        detected_city_slug: params.detectedCitySlug ?? null,
+        detected_neighborhood_id: params.detectedNeighborhoodId ?? null,
         created_at: nowIso,
         removed_at: null,
       };
       this.pins.push(pinRecord);
 
-      // Coleção: apenas na 1.ª alfinetada (UNIQUE participant_id, artwork_id)
-      const hasCollectionEntry = this.collectionEntries.some(
-        (c) =>
-          c.participant_id === params.participantId &&
-          c.artwork_id === params.artworkId
-      );
-      const isFirstPin = !hasCollectionEntry;
-      if (isFirstPin) {
-        this.collectionEntries.push({
-          id: crypto.randomUUID(),
-          participant_id: params.participantId,
-          artwork_id: params.artworkId,
-          first_pin_id: pinId,
-          acquired_at: nowIso,
-        });
-      }
+      const isFirstPin = !hadPreviousPin;
+
+      // Coleção 100% desacoplada dos alfinetes (gerenciada exclusivamente por collection_items)!
 
       // Livro-razão de Moral: índice único parcial (actor, artwork, event_type)
       const hasCirculationEvent = this.activityEvents.some(
@@ -429,7 +499,7 @@ export class InMemoryMoralRepository implements MoralRepository {
         artwork_id: params.artworkId,
         participant_id: params.participantId,
         status: "active",
-        placement_data: params.placementData,
+        placement_data: pinRecord.placement_data,
         created_at: nowIso,
         is_first_pin: isFirstPin,
         hype_count: hypeCount,
@@ -476,6 +546,45 @@ export class InMemoryMoralRepository implements MoralRepository {
         hype_count: hypeCount,
       };
     });
+  }
+
+  async isArtworkInCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<boolean> {
+    return this.collectionEntries.some(
+      (c) => c.participant_id === participantId && c.artwork_id === artworkId
+    );
+  }
+
+  async addArtworkToCollection(
+    participantId: string,
+    artworkId: string,
+    now = new Date()
+  ): Promise<void> {
+    const exists = this.collectionEntries.some(
+      (c) => c.participant_id === participantId && c.artwork_id === artworkId
+    );
+    if (exists) return;
+    this.collectionEntries.push({
+      id: crypto.randomUUID(),
+      participant_id: participantId,
+      artwork_id: artworkId,
+      first_pin_id: "",
+      acquired_at: now.toISOString(),
+    });
+  }
+
+  async removeArtworkFromCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<void> {
+    const idx = this.collectionEntries.findIndex(
+      (c) => c.participant_id === participantId && c.artwork_id === artworkId
+    );
+    if (idx >= 0) {
+      this.collectionEntries.splice(idx, 1);
+    }
   }
 
   async listParticipantCollection(

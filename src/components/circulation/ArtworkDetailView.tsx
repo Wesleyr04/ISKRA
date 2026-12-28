@@ -55,13 +55,15 @@ export function ArtworkDetailView({
       viewer_authenticated: false,
       viewer_vulgo: null,
       viewer_is_author: false,
-      viewer_has_unlocked: false,
+      viewer_has_unlocked: true,
       viewer_has_active_pin: false,
       viewer_active_pin_id: null,
+      viewer_in_collection: false,
       pins: [],
     }
   );
-  const [showPinsLayer, setShowPinsLayer] = React.useState(true);
+  // Opção A: toda obra abre 100% limpa por padrão (alfinetes ocultos até clicar em "Ver salves")
+  const [showPinsLayer, setShowPinsLayer] = React.useState(false);
   const [isComposingPin, setIsComposingPin] = React.useState(false);
   const [draftCoords, setDraftCoords] = React.useState<PinPointCoords>({
     x: 0.5,
@@ -109,11 +111,7 @@ export function ArtworkDetailView({
               />
               {activeIndex === 0 ? (
                 <ArtworkPinOverlay
-                  pins={
-                    pinsState.viewer_has_unlocked && showPinsLayer
-                      ? pinsState.pins
-                      : []
-                  }
+                  pins={showPinsLayer ? pinsState.pins : []}
                   draftCoords={isComposingPin ? draftCoords : null}
                   pickingPosition={isComposingPin}
                   onPickPosition={(coords) => setDraftCoords(coords)}
@@ -134,9 +132,11 @@ export function ArtworkDetailView({
               setIsComposingPin(true);
             }}
             onCloseComposer={() => setIsComposingPin(false)}
-            onStateUpdated={(next) => {
+            onStateUpdated={(next, options) => {
               setPinsState(next);
-              setShowPinsLayer(true);
+              if (options?.revealPins) {
+                setShowPinsLayer(true);
+              }
             }}
           />
 

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookmarkCheck, Eye, EyeOff, LogOut, MapPin, Pin } from "lucide-react";
+import { BookmarkCheck, BookmarkX, Eye, EyeOff, LogOut, MapPin } from "lucide-react";
 import type { ParticipantCollectionDTO } from "@/domain/types/moral";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
 
@@ -17,7 +17,49 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
   const [pin, setPin] = React.useState("");
   const [showPin, setShowPin] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [removingId, setRemovingId] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
+  const handleRemoveFromCollection = async (artworkId: string) => {
+    if (removingId) return;
+    setErrorMessage(null);
+    setRemovingId(artworkId);
+    try {
+      const res = await fetch(
+        `/api/collection?artwork_id=${encodeURIComponent(artworkId)}`,
+        {
+          method: "DELETE",
+          cache: "no-store",
+        }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(
+          data?.message ?? "Não foi possível remover a obra da sua Coleção."
+        );
+      }
+      setCollection((prev) => {
+        if (!prev) return null;
+        const nextItems = prev.items.filter((i) => i.artwork_id !== artworkId);
+        return {
+          ...prev,
+          total_items: nextItems.length,
+          items: nextItems,
+        };
+      });
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível remover a obra da sua Coleção."
+      );
+    } finally {
+      setRemovingId(null);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,8 +141,9 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
             Acessar minha Coleção
           </h1>
           <p className="text-xs leading-relaxed text-[#8E8E93]">
-            Sua Coleção reúne as obras originais que você alfinetou, preservando
-            imagem limpa, descrição, materiais e ficha técnica.
+            Sua Coleção pessoal reúne as obras que você salvou diretamente pelo
+            botão de marcador, preservando imagem limpa, descrição, materiais e
+            ficha técnica.
           </p>
         </div>
 
@@ -188,12 +231,12 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
             <span>Coleção Privada · {collection.participant.vulgo}</span>
           </p>
           <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
-            Obras que você alfinetou
+            Obras na sua Coleção
           </h1>
           <p className="font-mono text-xs text-[#8E8E93]">
             {collection.total_items}{" "}
             {collection.total_items === 1 ? "obra salva" : "obras salvas"} ·
-            sempre exibidas na imagem original sem camada de alfinetes
+            curadoria pessoal independente de alfinetes e Moral
           </p>
         </div>
 
@@ -222,8 +265,8 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
             Sua Coleção ainda está vazia
           </p>
           <p className="max-w-lg text-sm leading-relaxed text-[#8E8E93]">
-            Ao alfinetar uma obra publicada por outro artista, ela passa a fazer
-            parte permanente da sua Coleção com imagem original e ficha técnica.
+            Clique em <strong>Salvar na coleção</strong> em qualquer obra
+            publicada para guardá-la aqui com imagem limpa e ficha técnica.
           </p>
           <div className="pt-2">
             <Link
@@ -269,13 +312,6 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                       />
                       <span>{item.artist.vulgo}</span>
                     </Link>
-
-                    {item.has_active_pin ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-2 py-0.5 font-mono text-[10px] text-[#ff4d2e] uppercase">
-                        <Pin className="size-2.5" aria-hidden="true" />
-                        <span>Ativo</span>
-                      </span>
-                    ) : null}
                   </div>
 
                   <Link href={`/obra/${item.slug}`} className="block">
@@ -340,12 +376,27 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                   ) : null}
                 </div>
 
-                <Link
-                  href={`/obra/${item.slug}`}
-                  className="font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase underline underline-offset-4 hover:text-[#ff4d2e]"
-                >
-                  Abrir obra →
-                </Link>
+                <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                  <Link
+                    href={`/obra/${item.slug}`}
+                    className="font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase underline underline-offset-4 hover:text-[#ff4d2e]"
+                  >
+                    Abrir obra →
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={removingId === item.artwork_id}
+                    onClick={() => void handleRemoveFromCollection(item.artwork_id)}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8E8E93] uppercase hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
+                  >
+                    <BookmarkX className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {removingId === item.artwork_id
+                        ? "Removendo..."
+                        : "Remover"}
+                    </span>
+                  </button>
+                </div>
               </div>
             </article>
           ))}

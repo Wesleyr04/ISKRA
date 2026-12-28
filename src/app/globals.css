@@ -154,10 +154,15 @@
   }
 }
 
-/* Estilo escuro minimalista para controles do mapa Leaflet no DOMÍNIO */
+/* Estilo escuro minimalista para mapa Leaflet no DOMÍNIO (sem API key) */
 .iskra-leaflet-map {
   background-color: #0b0b0b !important;
   z-index: 1;
+}
+
+/* Filtro escuro aplicado APENAS na camada de tiles OSM, preservando as cores reais dos hexágonos */
+.iskra-leaflet-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(95%);
 }
 
 .iskra-leaflet-map .leaflet-control-zoom {

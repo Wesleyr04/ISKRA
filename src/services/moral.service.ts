@@ -1,6 +1,7 @@
 import "server-only";
 import {
   artworkIdParamSchema,
+  collectionMutationSchema,
   createArtworkPinRequestSchema,
   participantSessionLoginSchema,
 } from "@/domain/schemas/moral.schema";
@@ -14,9 +15,14 @@ import type {
   RemoveArtworkPinResult,
 } from "@/domain/types/moral";
 import { computeDailyNetworkHash } from "@/lib/circulation/network-hash";
-import { verifyPinScrypt } from "@/lib/circulation/pin";
+import { hashPinScrypt, verifyPinScrypt } from "@/lib/circulation/pin";
+import { resolveSafeVulgoColor } from "@/lib/circulation/vulgo-palette";
 import { deriveParticipantAccentColor, normalizeVulgo } from "@/lib/circulation/vulgo";
 import { detectAutomationOrPrefetch } from "@/lib/dominio/bot-detection";
+import {
+  isWithinSupportedTerritoryBounds,
+  quantizePointToHexCell,
+} from "@/lib/dominio/hex-grid";
 import { getServerSupabaseEnv } from "@/lib/env";
 import { reconcileMoralFromLedger } from "@/lib/moral/calculator";
 import {
@@ -298,11 +304,71 @@ export class MoralService {
   }
 
   /**
-   * `GET /api/artworks/[id]/pins` (Seções 6.3 e 6.5):
-   * - Retorna Hype publicamente para qualquer visitante;
-   * - Só consulta e devolve a lista de alfinetes ativos se o participante
-   *   autenticado já alfinetou ESTA obra ao menos uma vez (autorização histórica
-   *   individual por obra — ter alfinetado outra obra não libera esta!).
+   * Autentica participante existente via vulgo + PIN OU cria automaticamente
+   * um novo vulgo sob demanda (com cor da paleta curada + PIN em scrypt) quando
+   * ainda não existir cadastro para aquele `vulgo_slug`.
+   */
+  private async resolveOrCreateParticipantForAction(params: {
+    readonly vulgo: string;
+    readonly pin: string;
+    readonly accentColor?: string;
+    readonly clientIp: string;
+    readonly now: Date;
+  }): Promise<{ readonly participant: Participant; readonly sessionToken: string }> {
+    const { displayVulgo: normalizedVulgo, vulgoSlug } = normalizeVulgo(params.vulgo);
+    if (vulgoSlug.length < 2) {
+      throw new MoralServiceError(400, "INVALID_VULGO", "Vulgo inválido.");
+    }
+
+    const existing =
+      await this.deps.repository.findParticipantByVulgoSlug(vulgoSlug);
+    if (existing) {
+      return this.authenticateParticipant({
+        rawBody: { vulgo: params.vulgo, pin: params.pin },
+        clientIp: params.clientIp,
+        now: params.now,
+      });
+    }
+
+    const networkHash = computeDailyNetworkHash(
+      params.clientIp,
+      this.deps.networkSaltSecret,
+      params.now
+    );
+    const rate = await this.deps.repository.consumeRateLimit(
+      "participant_create:network",
+      networkHash,
+      300,
+      15
+    );
+    if (!rate.allowed) {
+      throw new MoralServiceError(
+        429,
+        "RATE_LIMITED",
+        "Muitas criações de vulgo nesta rede. Aguarde alguns instantes.",
+        rate.retryAfterSeconds
+      );
+    }
+
+    const pinHash = await hashPinScrypt(params.pin);
+    const safeColor = resolveSafeVulgoColor(params.accentColor, vulgoSlug);
+    const created = await this.deps.repository.createParticipantWithCredentials({
+      vulgo: normalizedVulgo,
+      vulgoSlug,
+      pinHash,
+      accentColor: safeColor,
+    });
+
+    const sessionToken = this.issueSessionToken(created, params.now.getTime());
+    return { participant: created, sessionToken };
+  }
+
+  /**
+   * `GET /api/artworks/[id]/pins`:
+   * - Retorna Hype e lista pública de alfinetes ativos (com "Um salve" e cor do vulgo)
+   *   para todos os visitantes — exibidos no frontend apenas quando o visitante ativa "Ver salves";
+   * - Quando há sessão `iskra_participant`, informa também se o visitante já salvou a obra
+   *   na sua Coleção dedicada (`collection_items`).
    */
   async getArtworkPinsState(params: {
     readonly artworkIdentifier: string;
@@ -321,9 +387,17 @@ export class MoralService {
       throw new MoralServiceError(404, "ARTWORK_NOT_FOUND", "Obra não encontrada.");
     }
 
-    const [hype, viewer] = await Promise.all([
+    const viewer = await this.getAuthenticatedParticipant(
+      params.sessionCookieToken,
+      params.nowMs
+    );
+
+    const [hype, pins] = await Promise.all([
       this.deps.repository.countActivePinsByArtwork(artwork.id),
-      this.getAuthenticatedParticipant(params.sessionCookieToken, params.nowMs),
+      this.deps.repository.listActivePinsWithAuthors(
+        artwork.id,
+        viewer?.id ?? null
+      ),
     ]);
 
     if (!viewer) {
@@ -333,15 +407,16 @@ export class MoralService {
         viewer_authenticated: false,
         viewer_vulgo: null,
         viewer_is_author: false,
-        viewer_has_unlocked: false,
+        viewer_has_unlocked: true,
         viewer_has_active_pin: false,
         viewer_active_pin_id: null,
-        pins: [],
+        viewer_in_collection: false,
+        pins,
       };
     }
 
     const viewerIsAuthor = artwork.participant_id === viewer.id;
-    const [hasUnlocked, activePin] = await Promise.all([
+    const [hasUnlocked, activePin, inCollection] = await Promise.all([
       this.deps.repository.hasParticipantEverPinnedArtwork(
         artwork.id,
         viewer.id
@@ -350,15 +425,8 @@ export class MoralService {
         artwork.id,
         viewer.id
       ),
+      this.deps.repository.isArtworkInCollection(viewer.id, artwork.id),
     ]);
-
-    // ZERO TRUST (Seção 6.3): sem autorização histórica nesta obra, nunca retorna dados dos alfinetes
-    const pins = hasUnlocked
-      ? await this.deps.repository.listActivePinsWithAuthors(
-          artwork.id,
-          viewer.id
-        )
-      : [];
 
     return {
       artwork_id: artwork.id,
@@ -369,15 +437,18 @@ export class MoralService {
       viewer_has_unlocked: hasUnlocked,
       viewer_has_active_pin: Boolean(activePin),
       viewer_active_pin_id: activePin?.id ?? null,
+      viewer_in_collection: inCollection,
       pins,
     };
   }
 
   /**
-   * `POST /api/artworks/[id]/pins` (Seções 6.2, 6.4, 6.7, 7 e 8):
-   * - Exige participante autenticado (cookie `iskra_participant` OU `{ vulgo, pin }`);
-   * - Aplica anti-bot, rate limit por `network_hash` e limite diário;
-   * - Cria alfinete atomicamente na RPC, garantindo unicidade, Hype, Coleção e Moral.
+   * `POST /api/artworks/[id]/pins`:
+   * - Exige localização GPS válida (Privacy-by-Design: quantiza imediatamente em
+   *   célula hexagonal ~750 m + cidade/UF em memória e descarta lat/lng exatas);
+   * - Suporta mensagem curta "Um salve" (<= 140 chars, sanitizada contra XSS);
+   * - Permite criação sob demanda de vulgo novo caso ainda não exista;
+   * - Contabiliza Moral (sem adicionar automaticamente na Coleção).
    */
   async createPin(params: {
     readonly artworkIdentifier: string;
@@ -417,6 +488,57 @@ export class MoralService {
       );
     }
 
+    // GPS obrigatório com Privacy-by-Design (quantização imediata em hex ~750 m e descarte de lat/lng)
+    const rawLocation = parsedBody.data.location;
+    if (!rawLocation) {
+      throw new MoralServiceError(
+        400,
+        "LOCATION_REQUIRED",
+        "É obrigatório compartilhar sua localização (GPS) para cravar um alfinete. Suas coordenadas exatas são convertidas em zona aproximada (~750 m) e descartadas."
+      );
+    }
+
+    if (
+      !isWithinSupportedTerritoryBounds(
+        rawLocation.latitude,
+        rawLocation.longitude
+      )
+    ) {
+      throw new MoralServiceError(
+        400,
+        "INVALID_LOCATION",
+        "Localização GPS inválida ou fora da área territorial suportada."
+      );
+    }
+
+    const hexCellId = quantizePointToHexCell(
+      rawLocation.latitude,
+      rawLocation.longitude
+    );
+    if (!hexCellId) {
+      throw new MoralServiceError(
+        400,
+        "INVALID_LOCATION",
+        "Não foi possível converter sua localização em zona hexagonal."
+      );
+    }
+
+    const resolvedTerritory = this.deps.repository
+      .resolveTerritoryFromCoordinates
+      ? await this.deps.repository
+          .resolveTerritoryFromCoordinates(
+            rawLocation.latitude,
+            rawLocation.longitude
+          )
+          .catch(() => null)
+      : null;
+
+    // A partir daqui, rawLocation.latitude / rawLocation.longitude não são mais usados nem armazenados!
+    const detectedStateCode = resolvedTerritory?.detected_state_code ?? null;
+    const detectedCitySlug = resolvedTerritory?.detected_city_slug ?? null;
+    const detectedNeighborhoodId =
+      resolvedTerritory?.detected_neighborhood_id ?? null;
+
     const now = params.now ?? new Date();
     const networkHash = computeDailyNetworkHash(
       params.clientIp,
@@ -442,8 +564,10 @@ export class MoralService {
     let issuedSessionToken: string | null = null;
 
     if (parsedBody.data.vulgo && parsedBody.data.pin) {
-      const auth = await this.authenticateParticipant({
-        rawBody: { vulgo: parsedBody.data.vulgo, pin: parsedBody.data.pin },
+      const auth = await this.resolveOrCreateParticipantForAction({
+        vulgo: parsedBody.data.vulgo,
+        pin: parsedBody.data.pin,
+        accentColor: parsedBody.data.accent_color,
         clientIp: params.clientIp,
         now,
       });
@@ -471,12 +595,24 @@ export class MoralService {
       throw new MoralServiceError(404, "ARTWORK_NOT_FOUND", "Obra não encontrada.");
     }
 
+    const finalSalve =
+      parsedBody.data.salve ?? parsedBody.data.placement.note ?? null;
+    const placementWithSalve = {
+      ...parsedBody.data.placement,
+      note: finalSalve,
+    };
+
     let created: CreateArtworkPinResult;
     try {
       created = await this.deps.repository.createPinAtomic({
         artworkId: artwork.id,
         participantId: participant.id,
-        placementData: parsedBody.data.placement,
+        placementData: placementWithSalve,
+        salve: finalSalve,
+        hexCellId,
+        detectedStateCode,
+        detectedCitySlug,
+        detectedNeighborhoodId,
         maxNewPinsPerDay: this.deps.maxNewPinsPerParticipantPerDay,
         now,
       });
@@ -593,9 +729,9 @@ export class MoralService {
   }
 
   /**
-   * `GET /api/collection` (Seções 7 e 14.2):
-   * coleção estritamente privada do participante autenticado, sempre exibindo
-   * a imagem original e a ficha técnica da obra de origem.
+   * `GET /api/collection`:
+   * coleção estritamente privada do participante autenticado, lida exclusivamente
+   * da tabela dedicada `collection_items` (sem resíduos de alfinetes removidos).
    */
   async getMyCollection(
     sessionCookieToken: string | undefined | null,
@@ -627,6 +763,153 @@ export class MoralService {
       },
       total_items: items.length,
       items,
+    };
+  }
+
+  /**
+   * `POST /api/collection`:
+   * salva obra na tabela dedicada `collection_items` sem qualquer impacto na Moral.
+   */
+  async addToCollection(params: {
+    readonly rawBody: unknown;
+    readonly sessionCookieToken?: string | null;
+    readonly headers: Headers;
+    readonly clientIp: string;
+    readonly now?: Date;
+  }): Promise<{
+    readonly in_collection: true;
+    readonly artwork_id: string;
+    readonly issuedSessionToken: string | null;
+    readonly viewer_vulgo: string;
+  }> {
+    const automation = detectAutomationOrPrefetch({
+      method: "POST",
+      headers: params.headers,
+    });
+    if (automation.blocked) {
+      throw new MoralServiceError(
+        403,
+        "AUTOMATION_BLOCKED",
+        "Ação bloqueada para requisições automatizadas."
+      );
+    }
+
+    const parsed = collectionMutationSchema.safeParse(params.rawBody);
+    if (!parsed.success) {
+      throw new MoralServiceError(
+        400,
+        "INVALID_COLLECTION_PAYLOAD",
+        parsed.error.issues[0]?.message ?? "Dados inválidos para a Coleção."
+      );
+    }
+
+    const now = params.now ?? new Date();
+    let participant: Participant | null = null;
+    let issuedSessionToken: string | null = null;
+
+    if (parsed.data.vulgo && parsed.data.pin) {
+      const auth = await this.resolveOrCreateParticipantForAction({
+        vulgo: parsed.data.vulgo,
+        pin: parsed.data.pin,
+        accentColor: parsed.data.accent_color,
+        clientIp: params.clientIp,
+        now,
+      });
+      participant = auth.participant;
+      issuedSessionToken = auth.sessionToken;
+    } else {
+      participant = await this.getAuthenticatedParticipant(
+        params.sessionCookieToken,
+        now.getTime()
+      );
+    }
+
+    if (!participant) {
+      throw new MoralServiceError(
+        401,
+        "PARTICIPANT_AUTH_REQUIRED",
+        "Informe seu vulgo e PIN para salvar na sua Coleção."
+      );
+    }
+
+    const artwork = await this.deps.repository.findArtworkCoreByIdOrSlug(
+      parsed.data.artwork_id
+    );
+    if (!artwork || artwork.status !== "published") {
+      throw new MoralServiceError(
+        404,
+        "ARTWORK_NOT_FOUND",
+        "Obra não encontrada."
+      );
+    }
+
+    await this.deps.repository.addArtworkToCollection(
+      participant.id,
+      artwork.id,
+      now
+    );
+
+    return {
+      in_collection: true,
+      artwork_id: artwork.id,
+      issuedSessionToken,
+      viewer_vulgo: participant.vulgo,
+    };
+  }
+
+  /**
+   * `DELETE /api/collection`:
+   * remove obra imediatamente da tabela `collection_items` sem qualquer impacto na Moral.
+   */
+  async removeFromCollection(params: {
+    readonly artworkIdentifier: string;
+    readonly sessionCookieToken?: string | null;
+    readonly headers: Headers;
+    readonly now?: Date;
+  }): Promise<{ readonly in_collection: false; readonly artwork_id: string }> {
+    const automation = detectAutomationOrPrefetch({
+      method: "DELETE",
+      headers: params.headers,
+    });
+    if (automation.blocked) {
+      throw new MoralServiceError(
+        403,
+        "AUTOMATION_BLOCKED",
+        "Ação bloqueada para requisições automatizadas."
+      );
+    }
+
+    const idCheck = artworkIdParamSchema.safeParse(params.artworkIdentifier);
+    if (!idCheck.success) {
+      throw new MoralServiceError(400, "INVALID_ARTWORK_ID", "Obra inválida.");
+    }
+
+    const now = params.now ?? new Date();
+    const participant = await this.getAuthenticatedParticipant(
+      params.sessionCookieToken,
+      now.getTime()
+    );
+    if (!participant) {
+      throw new MoralServiceError(
+        401,
+        "PARTICIPANT_AUTH_REQUIRED",
+        "Autentique-se com vulgo e PIN para gerenciar sua Coleção."
+      );
+    }
+
+    const artwork = await this.deps.repository.findArtworkCoreByIdOrSlug(
+      idCheck.data
+    );
+    const targetId = artwork?.id ?? idCheck.data;
+
+    await this.deps.repository.removeArtworkFromCollection(
+      participant.id,
+      targetId
+    );
+
+    return {
+      in_collection: false,
+      artwork_id: targetId,
     };
   }
 

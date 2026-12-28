@@ -276,11 +276,84 @@ export class SupabaseDominioRepository implements DominioRepository {
     }
 
     if (error) throw new Error(error.message);
-    return ((data ?? []) as unknown as QrScanRecord[]).map((r) => ({
+    const scans = ((data ?? []) as unknown as QrScanRecord[]).map((r) => ({
       ...r,
       hex_cell_id: r.hex_cell_id ?? null,
       detected_state_code: r.detected_state_code?.trim() ?? null,
     }));
+
+    // Mescla alfinetes ativos com GPS quantizado (hex_cell_id) criados no mês selecionado,
+    // somando no DOMÍNIO / mapa hexagonal para o vulgo sem jamais expor lat/lng exatas.
+    try {
+      const { data: pinRows, error: pinErr } = await this.client
+        .from("artwork_pins")
+        .select(
+          "id, artwork_id, participant_id, hex_cell_id, detected_state_code, detected_city_slug, detected_neighborhood_id, created_at"
+        )
+        .eq("status", "active")
+        .not("hex_cell_id", "is", null)
+        .order("created_at", { ascending: true });
+
+      if (!pinErr && Array.isArray(pinRows)) {
+        for (const pin of pinRows as Array<{
+          id: string;
+          artwork_id: string;
+          participant_id: string;
+          hex_cell_id: string | null;
+          detected_state_code: string | null;
+          detected_city_slug: string | null;
+          detected_neighborhood_id: string | null;
+          created_at: string;
+        }>) {
+          const pinMonth = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Sao_Paulo",
+            year: "numeric",
+            month: "2-digit",
+          })
+            .format(new Date(pin.created_at))
+            .slice(0, 7);
+
+          if (pinMonth !== month) continue;
+
+          const uf = pin.detected_state_code?.trim() ?? null;
+          const city = pin.detected_city_slug ?? null;
+          const nb = pin.detected_neighborhood_id ?? null;
+          const scope: LocationScope = nb
+            ? "neighborhood"
+            : city
+              ? "city"
+              : uf
+                ? "state"
+                : "general";
+
+          if (scope === "general" && !pin.hex_cell_id) continue;
+
+          scans.push({
+            id: `pin:${pin.id}`,
+            artwork_id: pin.artwork_id,
+            participant_id: pin.participant_id,
+            origin_neighborhood_id: nb ?? "",
+            detected_neighborhood_id: nb,
+            detected_city_slug: city,
+            detected_state_code: uf,
+            hex_cell_id: pin.hex_cell_id,
+            location_scope: scope === "general" ? "city" : scope,
+            location_status: "verified",
+            accuracy_meters: null,
+            season_month: month,
+            session_hash: "",
+            counted_for_general_influence: true,
+            counted_for_dominio: true,
+            rejection_reason: null,
+            created_at: pin.created_at,
+          });
+        }
+      }
+    } catch {
+      // Compatibilidade transitória caso a migration 202612280004 ainda não tenha sido aplicada
+    }
+
+    return scans;
   }
 
   async getCityBoundaryCenter(

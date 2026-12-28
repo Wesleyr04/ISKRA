@@ -18,8 +18,12 @@ export interface DominioHexMapProps {
   month: string;
 }
 
-const DARK_MINIMAL_TILE_URL =
-  "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png";
+/**
+ * Provedor público OpenStreetMap sem API key, estilizado em modo escuro
+ * exclusivamente na camada `.leaflet-tile-pane` (preservando as cores reais
+ * dos hexágonos na camada superior `.leaflet-overlay-pane`).
+ */
+const DARK_MINIMAL_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 /**
  * Mapa urbano escuro minimalista universal (Leaflet + CARTO Dark No-Labels)
@@ -76,9 +80,8 @@ export function DominioHexMap({
         });
 
         L.tileLayer(DARK_MINIMAL_TILE_URL, {
-          subdomains: "abcd",
           maxZoom: 19,
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          attribution: "&copy; OpenStreetMap contributors",
         }).addTo(map);
 
         const hexLayer = L.layerGroup().addTo(map);

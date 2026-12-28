@@ -7,6 +7,7 @@ import type {
   Participant,
   ParticipantCredentialsRecord,
 } from "@/domain/types/circulation";
+import type { LocationScope, ResolvedTerritory } from "@/domain/types/dominio";
 import type {
   ArtworkPinPlacement,
   ArtworkPinRecord,
@@ -39,6 +40,7 @@ function isPhase3TableMissingError(error: {
     msg.includes("schema cache") &&
     (msg.includes("artwork_pins") ||
       msg.includes("artwork_collection_entries") ||
+      msg.includes("collection_items") ||
       msg.includes("participant_activity_events"))
   );
 }
@@ -69,6 +71,7 @@ interface JoinedActivePinRow {
   id: string;
   participant_id: string;
   placement_data: ArtworkPinPlacement;
+  salve?: string | null;
   created_at: string;
   participants: {
     vulgo: string;
@@ -79,7 +82,7 @@ interface JoinedActivePinRow {
 
 interface JoinedCollectionRow {
   id: string;
-  acquired_at: string;
+  created_at: string;
   artwork_id: string;
   artworks: {
     id: string;
@@ -167,6 +170,75 @@ export class SupabaseMoralRepository implements MoralRepository {
       accent_color:
         data.accent_color ?? deriveParticipantAccentColor(data.vulgo_slug),
     };
+  }
+
+  async createParticipantWithCredentials(params: {
+    readonly vulgo: string;
+    readonly vulgoSlug: string;
+    readonly pinHash: string;
+    readonly accentColor: string;
+  }): Promise<Participant> {
+    const { data: created, error: partErr } = await this.client
+      .from("participants")
+      .insert({
+        vulgo: params.vulgo,
+        vulgo_slug: params.vulgoSlug,
+        accent_color: params.accentColor,
+        status: "active",
+      })
+      .select("id, vulgo, vulgo_slug, accent_color, status, created_at")
+      .single();
+
+    if (partErr || !created) {
+      throw new Error(partErr?.message ?? "Não foi possível criar participante.");
+    }
+
+    const { error: credErr } = await this.client
+      .from("participant_credentials")
+      .insert({
+        participant_id: created.id,
+        pin_hash: params.pinHash,
+        failed_attempts: 0,
+        locked_until: null,
+      });
+
+    if (credErr) {
+      // Limpeza imediata para evitar participante órfão sem PIN
+      await this.client.from("participants").delete().eq("id", created.id);
+      throw new Error(credErr.message);
+    }
+
+    return created as Participant;
+  }
+
+  async resolveTerritoryFromCoordinates(
+    latitude: number,
+    longitude: number
+  ): Promise<ResolvedTerritory | null> {
+    try {
+      const { data, error } = await this.client.rpc(
+        "resolve_territory_from_point",
+        {
+          p_lat: latitude,
+          p_lng: longitude,
+        }
+      );
+      if (error || !Array.isArray(data) || data.length === 0) return null;
+      const row = data[0] as {
+        location_scope: LocationScope;
+        detected_neighborhood_id: string | null;
+        detected_city_slug: string | null;
+        detected_state_code: string | null;
+      };
+      return {
+        location_scope: row.location_scope,
+        detected_neighborhood_id: row.detected_neighborhood_id,
+        detected_city_slug: row.detected_city_slug,
+        detected_state_code: row.detected_state_code?.trim() ?? null,
+      };
+    } catch {
+      return null;
+    }
   }
 
   async findParticipantCredentialsByParticipantId(
@@ -299,13 +371,13 @@ export class SupabaseMoralRepository implements MoralRepository {
 
   async listActivePinsWithAuthors(
     artworkId: string,
-    viewerParticipantId: string
+    viewerParticipantId: string | null
   ): Promise<PublicArtworkPinItem[]> {
-    const { data, error } = await this.client
+    let { data, error } = await this.client
       .from("artwork_pins")
       .select(
         `
-        id, participant_id, placement_data, created_at,
+        id, participant_id, placement_data, salve, created_at,
         participants!inner(vulgo, vulgo_slug, accent_color)
       `
       )
@@ -313,37 +385,92 @@ export class SupabaseMoralRepository implements MoralRepository {
       .eq("status", "active")
       .order("created_at", { ascending: true });
 
+    if (
+      error &&
+      (error.code === "42703" || /salve/i.test(error.message ?? ""))
+    ) {
+      const fallback = await this.client
+        .from("artwork_pins")
+        .select(
+          `
+          id, participant_id, placement_data, created_at,
+          participants!inner(vulgo, vulgo_slug, accent_color)
+        `
+        )
+        .eq("artwork_id", artworkId)
+        .eq("status", "active")
+        .order("created_at", { ascending: true });
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
+
     if (error) {
       if (isPhase3TableMissingError(error)) return [];
       throw new Error(error.message);
     }
 
     const rows = (data ?? []) as unknown as JoinedActivePinRow[];
-    return rows.map((row) => ({
-      id: row.id,
-      participant_vulgo: row.participants.vulgo,
-      participant_vulgo_slug: row.participants.vulgo_slug,
-      participant_accent_color:
-        row.participants.accent_color ??
-        deriveParticipantAccentColor(row.participants.vulgo_slug),
-      placement: row.placement_data,
-      created_at: row.created_at,
-      is_mine: row.participant_id === viewerParticipantId,
-    }));
+    return rows.map((row) => {
+      const resolvedSalve =
+        row.salve ?? row.placement_data?.note ?? null;
+      return {
+        id: row.id,
+        participant_vulgo: row.participants.vulgo,
+        participant_vulgo_slug: row.participants.vulgo_slug,
+        participant_accent_color:
+          row.participants.accent_color ??
+          deriveParticipantAccentColor(row.participants.vulgo_slug),
+        placement: {
+          ...row.placement_data,
+          note: resolvedSalve,
+        },
+        salve: resolvedSalve,
+        created_at: row.created_at,
+        is_mine: Boolean(
+          viewerParticipantId && row.participant_id === viewerParticipantId
+        ),
+      };
+    });
   }
 
   async createPinAtomic(params: {
     readonly artworkId: string;
     readonly participantId: string;
     readonly placementData: ArtworkPinPlacement;
+    readonly salve?: string | null;
+    readonly hexCellId?: string | null;
+    readonly detectedStateCode?: string | null;
+    readonly detectedCitySlug?: string | null;
+    readonly detectedNeighborhoodId?: string | null;
     readonly maxNewPinsPerDay: number;
   }): Promise<CreateArtworkPinResult> {
-    const { data, error } = await this.client.rpc("create_artwork_pin", {
+    const baseArgs = {
       p_artwork_id: params.artworkId,
       p_participant_id: params.participantId,
       p_placement_data: params.placementData,
       p_max_new_pins_per_day: params.maxNewPinsPerDay,
+    };
+
+    let { data, error } = await this.client.rpc("create_artwork_pin", {
+      ...baseArgs,
+      p_salve: params.salve ?? null,
+      p_hex_cell_id: params.hexCellId ?? null,
+      p_detected_state_code: params.detectedStateCode ?? null,
+      p_detected_city_slug: params.detectedCitySlug ?? null,
+      p_detected_neighborhood_id: params.detectedNeighborhoodId ?? null,
     });
+
+    // Compatibilidade transitória caso a migration 202612280004 ainda não tenha sido aplicada
+    if (
+      error &&
+      (error.code === "PGRST202" ||
+        error.code === "42883" ||
+        /p_salve|p_hex_cell_id/i.test(error.message ?? ""))
+    ) {
+      const fallback = await this.client.rpc("create_artwork_pin", baseArgs);
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       const mapped = mapRpcRuleError(error.message ?? "");
@@ -380,14 +507,66 @@ export class SupabaseMoralRepository implements MoralRepository {
     return data[0] as RemoveArtworkPinResult;
   }
 
+  async isArtworkInCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("collection_items")
+      .select("id")
+      .eq("participant_id", participantId)
+      .eq("artwork_id", artworkId)
+      .limit(1);
+
+    if (error) {
+      if (isPhase3TableMissingError(error)) return false;
+      throw new Error(error.message);
+    }
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  async addArtworkToCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<void> {
+    const { error } = await this.client.from("collection_items").upsert(
+      {
+        participant_id: participantId,
+        artwork_id: artworkId,
+      },
+      {
+        onConflict: "participant_id,artwork_id",
+        ignoreDuplicates: true,
+      }
+    );
+
+    if (error) throw new Error(error.message);
+  }
+
+  async removeArtworkFromCollection(
+    participantId: string,
+    artworkId: string
+  ): Promise<void> {
+    const { error } = await this.client
+      .from("collection_items")
+      .delete()
+      .eq("participant_id", participantId)
+      .eq("artwork_id", artworkId);
+
+    if (error) {
+      if (isPhase3TableMissingError(error)) return;
+      throw new Error(error.message);
+    }
+  }
+
   async listParticipantCollection(
     participantId: string
   ): Promise<CollectionArtworkItemDTO[]> {
     const { data, error } = await this.client
-      .from("artwork_collection_entries")
+      .from("collection_items")
       .select(
         `
-        id, acquired_at, artwork_id,
+        id, created_at, artwork_id,
         artworks!inner(
           id, slug, title, description, materials, technical_sheet, status,
           participants!inner(vulgo, vulgo_slug, accent_color),
@@ -397,7 +576,7 @@ export class SupabaseMoralRepository implements MoralRepository {
       `
       )
       .eq("participant_id", participantId)
-      .order("acquired_at", { ascending: false });
+      .order("created_at", { ascending: false });
 
     if (error) {
       if (isPhase3TableMissingError(error)) return [];
@@ -430,7 +609,7 @@ export class SupabaseMoralRepository implements MoralRepository {
 
       items.push({
         entry_id: row.id,
-        acquired_at: row.acquired_at,
+        acquired_at: row.created_at,
         artwork_id: art.id,
         slug: art.slug,
         title: art.title,
