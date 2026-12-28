@@ -14,6 +14,13 @@ import type { StaffUser } from "@/domain/types/auth";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import * as imageOptimizerModule from "@/lib/circulation/client-image-optimizer";
 import {
+  computeQrCanvasRect,
+  getCalibratedQrPreset,
+  pointerEventToNormalizedQrPosition,
+  renderQrTemplateToCanvas,
+} from "@/lib/circulation/qr-template-canvas";
+import { computeAndValidateQrPlacement } from "@/domain/schemas/qr-templates.schema";
+import {
   normalizeQuarantineContentType,
   uploadFileToQuarantineSignedUrl,
 } from "@/lib/circulation/quarantine-upload";
@@ -504,7 +511,13 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     ).toBeInTheDocument();
     expect(screen.getByText("Lambe Urbano")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
+      screen.getByTestId("qr-kit-canvas-lambe-urbano")
+    ).toHaveClass("block", "h-auto", "w-full");
+    expect(
+      screen.getByRole("button", { name: /Baixar arte \(JPG\)/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Versão servidor \(PNG\)/i })
     ).toHaveAttribute(
       "href",
       `/api/artworks/${sampleArtwork.slug}/qr-kit?template=lambe-urbano`
@@ -1130,7 +1143,10 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       expect(screen.getByText("lambe1")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
+      screen.getByRole("button", { name: /Baixar arte \(JPG\)/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Versão servidor \(PNG\)/i })
     ).toHaveAttribute(
       "href",
       "/api/artworks/obra-teste-qr/qr-kit?template=lambe1"
@@ -1309,7 +1325,10 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       expect(screen.getByText("lambe1")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("link", { name: /Baixar arte \(PNG\)/i })
+      screen.getByRole("button", { name: /Baixar arte \(JPG\)/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Versão servidor \(PNG\)/i })
     ).toHaveAttribute("href", "/api/artworks/obra-1/qr-kit?template=lambe1");
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
@@ -1339,5 +1358,111 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
         screen.queryByRole("region", { name: "Artes de divulgação" })
       ).not.toBeInTheDocument();
     });
+  });
+
+  it("12. Fonte única de verdade (renderQrTemplateToCanvas): preview = exportação nas dimensões reais sem fillRect extra e presets template2/lambe1 calibrados", () => {
+    const drawImage = vi.fn();
+    const clearRect = vi.fn();
+    const fillRect = vi.fn();
+    const strokeRect = vi.fn();
+    const save = vi.fn();
+    const restore = vi.fn();
+
+    const fakeCtx = {
+      drawImage,
+      clearRect,
+      fillRect,
+      strokeRect,
+      save,
+      restore,
+      imageSmoothingEnabled: true,
+      strokeStyle: "",
+      lineWidth: 1,
+    };
+
+    const canvas = document.createElement("canvas");
+    vi.spyOn(canvas, "getContext").mockReturnValue(fakeCtx as never);
+
+    const templateImage = {
+      naturalWidth: 3543,
+      naturalHeight: 3543,
+      width: 3543,
+      height: 3543,
+    } as HTMLImageElement;
+    const qrSource = document.createElement("canvas");
+
+    const preset2 = getCalibratedQrPreset("template2");
+    const preset1 = getCalibratedQrPreset("lambe1");
+    expect(preset2).not.toBeNull();
+    expect(preset1).not.toBeNull();
+
+    // Verifica que ambos os presets passam pela validação estrita de limites em 3543×3543
+    const px2 = computeAndValidateQrPlacement({
+      imageWidth: 3543,
+      imageHeight: 3543,
+      qrXRatio: preset2!.qrXRatio,
+      qrYRatio: preset2!.qrYRatio,
+      qrSizeRatio: preset2!.qrSizeRatio,
+    });
+    const px1 = computeAndValidateQrPlacement({
+      imageWidth: 3543,
+      imageHeight: 3543,
+      qrXRatio: preset1!.qrXRatio,
+      qrYRatio: preset1!.qrYRatio,
+      qrSizeRatio: preset1!.qrSizeRatio,
+    });
+    // template2 encaixa estritamente dentro de [1638..3199] x [1556..3022]
+    expect(px2.left).toBeGreaterThan(1638);
+    expect(px2.left + px2.size).toBeLessThan(3199);
+    expect(px2.top).toBeGreaterThan(1556);
+    expect(px2.top + px2.size).toBeLessThan(3022);
+    // lambe1 encaixa estritamente dentro de [1103..2438] x [1149..2392]
+    expect(px1.left).toBeGreaterThan(1103);
+    expect(px1.left + px1.size).toBeLessThan(2438);
+    expect(px1.top).toBeGreaterThan(1149);
+    expect(px1.top + px1.size).toBeLessThan(2392);
+
+    // renderQrTemplateToCanvas usa naturalWidth/naturalHeight e desenha exatamente nas mesmas coordenadas
+    const drawn = renderQrTemplateToCanvas({
+      canvas,
+      templateImage,
+      qrSource,
+      placement: {
+        qrXRatio: preset2!.qrXRatio,
+        qrYRatio: preset2!.qrYRatio,
+        qrSizeRatio: preset2!.qrSizeRatio,
+      },
+      showEditorGuide: false,
+    });
+
+    expect(canvas.width).toBe(3543);
+    expect(canvas.height).toBe(3543);
+    expect(drawn).toEqual(
+      computeQrCanvasRect(3543, 3543, {
+        qrXRatio: preset2!.qrXRatio,
+        qrYRatio: preset2!.qrYRatio,
+        qrSizeRatio: preset2!.qrSizeRatio,
+      })
+    );
+    expect(drawImage).toHaveBeenNthCalledWith(1, templateImage, 0, 0, 3543, 3543);
+    expect(drawImage).toHaveBeenNthCalledWith(
+      2,
+      qrSource,
+      px2.left,
+      px2.top,
+      px2.size,
+      px2.size
+    );
+    expect(fillRect).not.toHaveBeenCalled();
+    expect(strokeRect).not.toHaveBeenCalled();
+
+    // Conversão de ponteiro para coordenadas normalizadas [0..1)
+    const dragged = pointerEventToNormalizedQrPosition({
+      clientX: 200,
+      clientY: 200,
+      rect: { left: 0, top: 0, width: 400, height: 400 },
+      qrSizeRatio: 0.4,
+    });
+    expect(dragged).toEqual({ qrXRatio: 0.3, qrYRatio: 0.3 });
   });
 });

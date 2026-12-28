@@ -5,6 +5,7 @@ import {
   DM_Sans,
   IBM_Plex_Mono,
 } from "next/font/google";
+import { SupabaseRecoveryRedirect } from "@/components/admin/SupabaseRecoveryRedirect";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -57,6 +58,7 @@ export default function RootLayout({
       className={`${instrumentSerif.variable} ${newsreader.variable} ${dmSans.variable} ${ibmPlexMono.variable} dark h-full`}
     >
       <body className="min-h-full bg-[#0c0c0c] text-[#f4f1ea] font-sans antialiased selection:bg-[#ff4d2e] selection:text-white">
+        <SupabaseRecoveryRedirect />
         {children}
       </body>
     </html>

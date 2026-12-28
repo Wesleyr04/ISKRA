@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 async function AdminLoginContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ setup?: string }>;
+  searchParamsPromise: Promise<{ setup?: string; reset?: string }>;
 }) {
   await connection();
   const [session, bootstrapAvailable, sp] = await Promise.all([
@@ -32,6 +32,7 @@ async function AdminLoginContent({
       supabaseConfigured={session.supabaseConfigured}
       bootstrapAvailable={bootstrapAvailable}
       setupCompleted={sp?.setup === "ok"}
+      passwordResetCompleted={sp?.reset === "ok"}
     />
   );
 }
@@ -39,7 +40,7 @@ async function AdminLoginContent({
 export default function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string }>;
+  searchParams: Promise<{ setup?: string; reset?: string }>;
 }) {
   return (
     <React.Suspense

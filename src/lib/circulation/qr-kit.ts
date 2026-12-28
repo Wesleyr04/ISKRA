@@ -198,10 +198,11 @@ export async function composeArtworkQrKitPng(input: {
     qrSizeRatio: input.qrSizeRatio,
   });
 
+  // Alinhado exatamente à Fonte Única de Verdade client-side (`resolveQrCodeMargin`: 1 ou 0)
   const rawQrPng = await QRCode.toBuffer(input.qrUrl, {
     type: "png",
     errorCorrectionLevel: "M",
-    margin: input.qrQuietZone ? 2 : 0,
+    margin: input.qrQuietZone ? 1 : 0,
     width: size,
     color: {
       dark: "#09090B",
@@ -209,16 +210,13 @@ export async function composeArtworkQrKitPng(input: {
     },
   });
 
-  // Garante exatamente `size × size` sem borramento (kernel nearest mantém módulos nítidos)
+  // `fit: "fill"` + `kernel: nearest` impede o encolhimento/borda branca extra de `fit: "contain"`
   const exactQrPng = await sharp(rawQrPng)
     .resize({
       width: size,
       height: size,
-      fit: "contain",
+      fit: "fill",
       kernel: sharp.kernel.nearest,
-      background: input.qrQuietZone
-        ? { r: 255, g: 255, b: 255, alpha: 1 }
-        : { r: 0, g: 0, b: 0, alpha: 0 },
     })
     .png()
     .toBuffer();

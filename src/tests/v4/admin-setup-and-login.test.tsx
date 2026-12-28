@@ -2,6 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
+import { AdminResetPasswordForm } from "@/components/admin/AdminResetPasswordForm";
 import * as supabaseClientModule from "@/lib/supabase/client";
 import * as adminSetupServiceModule from "@/services/admin-setup.service";
 import {
@@ -415,5 +416,108 @@ describe("ISKRA v4.6 — Acesso Administrativo Online (/admin/setup + /admin/log
     );
     const protectedRes = await adminQrGet();
     expect(protectedRes.status).toBe(401);
+  });
+
+  it("7. Recuperação tradicional de senha: 'Esqueci minha senha' em /admin/login envia redirectTo para /admin/reset-password e AdminResetPasswordForm absorve #access_token + redefine senha", async () => {
+    const resetPasswordForEmail = vi.fn().mockResolvedValue({
+      data: {},
+      error: null,
+    });
+    const setSession = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const updateUser = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const onAuthStateChange = vi.fn().mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+
+    vi.spyOn(
+      supabaseClientModule,
+      "createSupabaseBrowserClient"
+    ).mockReturnValue({
+      auth: {
+        resetPasswordForEmail,
+        setSession,
+        updateUser,
+        signOut,
+        onAuthStateChange,
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      },
+    } as never);
+
+    // 7a. Modo "Esqueci minha senha" em AdminLoginForm
+    const { unmount } = render(
+      <AdminLoginForm supabaseConfigured passwordResetCompleted />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Senha redefinida com sucesso/i
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Esqueci minha senha/i })
+    );
+    fireEvent.change(screen.getByLabelText(/E-mail da equipe/i), {
+      target: { value: "contato.wesleyrodriguesp@gmail.com" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Enviar link de redefinição/i })
+    );
+
+    await waitFor(() => {
+      expect(resetPasswordForEmail).toHaveBeenCalledWith(
+        "contato.wesleyrodriguesp@gmail.com",
+        {
+          redirectTo: expect.stringMatching(/\/admin\/reset-password$/),
+        }
+      );
+    });
+    expect(
+      screen.getByText(/Se o e-mail informado estiver vinculado/i)
+    ).toBeInTheDocument();
+    unmount();
+
+    // 7b. AdminResetPasswordForm absorve #access_token + #refresh_token + type=recovery
+    window.history.replaceState(
+      null,
+      "",
+      "/admin/reset-password#access_token=tok-abc&refresh_token=ref-xyz&type=recovery"
+    );
+
+    render(<AdminResetPasswordForm supabaseConfigured />);
+
+    await waitFor(() => {
+      expect(setSession).toHaveBeenCalledWith({
+        access_token: "tok-abc",
+        refresh_token: "ref-xyz",
+      });
+    });
+
+    const newPwd = await screen.findByLabelText(/^Nova senha/i);
+    const confirmPwd = screen.getByLabelText(/Confirmar nova senha/i);
+    const saveBtn = screen.getByRole("button", { name: /Salvar nova senha/i });
+
+    // Rejeita senha curta
+    fireEvent.change(newPwd, { target: { value: "curta123" } });
+    fireEvent.change(confirmPwd, { target: { value: "curta123" } });
+    fireEvent.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent(/pelo menos 10/i);
+    expect(updateUser).not.toHaveBeenCalled();
+
+    // Rejeita confirmação divergente
+    fireEvent.change(newPwd, { target: { value: "SenhaNovaForte2026!" } });
+    fireEvent.change(confirmPwd, { target: { value: "OutraSenha2026!" } });
+    fireEvent.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent(/não confere/i);
+
+    // Aceita senha válida, encerra sessão temporária e redireciona para /admin/login?reset=ok
+    fireEvent.change(confirmPwd, { target: { value: "SenhaNovaForte2026!" } });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(updateUser).toHaveBeenCalledWith({
+        password: "SenhaNovaForte2026!",
+      });
+      expect(signOut).toHaveBeenCalledTimes(1);
+      expect(routerPushMock).toHaveBeenCalledWith("/admin/login?reset=ok");
+    });
   });
 });

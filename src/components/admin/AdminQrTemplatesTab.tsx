@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Check,
+  Download,
   Eye,
   EyeOff,
   ImagePlus,
@@ -19,53 +20,19 @@ import {
   QR_TEMPLATE_LIMITS,
 } from "@/domain/schemas/qr-templates.schema";
 import {
+  exportQrTemplateCanvasToJpeg,
+  generateQrSourceCanvas,
+  getCalibratedQrPreset,
+  loadTemplateImageForCanvas,
+  pointerEventToNormalizedQrPosition,
+  renderQrTemplateToCanvas,
+} from "@/lib/circulation/qr-template-canvas";
+import {
   normalizeQuarantineContentType,
   uploadFileToQuarantineSignedUrl,
 } from "@/lib/circulation/quarantine-upload";
 
-/** SVG estático de QR Code de exemplo para prévia visual fiel na posição configurada. */
-function SampleQrOverlay({ quietZone }: { quietZone: boolean }) {
-  return (
-    <div
-      className={
-        quietZone
-          ? "flex h-full w-full items-center justify-center bg-white p-[7%] shadow-sm"
-          : "flex h-full w-full items-center justify-center bg-transparent"
-      }
-    >
-      <svg
-        viewBox="0 0 21 21"
-        aria-hidden="true"
-        className="h-full w-full text-[#09090B]"
-        fill="currentColor"
-        shapeRendering="crispEdges"
-      >
-        {/* Cantos de alinhamento QR */}
-        <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2z" />
-        <path d="M14 0h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2z" />
-        <path d="M0 14h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z" />
-        {/* Módulos centrais ilustrativos */}
-        <rect x="8" y="1" width="1" height="2" />
-        <rect x="10" y="0" width="2" height="2" />
-        <rect x="9" y="4" width="3" height="2" />
-        <rect x="8" y="8" width="2" height="2" />
-        <rect x="11" y="7" width="2" height="3" />
-        <rect x="14" y="8" width="3" height="2" />
-        <rect x="18" y="9" width="2" height="2" />
-        <rect x="1" y="9" width="3" height="2" />
-        <rect x="5" y="8" width="2" height="3" />
-        <rect x="9" y="11" width="3" height="2" />
-        <rect x="13" y="12" width="2" height="3" />
-        <rect x="16" y="13" width="4" height="2" />
-        <rect x="8" y="15" width="2" height="3" />
-        <rect x="11" y="16" width="3" height="2" />
-        <rect x="15" y="16" width="2" height="4" />
-        <rect x="18" y="17" width="3" height="3" />
-        <rect x="11" y="19" width="3" height="2" />
-      </svg>
-    </div>
-  );
-}
+const ADMIN_PREVIEW_SAMPLE_QR_URL = "https://iskra-kappa.vercel.app/q/ISKRA2026";
 
 interface QrPlacementPreviewProps {
   readonly imageUrl: string;
@@ -76,9 +43,14 @@ interface QrPlacementPreviewProps {
   readonly qrSizeRatio: number;
   readonly qrQuietZone: boolean;
   readonly interactive?: boolean;
+  readonly exportFilename?: string;
   readonly onChangePosition?: (nextX: number, nextY: number) => void;
 }
 
+/**
+ * Preview unificado baseado em `<canvas>` usando `renderQrTemplateToCanvas`
+ * (Fonte Única de Verdade idêntica à exportação `.jpg`).
+ */
 function QrPlacementPreview({
   imageUrl,
   imageWidth,
@@ -88,81 +60,178 @@ function QrPlacementPreview({
   qrSizeRatio,
   qrQuietZone,
   interactive = false,
+  exportFilename,
   onChangePosition,
 }: QrPlacementPreviewProps) {
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const templateImgRef = React.useRef<HTMLImageElement | null>(null);
+  const qrCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const draggingRef = React.useRef(false);
+  const [canvasReady, setCanvasReady] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
 
-  const clampAndEmit = React.useCallback(
+  const redraw = React.useCallback(
+    (showGuide: boolean) => {
+      const canvas = canvasRef.current;
+      const tplImg = templateImgRef.current;
+      const qrSource = qrCanvasRef.current;
+      if (!canvas || !tplImg || !qrSource) return;
+
+      renderQrTemplateToCanvas({
+        canvas,
+        templateImage: tplImg,
+        qrSource,
+        placement: { qrXRatio, qrYRatio, qrSizeRatio },
+        showEditorGuide: showGuide,
+      });
+    },
+    [qrXRatio, qrYRatio, qrSizeRatio]
+  );
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([
+      loadTemplateImageForCanvas(imageUrl),
+      generateQrSourceCanvas({
+        qrUrl: ADMIN_PREVIEW_SAMPLE_QR_URL,
+        qrQuietZone,
+        targetSizePx: Math.max(256, Math.round(imageWidth * qrSizeRatio)),
+      }),
+    ])
+      .then(([img, qrCanvas]) => {
+        if (cancelled) return;
+        templateImgRef.current = img;
+        qrCanvasRef.current = qrCanvas;
+        setCanvasReady(true);
+        const canvas = canvasRef.current;
+        if (canvas) {
+          renderQrTemplateToCanvas({
+            canvas,
+            templateImage: img,
+            qrSource: qrCanvas,
+            placement: { qrXRatio, qrYRatio, qrSizeRatio },
+            showEditorGuide: interactive,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCanvasReady(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Recarrega imagem/QR apenas quando URL ou quietZone mudam; coordenadas redesenham abaixo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageUrl, qrQuietZone]);
+
+  React.useEffect(() => {
+    if (!canvasReady) return;
+    redraw(interactive);
+  }, [canvasReady, interactive, redraw]);
+
+  const emitFromPointer = React.useCallback(
     (clientX: number, clientY: number) => {
-      if (!onChangePosition || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const qrPxW = qrSizeRatio * rect.width;
-      const maxX = Math.max(0, 1 - qrSizeRatio);
-      const maxY = Math.max(0, 1 - qrPxW / rect.height);
-
-      const rawX = (clientX - rect.left - qrPxW / 2) / rect.width;
-      const rawY = (clientY - rect.top - qrPxW / 2) / rect.height;
-
-      const clampedX = Math.min(maxX, Math.max(0, rawX));
-      const clampedY = Math.min(maxY, Math.max(0, rawY));
-      onChangePosition(
-        Number(clampedX.toFixed(4)),
-        Number(clampedY.toFixed(4))
-      );
+      if (!onChangePosition || !canvasRef.current) return;
+      const pos = pointerEventToNormalizedQrPosition({
+        clientX,
+        clientY,
+        rect: canvasRef.current.getBoundingClientRect(),
+        qrSizeRatio,
+      });
+      if (pos) {
+        onChangePosition(pos.qrXRatio, pos.qrYRatio);
+      }
     },
     [onChangePosition, qrSizeRatio]
   );
+
+  const handleExportSampleJpg = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !canvasReady) return;
+    setExporting(true);
+    try {
+      redraw(false);
+      await exportQrTemplateCanvasToJpeg(
+        canvas,
+        exportFilename || "iskra-qr-preview.jpg",
+        0.95
+      );
+    } finally {
+      redraw(interactive);
+      setExporting(false);
+    }
+  };
 
   const aspectRatio =
     imageWidth > 0 && imageHeight > 0 ? `${imageWidth} / ${imageHeight}` : "1 / 1";
 
   return (
-    <div
-      ref={containerRef}
-      style={{ aspectRatio }}
-      onPointerDown={(e) => {
-        if (!interactive) return;
-        draggingRef.current = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        clampAndEmit(e.clientX, e.clientY);
-      }}
-      onPointerMove={(e) => {
-        if (!interactive || !draggingRef.current) return;
-        clampAndEmit(e.clientX, e.clientY);
-      }}
-      onPointerUp={(e) => {
-        if (!interactive) return;
-        draggingRef.current = false;
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      }}
-      className={`relative mx-auto w-full max-w-[340px] overflow-hidden rounded-xl border border-white/15 bg-black select-none ${
-        interactive ? "cursor-crosshair touch-none" : ""
-      }`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={imageUrl}
-        alt="Prévia da arte-base com posicionamento do QR Code"
-        draggable={false}
-        className="h-full w-full object-contain pointer-events-none"
-      />
+    <div className="mx-auto w-full max-w-[340px] space-y-2">
       <div
-        aria-label="Posição do QR Code na arte"
-        style={{
-          left: `${qrXRatio * 100}%`,
-          top: `${qrYRatio * 100}%`,
-          width: `${qrSizeRatio * 100}%`,
-          aspectRatio: "1 / 1",
-        }}
-        className="absolute ring-2 ring-[#ff4d2e] ring-offset-1 ring-offset-black/40 pointer-events-none"
+        style={{ aspectRatio }}
+        className="relative w-full overflow-hidden border border-[#222222] bg-[#0b0b0b] select-none"
       >
-        <SampleQrOverlay quietZone={qrQuietZone} />
+        <canvas
+          ref={canvasRef}
+          aria-label="Prévia da arte-base com posicionamento do QR Code"
+          data-testid="qr-template-preview-canvas"
+          onPointerDown={(e) => {
+            if (!interactive) return;
+            draggingRef.current = true;
+            if (typeof e.currentTarget.setPointerCapture === "function") {
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Ignora em eventos sintéticos
+              }
+            }
+            emitFromPointer(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (!interactive || !draggingRef.current) return;
+            emitFromPointer(e.clientX, e.clientY);
+          }}
+          onPointerUp={(e) => {
+            if (!interactive) return;
+            draggingRef.current = false;
+            if (
+              typeof e.currentTarget.hasPointerCapture === "function" &&
+              e.currentTarget.hasPointerCapture(e.pointerId)
+            ) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          }}
+          className={`block h-auto w-full ${
+            interactive ? "cursor-crosshair touch-none" : ""
+          }`}
+        />
+        {!canvasReady ? (
+          // Fallback discreto enquanto carrega o bitmap no canvas (ou em JSDOM sem drawImage real)
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl}
+            alt="Carregando prévia da arte-base"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-70"
+          />
+        ) : null}
       </div>
+
+      {exportFilename && canvasReady ? (
+        <button
+          type="button"
+          onClick={() => void handleExportSampleJpg()}
+          disabled={exporting}
+          className="inline-flex w-full items-center justify-center gap-1.5 border border-[#222222] bg-[#111111] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#d9483b] hover:text-white disabled:opacity-50 cursor-pointer"
+        >
+          <Download className="size-3" aria-hidden="true" />
+          <span>{exporting ? "Exportando..." : "Baixar teste (.jpg)"}</span>
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -966,6 +1035,7 @@ export function AdminQrTemplatesTab() {
                 qrSizeRatio={qrSizeRatio}
                 qrQuietZone={qrQuietZone}
                 interactive
+                exportFilename={`${name.trim() || "iskra-template"}-teste.jpg`}
                 onChangePosition={(nx, ny) => {
                   setQrXRatio(nx);
                   setQrYRatio(ny);
@@ -1109,6 +1179,7 @@ export function AdminQrTemplatesTab() {
                         : tpl.qrQuietZone
                     }
                     interactive={isEditing}
+                    exportFilename={`iskra-${tpl.slug}-teste.jpg`}
                     onChangePosition={(nx, ny) =>
                       setEditDraft((prev) =>
                         prev ? { ...prev, qr_x_ratio: nx, qr_y_ratio: ny } : prev
@@ -1125,6 +1196,29 @@ export function AdminQrTemplatesTab() {
                       aria-label={`Formulário de edição de ${tpl.name}`}
                       className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5"
                     >
+                      {(() => {
+                        const preset =
+                          getCalibratedQrPreset(tpl.slug) ??
+                          getCalibratedQrPreset(tpl.name);
+                        if (!preset) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditDraft({
+                                ...editDraft,
+                                qr_x_ratio: preset.qrXRatio,
+                                qr_y_ratio: preset.qrYRatio,
+                                qr_size_ratio: preset.qrSizeRatio,
+                                qr_quiet_zone: preset.qrQuietZone,
+                              })
+                            }
+                            className="w-full border border-[#d9483b]/50 bg-[#d9483b]/10 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea] uppercase transition hover:bg-[#d9483b] hover:text-white cursor-pointer"
+                          >
+                            Aplicar encaixe calibrado ({preset.label})
+                          </button>
+                        );
+                      })()}
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <label className="block space-y-1 text-xs">
                           <span className="text-[#8E8E93]">Nome</span>

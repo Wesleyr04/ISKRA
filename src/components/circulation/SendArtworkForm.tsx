@@ -647,6 +647,7 @@ export function SendArtworkForm({
           artworkId={submitted.artwork_id}
           artworkSlug={submitted.slug}
           artworkTitle={title.trim() || submitted.slug}
+          qrUrl={submitted.qr_url}
           templates={qrTemplates}
           forceLiveFetch
         />
