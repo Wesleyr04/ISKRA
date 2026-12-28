@@ -281,27 +281,6 @@ export function DominioClient({
     return set;
   }, [overview.active_city_maps]);
 
-  const spQuickShortcuts = React.useMemo(() => {
-    const preferred = [
-      "sao-paulo",
-      "ribeirao-preto",
-      "santos",
-      "santo-andre",
-      "guaira",
-      "barretos",
-    ];
-    const found = preferred
-      .map((slug) =>
-        citiesCatalog.find(
-          (c) => c.state_code === "SP" && c.city_slug === slug
-        )
-      )
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    return found.length > 0
-      ? found
-      : citiesCatalog.filter((c) => c.state_code === "SP").slice(0, 6);
-  }, [citiesCatalog]);
-
   const seasonLabelLong = formatSeasonMonthLabel(overview.month, "long");
   const seasonLabelShort = formatSeasonMonthLabel(overview.month, "short");
 
@@ -732,8 +711,8 @@ export function DominioClient({
 
                   <p className="text-xs leading-relaxed text-[#8E8E93]">
                     {overview.regions.length > 0
-                      ? "Esta cidade exibe o mapa urbano hexagonal por GPS e participa do DOMÍNIO e da EXPANSÃO em lista enquanto seu mapa vetorial SVG municipal não é ativado."
-                      : "Esta cidade exibe o mapa urbano hexagonal por GPS e participa do DOMÍNIO e da EXPANSÃO em nível municipal (location_scope = 'city'), sem divisão de bairros cadastrada até o momento."}
+                      ? "Veja acima o mapa urbano por regiões (~750 m) e abaixo o resumo por bairro."
+                      : "Veja acima o mapa urbano por regiões (~750 m) e abaixo o ranking da cidade."}
                   </p>
 
                   {overview.regions.length > 0 ? (
@@ -845,7 +824,7 @@ export function DominioClient({
                     </ul>
                   ) : (
                     <p className="rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-xs text-[#8E8E93]">
-                      Ainda não há eventos com localização verificada nesta cidade na temporada {overview.month}.
+                      Nenhuma marca registrada aqui ainda.
                     </p>
                   )}
                 </section>
@@ -921,41 +900,31 @@ export function DominioClient({
                         })()
                       ) : null
                     ) : (
-                      "Nenhuma interação territorial validada nesta região na temporada."
+                      "Nenhuma marca registrada aqui ainda."
                     )}
                   </p>
                 </div>
 
                 {overview.scope === "br" ? (
-                  <div className="flex flex-wrap gap-2">
-                    {citiesCatalog
-                      .filter(
-                        (c) => c.state_code === selectedRegionSummary.region_key
-                      )
-                      .sort((a, b) => {
-                        const rank = (cov: typeof a.coverage) =>
-                          cov === "svg_map" ? 0 : cov === "neighborhoods" ? 1 : 2;
-                        return rank(a.coverage) - rank(b.coverage);
-                      })
-                      .slice(0, 8)
-                      .map((c) => (
-                        <button
-                          key={`${c.state_code}:${c.city_slug}`}
-                          type="button"
-                          onClick={() =>
-                            void loadDominioState({
-                              month: overview.month,
-                              scope: "city",
-                              state: c.state_code,
-                              city: c.city_slug,
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] hover:border-white cursor-pointer"
-                        >
-                          <Layers className="size-3" aria-hidden="true" />
-                          <span>Explorar {c.city_name}</span>
-                        </button>
-                      ))}
+                  <div className="w-full sm:w-64">
+                    <CityCombobox
+                      ariaLabel={`Buscar cidade em ${selectedRegionSummary.region_label}`}
+                      placeholder={`Buscar cidade em ${selectedRegionSummary.region_key}...`}
+                      emptyOptionLabel="Ver Brasil inteiro"
+                      value=""
+                      onChange={(val) => handleSelectCityValue(val)}
+                      options={citiesCatalog
+                        .filter(
+                          (c) =>
+                            c.state_code === selectedRegionSummary.region_key
+                        )
+                        .map((c) => ({
+                          value: `${c.state_code}:${c.city_slug}`,
+                          label: c.city_name,
+                          badge: c.coverage === "svg_map" ? "SVG" : undefined,
+                          searchText: `${c.city_name} ${c.city_slug}`,
+                        }))}
+                    />
                   </div>
                 ) : null}
               </div>
@@ -1042,60 +1011,27 @@ export function DominioClient({
             {overview.rankings.length === 0 ? (
               <div className="space-y-4 py-2">
                 <p className="text-xs leading-relaxed text-[#8E8E93]">
-                  Ainda não há pontos territoriais em {seasonLabelLong}.
-                  Distribua QR Codes físicos pelas ruas para iniciar a disputa
-                  neste mês.
+                  Nenhuma marca registrada aqui ainda em {seasonLabelLong}.
+                  Escaneie QR Codes na rua ou crave alfinetes com GPS para abrir
+                  a disputa do mês.
                 </p>
-
-                {overview.scope === "br" && spQuickShortcuts.length > 0 ? (
-                  <div className="rounded-xl border border-[#D0BD65]/25 bg-[#15140E] p-4 space-y-2.5">
-                    <p className="font-mono text-[10px] tracking-[0.14em] text-[#D0BD65] uppercase">
-                      Cobertura detalhada ativa em SP ({overview.active_city_maps.filter((m) => m.state_code === "SP").length} mapas SVG)
-                    </p>
-                    <p className="text-xs text-[#8E8E93]">
-                      Explore agora os mapas municipais já ativos em São Paulo:
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {spQuickShortcuts.map((c) => (
-                        <button
-                          key={`${c.state_code}:${c.city_slug}`}
-                          type="button"
-                          onClick={() =>
-                            void loadDominioState({
-                              month: overview.month,
-                              scope: "city",
-                              state: c.state_code,
-                              city: c.city_slug,
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-[#D0BD65] cursor-pointer"
-                        >
-                          <MapPin className="size-3 text-[#D0BD65]" aria-hidden="true" />
-                          <span>{c.city_name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
 
                 <div className="rounded-xl border border-white/[0.06] bg-black/40 p-4 space-y-2">
                   <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-                    Como funciona a pontuação
+                    Como funciona
                   </p>
                   <ul className="space-y-1.5 text-xs leading-relaxed text-[#8E8E93]">
                     <li>
-                      • Cada leitura válida de QR Code soma{" "}
-                      <strong className="text-[#F5F5F7]">+1</strong> em
-                      Influência Geral.
+                      • Leituras de QR Code e alfinetes com GPS iluminam zonas
+                      aproximadas (~750 m) no mapa com a cor do vulgo líder.
                     </li>
                     <li>
-                      • Ao compartilhar o GPS, soma também{" "}
-                      <strong className="text-[#F5F5F7]">+1</strong> em Força
-                      Territorial (DOMÍNIO do bairro, cidade ou estado).
+                      • Sua localização exata nunca é salva — apenas a região
+                      aproximada (~750 m).
                     </li>
                     <li>
-                      • Conta até 1 leitura por sessão a cada 24h e no máximo 50
-                      pontos/mês por obra.
+                      • Use a busca de cidades no topo para abrir o mapa urbano
+                      de qualquer cidade.
                     </li>
                   </ul>
                 </div>

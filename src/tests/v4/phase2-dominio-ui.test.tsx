@@ -97,7 +97,7 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     expect(screen.getByText("Lapa")).toBeInTheDocument();
   });
 
-  it("apresenta /q/[code] com escolha clara e não bloqueante de localização opcional e navega para /obra/[slug] mesmo se GPS for recusado", async () => {
+  it("apresenta /q/[code] diferenciando permissão negada sem pular automaticamente e navega sem GPS somente ao clicar explicitamente em Continuar sem localização", async () => {
     replaceMock.mockClear();
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -149,8 +149,21 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
         screen.getByRole("link", { name: /Abrir página da obra diretamente/i })
       ).toHaveAttribute("href", `/obra/${PREVIEW_PUBLIC_ARTWORKS[0].slug}`);
 
+      // Ao clicar em Compartilhar localização com permissão negada, NÃO avança automaticamente
       fireEvent.click(
         screen.getByRole("button", { name: /Compartilhar localização/i })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent(/ícone de cadeado/i);
+      });
+      expect(screen.getByRole("button", { name: /Tentar novamente/i })).toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(replaceMock).not.toHaveBeenCalled();
+
+      // Somente ao clicar explicitamente em Continuar sem localização envia without_location e navega
+      fireEvent.click(
+        screen.getByRole("button", { name: /Continuar sem localização/i })
       );
 
       await waitFor(() => {
@@ -164,7 +177,10 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
         expect.objectContaining({
           method: "POST",
           cache: "no-store",
-          body: JSON.stringify({ mode: "without_location", reason: "denied" }),
+          body: JSON.stringify({
+            mode: "without_location",
+            reason: "not_requested",
+          }),
         })
       );
     } finally {
@@ -304,7 +320,7 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     expect(screen.getByText(/Influência geral não localizada/i)).toBeInTheDocument();
     expect(screen.queryByText(/Moral/i)).not.toBeInTheDocument();
     expect(screen.getByText("0 estados · 0 cidades · 0 bairros")).toBeInTheDocument();
-    expect(screen.getByText(/Como funciona a pontuação/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cobertura detalhada ativa em SP/i)).toBeInTheDocument();
+    expect(screen.getByText(/Como funciona/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nenhuma marca registrada aqui ainda/i)).toBeInTheDocument();
   });
 });

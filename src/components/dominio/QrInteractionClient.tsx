@@ -3,9 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowRight, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
+import { requestDeviceGeolocation } from "@/lib/geo/client-geolocation";
 
 export interface QrInteractionClientProps {
   qrCode: string;
@@ -14,10 +15,13 @@ export interface QrInteractionClientProps {
 }
 
 /**
- * Fluxo de geolocalização opcional na rota `/q/[code]` (Seção 5.2):
- * - Explica com clareza que a localização é opcional e não armazena coordenadas precisas;
+ * Fluxo de geolocalização opcional na rota `/q/[code]`:
  * - Solicita GPS apenas após clique explícito do visitante;
- * - Nunca insiste após recusa nem bloqueia a visualização da obra.
+ * - NUNCA avança automaticamente para "sem localização" se o GPS falhar ou estiver bloqueado:
+ *   diferencia permissão bloqueada (code 1) de sinal fraco/tempo esgotado (code 2/3) e oferece
+ *   "Tentar novamente";
+ * - O fluxo sem localização só ocorre quando o visitante clica explicitamente em
+ *   "Continuar sem localização".
  */
 export function QrInteractionClient({
   qrCode,
@@ -27,6 +31,10 @@ export function QrInteractionClient({
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
+  const [geoError, setGeoError] = React.useState<{
+    message: string;
+    canRetry: boolean;
+  } | null>(null);
   const submittedRef = React.useRef(false);
 
   const sendInteractionAndNavigate = React.useCallback(
@@ -60,7 +68,7 @@ export function QrInteractionClient({
           body: JSON.stringify(payload),
         });
       } catch {
-        // Nunca bloquear a visualização da obra por erro de contabilização
+        // Nunca bloquear a abertura da obra por falha de rede na contabilização
       } finally {
         router.replace(`/obra/${artwork.slug}`);
       }
@@ -68,63 +76,41 @@ export function QrInteractionClient({
     [artwork.slug, qrCode, router]
   );
 
-  const handleShareLocation = () => {
+  const handleShareLocation = async () => {
     if (busy || submittedRef.current) return;
 
-    if (
-      typeof navigator === "undefined" ||
-      !("geolocation" in navigator) ||
-      typeof navigator.geolocation.getCurrentPosition !== "function"
-    ) {
-      setStatusNote(
-        "Geolocalização indisponível neste navegador. Continuando com influência geral..."
-      );
-      void sendInteractionAndNavigate({
-        mode: "without_location",
-        reason: "unsupported",
+    setGeoError(null);
+    setBusy(true);
+    setStatusNote("Buscando sua localização...");
+
+    const outcome = await requestDeviceGeolocation({
+      timeoutMs: geolocationTimeoutMs,
+    });
+
+    if (outcome.ok) {
+      setStatusNote("Localização confirmada. Abrindo a obra...");
+      await sendInteractionAndNavigate({
+        mode: "with_location",
+        latitude: outcome.latitude,
+        longitude: outcome.longitude,
+        accuracy_meters: outcome.accuracy_meters,
       });
       return;
     }
 
-    setBusy(true);
-    setStatusNote("Aguardando permissão de localização do dispositivo...");
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setStatusNote("Identificando território e abrindo a obra...");
-        void sendInteractionAndNavigate({
-          mode: "with_location",
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy_meters: Math.max(1, pos.coords.accuracy || 1),
-        });
-      },
-      (geoErr) => {
-        const reason =
-          geoErr.code === 1
-            ? "denied"
-            : geoErr.code === 3
-              ? "timeout"
-              : "unavailable";
-        setStatusNote(
-          "Continuando sem localização (influência geral registrada)..."
-        );
-        void sendInteractionAndNavigate({
-          mode: "without_location",
-          reason,
-        });
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: geolocationTimeoutMs,
-        maximumAge: 0,
-      }
-    );
+    // Nunca avançar automaticamente sem GPS: mantém o visitante no controle com orientação clara
+    setStatusNote(null);
+    setGeoError({
+      message: outcome.message,
+      canRetry: outcome.canRetry,
+    });
+    setBusy(false);
   };
 
   const handleContinueWithoutLocation = () => {
     if (busy || submittedRef.current) return;
-    setStatusNote("Registrando acesso na influência geral...");
+    setGeoError(null);
+    setStatusNote("Abrindo a obra...");
     void sendInteractionAndNavigate({
       mode: "without_location",
       reason: "not_requested",
@@ -149,43 +135,47 @@ export function QrInteractionClient({
           <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#8E8E93]">
             <span
               aria-hidden="true"
-              className="size-2 rounded-full"
+              className="size-2 shrink-0 rounded-full"
               style={{ backgroundColor: artwork.participant.accent_color }}
             />
-            <span>{artwork.participant.vulgo}</span>
+            <span className="truncate">{artwork.participant.vulgo}</span>
           </p>
           <h1 className="truncate font-serif text-2xl text-[#F5F5F7]">
             {artwork.title}
           </h1>
-          <p className="font-mono text-[11px] text-[#8E8E93]">
-            Origem:{" "}
-            {formatArtworkLocation({
-              neighborhoodName: artwork.neighborhood.name,
-              neighborhoodSlug: artwork.neighborhood.slug,
-              cityName: artwork.neighborhood.city_name,
-              stateCode: artwork.neighborhood.state_code,
-              includeState: true,
-            })}
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#8E8E93]">
+            <MapPin className="size-3 shrink-0" aria-hidden="true" />
+            <span>
+              {formatArtworkLocation({
+                neighborhoodName: artwork.neighborhood.name,
+                neighborhoodSlug: artwork.neighborhood.slug,
+                cityName: artwork.neighborhood.city_name,
+                stateCode: artwork.neighborhood.state_code,
+                includeState: true,
+              })}
+            </span>
           </p>
         </div>
       </div>
 
       <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#09090B] p-4 text-xs leading-relaxed text-[#8E8E93]">
         <p className="font-medium text-[#F5F5F7]">
-          Compartilhar onde esta obra está circulando?
+          Marcar onde esta obra está circulando?
         </p>
         <p>
           A localização é <strong className="text-[#F5F5F7]">opcional</strong>.
-          Quando autorizada, ajuda a identificar o bairro, cidade ou estado para
-          o mapa do <strong className="text-[#F5F5F7]">DOMÍNIO</strong> e
-          desbloqueia a região no seu mapa pessoal.
+          Quando ativada, conta no mapa do{" "}
+          <strong className="text-[#F5F5F7]">DOMÍNIO</strong> e desbloqueia a
+          região no seu mapa.
         </p>
         <p className="inline-flex items-start gap-2 text-[11px] text-[#8E8E93]">
-          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+          <ShieldCheck
+            className="mt-0.5 size-3.5 shrink-0 text-[#4ADE80]"
+            aria-hidden="true"
+          />
           <span>
-            Privacy-by-Design (LGPD): suas coordenadas precisas são convertidas
-            imediatamente em uma zona agregada aproximada (~750 m / bairro ou
-            região) e descartadas — nunca salvamos localização exata.
+            Sua localização exata nunca é salva — apenas a região aproximada
+            (~750 m).
           </span>
         </p>
       </div>
@@ -196,14 +186,36 @@ export function QrInteractionClient({
         </p>
       ) : null}
 
+      {geoError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 p-3.5 space-y-2.5"
+        >
+          <p className="text-xs leading-relaxed text-[#F5F5F7]">
+            {geoError.message}
+          </p>
+          {geoError.canRetry ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleShareLocation()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#09090B] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-white disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              <span>Tentar novamente</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="space-y-3">
         <button
           type="button"
           disabled={busy}
-          onClick={handleShareLocation}
+          onClick={() => void handleShareLocation()}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3.5 font-mono text-xs font-medium tracking-[0.12em] text-[#09090B] uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
         >
-          <MapPin className="size-4" aria-hidden="true" />
+          <MapPin className="size-4 shrink-0" aria-hidden="true" />
           <span>Compartilhar localização</span>
         </button>
 
@@ -214,7 +226,7 @@ export function QrInteractionClient({
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#16161A] px-5 py-3.5 font-mono text-xs tracking-[0.12em] text-[#F5F5F7] uppercase transition-colors hover:border-white/40 disabled:opacity-50 cursor-pointer"
         >
           <span>Continuar sem localização</span>
-          <ArrowRight className="size-3.5" aria-hidden="true" />
+          <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
       </div>
 

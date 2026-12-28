@@ -225,21 +225,24 @@ export function DominioHexMap({
         </div>
       </div>
 
-      {/* Container do mapa escuro minimalista (Leaflet) */}
-      <div className="relative overflow-hidden border border-[#222222] bg-[#0b0b0b]">
+      {/* Container isolado do mapa escuro minimalista (z-0 + isolate impede vazar na bottom bar z-50) */}
+      <div
+        data-testid="dominio-hex-map-wrapper"
+        className="relative isolate z-0 overflow-hidden border border-[#222222] bg-[#0b0b0b]"
+      >
         <div
           ref={containerRef}
           data-testid="dominio-hex-map"
           data-city={`${stateCode}:${cityName}`}
-          className="iskra-leaflet-map h-[340px] w-full sm:h-[420px]"
+          className="iskra-leaflet-map relative z-0 h-[340px] w-full sm:h-[420px]"
         />
 
         {hexCells.length === 0 ? (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] border border-[#222222] bg-[#0b0b0b]/90 px-3.5 py-2.5 backdrop-blur-sm">
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 border border-[#222222] bg-[#0b0b0b]/90 px-3.5 py-2.5 backdrop-blur-sm">
             <p className="font-mono text-[11px] leading-relaxed text-[#f4f1ea]/85">
-              Mapa urbano de <strong>{cityName}</strong> ativo para {month}.
-              Nenhuma zona hexagonal iluminada ainda — leituras de QR Code com
-              GPS validado acendem células de ~750 m com a cor do vulgo líder.
+              Nenhuma marca registrada em <strong>{cityName}</strong> ainda (
+              {month}). Leituras de QR ou alfinetes com GPS acendem regiões de
+              ~750 m com a cor do vulgo líder.
             </p>
           </div>
         ) : null}
@@ -351,16 +354,15 @@ export function DominioHexMap({
         </div>
       ) : null}
 
-      {/* Selo de privacidade LGPD */}
+      {/* Selo direto de privacidade */}
       <p className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#8E8E93]">
         <ShieldCheck
           className="size-3.5 shrink-0 text-[#4ADE80]"
           aria-hidden="true"
         />
         <span>
-          Privacy-by-Design (LGPD): cada leitura com GPS é agregada em zonas de
-          ~750 m; coordenadas residenciais ou precisas nunca são salvas nem
-          expostas.
+          Sua localização exata nunca é salva — apenas a região aproximada (~750
+          m).
         </span>
       </p>
     </section>

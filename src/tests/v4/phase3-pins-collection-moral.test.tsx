@@ -1042,11 +1042,12 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     });
 
     try {
-    // Abre modo de cravar alfinete
+    // Abre modo de cravar alfinete (formulário começa recolhido)
+    expect(screen.queryByTestId("pin-composer-form")).not.toBeInTheDocument();
     expect(screen.getByTestId("artwork-hype-count")).toHaveTextContent(
       "0 alfinetes"
     );
-    fireEvent.click(screen.getByRole("button", { name: /Alfinetar obra/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Alfinetar$/i }));
 
     // Garante ausência total das invenções removidas (Selo, Fita, Etiqueta, Cobertura, Escala, Inclinação, Seu alfinete, Nota curta)
     for (const forbidden of [
@@ -1064,7 +1065,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
 
     // Prévia exibe apenas o alfinete SVG + campo "Um salve" + sessão reconhecida ("Alfinetando como @Dcontra")
     expect(screen.getByTestId("draft-pin-marker")).toBeInTheDocument();
-    expect(screen.getByText(/Toque na imagem para posicionar a ponta do alfinete/i)).toBeInTheDocument();
+    expect(screen.getByText(/Toque na imagem para posicionar o alfinete/i)).toBeInTheDocument();
     expect(screen.getByText(/@Dcontra/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Trocar/i })).toBeInTheDocument();
 
@@ -1115,7 +1116,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
         }}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: /Alfinetar obra/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Alfinetar$/i }));
     fireEvent.click(screen.getByRole("button", { name: /Trocar/i }));
     await waitFor(() => {
       expect(screen.getByPlaceholderText("Vulgo")).toBeInTheDocument();

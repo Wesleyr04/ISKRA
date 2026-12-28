@@ -13,7 +13,7 @@ export interface SiteHeaderProps {
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/", label: "Início" },
-  { href: "/feed", label: "Feed" },
+  { href: "/feed", label: "Registros" },
   { href: "/obras", label: "Obras" },
   { href: "/prints", label: "Prints" },
   { href: "/dominio", label: "Domínio" },
@@ -114,7 +114,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                 : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
             )}
           >
-            <span>Feed</span>
+            <span>Registros</span>
           </Link>
           <Link
             href="/colecao"

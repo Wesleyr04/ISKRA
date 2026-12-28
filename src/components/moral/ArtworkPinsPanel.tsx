@@ -10,10 +10,12 @@ import {
   MapPin,
   Pin,
   PinOff,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
 import { DEFAULT_VULGO_COLOR } from "@/lib/circulation/vulgo-palette";
+import { requestDeviceGeolocation } from "@/lib/geo/client-geolocation";
 import { VulgoColorPicker } from "@/components/circulation/VulgoColorPicker";
 import type { PinPointCoords } from "./ArtworkPinOverlay";
 
@@ -34,71 +36,12 @@ export interface ArtworkPinsPanelProps {
 
 const MAX_SALVE_LENGTH = 140;
 
-function requestCurrentPosition(): Promise<{
-  latitude: number;
-  longitude: number;
-  accuracy_meters: number;
-}> {
-  return new Promise((resolve, reject) => {
-    if (
-      typeof navigator === "undefined" ||
-      !("geolocation" in navigator) ||
-      typeof navigator.geolocation.getCurrentPosition !== "function"
-    ) {
-      reject(
-        new Error(
-          "Geolocalização indisponível neste dispositivo. É necessário permitir o GPS para cravar um alfinete."
-        )
-      );
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy_meters: Math.max(1, pos.coords.accuracy || 1),
-        });
-      },
-      (geoErr) => {
-        if (geoErr.code === 1) {
-          reject(
-            new Error(
-              "Permissão de localização recusada. Ative o GPS para cravar um alfinete."
-            )
-          );
-          return;
-        }
-        if (geoErr.code === 3) {
-          reject(
-            new Error(
-              "Tempo esgotado ao obter localização GPS. Tente novamente."
-            )
-          );
-          return;
-        }
-        reject(
-          new Error(
-            "Não foi possível obter sua localização GPS agora. Tente novamente."
-          )
-        );
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 0,
-      }
-    );
-  });
-}
-
 /**
- * Barra compacta de Alfinetes ("Um salve" + GPS Privacy-by-Design) e Coleção independente.
- * - Obra limpa por padrão (Opção A): botão discreto `📍 N alfinetes · Ver salves` / `Ocultar alfinetes`;
- * - Cravar alfinete exige GPS (quantizado em hexágono ~750 m no servidor) e aceita "Um salve" (<= 140 chars);
- * - Criação sob demanda de vulgo novo com PIN + cor da paleta;
- * - Botão discreto de Coleção (`Salvar na coleção` / `Na coleção`) 100% desacoplado de alfinetes e Moral.
+ * Barra de ações da obra:
+ * - Botão principal "Alfinetar" (abre o acordeão de posicionamento + "Um salve" somente sob demanda);
+ * - Botão discreto "Salvar na coleção" / "Na coleção" (100% independente de Moral);
+ * - Controle discreto `📍 N alfinetes · Ver salves` / `Ocultar alfinetes` (obra limpa por padrão);
+ * - Captura de GPS robusta que diferencia permissão bloqueada de erro de sinal e oferece "Tentar novamente".
  */
 export function ArtworkPinsPanel({
   artworkId,
@@ -122,6 +65,7 @@ export function ArtworkPinsPanel({
   const [collectionBusy, setCollectionBusy] = React.useState(false);
   const [collectionAuthOpen, setCollectionAuthOpen] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [geoRetryAvailable, setGeoRetryAvailable] = React.useState(false);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(
     null
   );
@@ -132,6 +76,7 @@ export function ArtworkPinsPanel({
 
   const handleSwitchParticipant = async () => {
     setErrorMessage(null);
+    setGeoRetryAvailable(false);
     setSuccessMessage(null);
     setSwitchingAccount(true);
     try {
@@ -154,10 +99,10 @@ export function ArtworkPinsPanel({
     }
   };
 
-  const handleSubmitPin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executePinSubmit = async () => {
     if (submittingRef.current) return;
     setErrorMessage(null);
+    setGeoRetryAvailable(false);
     setSuccessMessage(null);
 
     if (needsCredentials) {
@@ -170,9 +115,14 @@ export function ArtworkPinsPanel({
     submittingRef.current = true;
     setBusy(true);
     try {
-      const location = await requestCurrentPosition();
-      const trimmedSalve = salve.trim();
+      const geoOutcome = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      if (!geoOutcome.ok) {
+        setErrorMessage(geoOutcome.message);
+        setGeoRetryAvailable(geoOutcome.canRetry);
+        return;
+      }
 
+      const trimmedSalve = salve.trim();
       const payload: Record<string, unknown> = {
         placement: {
           x: draftCoords.x,
@@ -180,7 +130,11 @@ export function ArtworkPinsPanel({
           note: trimmedSalve.length > 0 ? trimmedSalve : null,
         },
         salve: trimmedSalve.length > 0 ? trimmedSalve : null,
-        location,
+        location: {
+          latitude: geoOutcome.latitude,
+          longitude: geoOutcome.longitude,
+          accuracy_meters: geoOutcome.accuracy_meters,
+        },
       };
       if (needsCredentials) {
         payload.vulgo = vulgo.trim();
@@ -215,7 +169,7 @@ export function ArtworkPinsPanel({
       setSwitchingAccount(false);
       setPin("");
       setSalve("");
-      setSuccessMessage("Alfinete cravado com localização verificada!");
+      setSuccessMessage("Alfinete cravado!");
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -228,9 +182,15 @@ export function ArtworkPinsPanel({
     }
   };
 
+  const handleSubmitPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    void executePinSubmit();
+  };
+
   const handleRemovePin = async () => {
     if (submittingRef.current) return;
     setErrorMessage(null);
+    setGeoRetryAvailable(false);
     setSuccessMessage(null);
 
     submittingRef.current = true;
@@ -273,6 +233,7 @@ export function ArtworkPinsPanel({
   const handleToggleCollection = async (withCredentials = false) => {
     if (collectionBusy) return;
     setErrorMessage(null);
+    setGeoRetryAvailable(false);
     setSuccessMessage(null);
 
     if (!state.viewer_authenticated && !withCredentials) {
@@ -359,39 +320,49 @@ export function ArtworkPinsPanel({
       aria-label="Alfinetes, salves e coleção da obra"
       className="rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3.5 space-y-3"
     >
-      {/* Linha principal compacta acoplada à imagem */}
+      {/* Barra principal de ações: Alfinetar + Salvar na coleção + Ver salves */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          {state.hype > 0 ? (
-            <button
-              type="button"
-              data-testid="toggle-salves-button"
-              onClick={onTogglePinsLayer}
-              aria-pressed={showPinsLayer}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
-            >
-              <MapPin
-                className="size-3.5 text-[#ef4444]"
-                aria-hidden="true"
-              />
-              {showPinsLayer ? (
-                <span>Ocultar alfinetes ({state.hype})</span>
-              ) : (
-                <span>
-                  {state.hype}{" "}
-                  {state.hype === 1 ? "alfinete" : "alfinetes"} · Ver salves
-                </span>
-              )}
-            </button>
-          ) : (
-            <p
-              data-testid="artwork-hype-count"
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-[#8E8E93] tabular-nums"
-            >
-              <MapPin className="size-3.5 text-[#8E8E93]" aria-hidden="true" />
-              <span>0 alfinetes</span>
-            </p>
-          )}
+          {!isComposing ? (
+            state.viewer_is_author ? (
+              <div className="flex items-center gap-2 text-[11px] text-[#8E8E93]">
+                <span>Sua obra ({state.viewer_vulgo})</span>
+                <button
+                  type="button"
+                  onClick={handleSwitchParticipant}
+                  className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+                >
+                  Trocar
+                </button>
+              </div>
+            ) : state.viewer_has_active_pin ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRemovePin}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#ff4d2e] hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
+              >
+                <PinOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setErrorMessage(null);
+                  setGeoRetryAvailable(false);
+                  setSuccessMessage(null);
+                  setCollectionAuthOpen(false);
+                  onOpenComposer();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#ff4d2e] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                <Pin className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Alfinetar</span>
+              </button>
+            )
+          ) : null}
 
           {/* Botão discreto de Coleção independente (zero impacto na Moral) */}
           <button
@@ -400,16 +371,16 @@ export function ArtworkPinsPanel({
             disabled={collectionBusy}
             onClick={() => void handleToggleCollection(false)}
             aria-pressed={inCollection}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-[11px] transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 font-mono text-[11px] transition-colors cursor-pointer disabled:opacity-50 ${
               inCollection
                 ? "border-[#f4f1ea]/40 bg-white/10 text-[#f4f1ea]"
                 : "border-white/10 bg-transparent text-[#8E8E93] hover:border-white/30 hover:text-[#f4f1ea]"
             }`}
           >
             {inCollection ? (
-              <BookmarkCheck className="size-3.5" aria-hidden="true" />
+              <BookmarkCheck className="size-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <Bookmark className="size-3.5" aria-hidden="true" />
+              <Bookmark className="size-3.5 shrink-0" aria-hidden="true" />
             )}
             <span>
               {collectionBusy
@@ -421,45 +392,40 @@ export function ArtworkPinsPanel({
           </button>
         </div>
 
-        {!isComposing ? (
-          state.viewer_is_author ? (
-            <div className="flex items-center gap-2 text-[11px] text-[#8E8E93]">
-              <span>Sua obra ({state.viewer_vulgo})</span>
-              <button
-                type="button"
-                onClick={handleSwitchParticipant}
-                className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
-              >
-                Trocar
-              </button>
-            </div>
-          ) : state.viewer_has_active_pin ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleRemovePin}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#ff4d2e] hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
-            >
-              <PinOff className="size-3.5" aria-hidden="true" />
-              <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setErrorMessage(null);
-                setSuccessMessage(null);
-                setCollectionAuthOpen(false);
-                onOpenComposer();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#ff4d2e] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
-            >
-              <Pin className="size-3.5" aria-hidden="true" />
-              <span>Alfinetar obra</span>
-            </button>
-          )
-        ) : null}
+        {/* Contador + toggle discreto para revelar/ocultar alfinetes públicos */}
+        {state.hype > 0 ? (
+          <button
+            type="button"
+            data-testid="toggle-salves-button"
+            onClick={onTogglePinsLayer}
+            aria-pressed={showPinsLayer}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
+          >
+            <MapPin
+              className="size-3.5 shrink-0 text-[#ff4d2e]"
+              aria-hidden="true"
+            />
+            {showPinsLayer ? (
+              <span>Ocultar alfinetes ({state.hype})</span>
+            ) : (
+              <span>
+                {state.hype}{" "}
+                {state.hype === 1 ? "alfinete" : "alfinetes"} · Ver salves
+              </span>
+            )}
+          </button>
+        ) : (
+          <p
+            data-testid="artwork-hype-count"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#8E8E93] tabular-nums"
+          >
+            <MapPin
+              className="size-3.5 shrink-0 text-[#8E8E93]"
+              aria-hidden="true"
+            />
+            <span>0 alfinetes</span>
+          </p>
+        )}
       </div>
 
       {/* Mini-form inline discreto quando visitante sem sessão clica em "Salvar na coleção" */}
@@ -472,8 +438,8 @@ export function ArtworkPinsPanel({
           className="space-y-3 border-t border-white/[0.08] pt-3"
         >
           <p className="font-mono text-[11px] text-[#f4f1ea]">
-            Informe seu vulgo e PIN para salvar na sua Coleção pessoal (se for
-            novo, criamos automaticamente).
+            Informe seu vulgo e PIN para salvar na sua Coleção (se for novo,
+            criamos na hora).
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             <input
@@ -519,14 +485,15 @@ export function ArtworkPinsPanel({
         </form>
       ) : null}
 
-      {/* Formulário de confirmação de alfinete + "Um salve" + GPS */}
+      {/* Acordeão de alfinete: recolhido por padrão, abre somente ao clicar em "Alfinetar" */}
       {isComposing ? (
         <form
           onSubmit={handleSubmitPin}
+          data-testid="pin-composer-form"
           className="space-y-3 border-t border-white/[0.08] pt-3"
         >
           <p className="font-mono text-[11px] text-[#D0BD65]">
-            Toque na imagem para posicionar a ponta do alfinete
+            Toque na imagem para posicionar o alfinete
           </p>
 
           <label className="block space-y-1 text-xs">
@@ -633,9 +600,8 @@ export function ArtworkPinsPanel({
               aria-hidden="true"
             />
             <span>
-              Cravar alfinete valida sua localização (GPS) e converte
-              imediatamente em zona aproximada (~750 m) — coordenadas exatas
-              nunca são salvas.
+              Sua localização exata nunca é salva — apenas a região aproximada
+              (~750 m).
             </span>
           </p>
 
@@ -645,7 +611,7 @@ export function ArtworkPinsPanel({
               disabled={busy}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#ff4d2e] px-4 py-2.5 font-mono text-[11px] font-medium text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer sm:flex-none"
             >
-              <Pin className="size-3.5" aria-hidden="true" />
+              <Pin className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{busy ? "Validando GPS..." : "Confirmar alfinete"}</span>
             </button>
 
@@ -655,6 +621,7 @@ export function ArtworkPinsPanel({
               onClick={() => {
                 setSwitchingAccount(false);
                 setErrorMessage(null);
+                setGeoRetryAvailable(false);
                 onCloseComposer();
               }}
               className="rounded-lg border border-white/15 bg-[#16161A] px-3.5 py-2.5 font-mono text-[11px] text-[#8E8E93] uppercase hover:text-[#F5F5F7] cursor-pointer"
@@ -666,12 +633,23 @@ export function ArtworkPinsPanel({
       ) : null}
 
       {errorMessage ? (
-        <p
+        <div
           role="alert"
-          className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3 py-2 text-xs text-[#F5F5F7]"
+          className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3 py-2.5 space-y-2 text-xs text-[#F5F5F7]"
         >
-          {errorMessage}
-        </p>
+          <p className="leading-relaxed">{errorMessage}</p>
+          {geoRetryAvailable && isComposing ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void executePinSubmit()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-[#09090B] px-2.5 py-1 font-mono text-[10px] text-[#F5F5F7] uppercase hover:border-white disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className="size-3 shrink-0" aria-hidden="true" />
+              <span>Tentar novamente</span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {successMessage ? (

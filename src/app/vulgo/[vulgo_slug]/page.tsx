@@ -70,19 +70,14 @@ async function VulgoProfileContent({
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-8 md:px-8 md:py-12 space-y-10">
       <header className="space-y-4 border-b border-white/10 pb-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-mono text-[11px] tracking-[0.24em] text-[#ff4d2e] uppercase">
-            ARTISTA · VULGO
-          </p>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141414] px-2.5 py-0.5 font-mono text-[11px] text-[#f4f1ea]/65">
-            <span
-              aria-hidden="true"
-              className="size-2 rounded-full"
-              style={{ backgroundColor: profile.accentColor }}
-            />
-            <span>@{profile.vulgoSlug}</span>
-          </span>
-        </div>
+        <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.24em] text-[#ff4d2e] uppercase">
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: profile.accentColor }}
+          />
+          <span>VULGO</span>
+        </p>
 
         <h1
           style={newsreaderStyle}

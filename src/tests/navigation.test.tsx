@@ -29,7 +29,7 @@ describe("ISKRA navigation and layout shell", () => {
       within(desktopNav).getByRole("link", { name: "Início" })
     ).toHaveAttribute("aria-current", "page");
     expect(
-      within(desktopNav).getByRole("link", { name: "Feed" })
+      within(desktopNav).getByRole("link", { name: "Registros" })
     ).toHaveAttribute("href", "/feed");
     expect(
       within(desktopNav).getByRole("link", { name: "Obras" })
@@ -44,9 +44,9 @@ describe("ISKRA navigation and layout shell", () => {
       within(desktopNav).getByRole("link", { name: "Coleção" })
     ).toHaveAttribute("href", "/colecao");
 
-    // Topbar mobile expõe atalhos diretos e relativos para Feed e Coleção
+    // Topbar mobile expõe atalhos diretos e relativos para Registros (/feed) e Coleção
     expect(
-      within(headers[1]).getByRole("link", { name: /^Feed$/i })
+      within(headers[1]).getByRole("link", { name: /^Registros$/i })
     ).toHaveAttribute("href", "/feed");
     expect(
       within(headers[1]).getByRole("link", { name: /Coleção/i })

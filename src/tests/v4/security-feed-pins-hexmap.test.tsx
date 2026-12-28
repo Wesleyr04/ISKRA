@@ -74,13 +74,13 @@ describe("ISKRA — Segurança do Feed (admin-only), Alfinetes Vermelhos/Proporc
     expect(feedPageCode).toContain('staffSession.user?.role === "admin"');
   });
 
-  it("2. Alfinetes: cor fixa vermelha (zero verde), escala proporcional clamp(48px, 9cqw, 64px) e ancoragem exata na ponta da agulha translate(-50%, -100%)", () => {
+  it("2. Alfinetes: SVG vetorial minimalista (mira + ponto central na cor do vulgo, alto contraste e ancoragem translate(-50%, -100%))", () => {
     const pins: PublicArtworkPinItem[] = [
       {
         id: "pin-own",
         participant_vulgo: "Dcontra",
         participant_vulgo_slug: "dcontra",
-        participant_accent_color: "#22c55e", // Mesmo se vulgo for verde, alfinete é vermelho!
+        participant_accent_color: "#22c55e",
         placement: { x: 0.42, y: 0.68, scale: 1, rotation: 0, style: "tag" },
         created_at: "2026-12-28T10:00:00.000Z",
         is_mine: true,
@@ -110,25 +110,20 @@ describe("ISKRA — Segurança do Feed (admin-only), Alfinetes Vermelhos/Proporc
     const pinOwn = screen.getByTestId("pin-marker-pin-own");
     const pinOther = screen.getByTestId("pin-marker-pin-other");
 
-    // Todos os alfinetes (próprio e terceiros) são ancorados na ponta da agulha, proporcionais e vermelhos
-    for (const el of [pinOwn, pinOther]) {
-      expect(el.style.transform).toBe("translate(-50%, -100%)");
-      const svg = el.querySelector("svg") as SVGSVGElement | null;
-      expect(svg).not.toBeNull();
-      expect(svg!.style.width).toBe("clamp(48px, 9cqw, 64px)");
-      expect(svg!.style.height).toBe("clamp(48px, 9cqw, 64px)");
+    expect(pinOwn.style.transform).toBe("translate(-50%, -100%)");
+    expect(pinOther.style.transform).toBe("translate(-50%, -100%)");
 
-      const html = el.innerHTML;
-      expect(html).toContain("#ef4444");
-      expect(html).not.toContain("#22c55e");
-      expect(html).not.toContain("#4ADE80");
-      expect(html).not.toContain("#15803d");
-    }
+    const svgOwn = pinOwn.querySelector("svg");
+    const svgOther = pinOther.querySelector("svg");
+    expect(svgOwn).toHaveAttribute("data-pin-accent", "#22c55e");
+    expect(svgOther).toHaveAttribute("data-pin-accent", "#a855f7");
+    expect(pinOwn.innerHTML).toContain("#0b0b0b");
+    expect(pinOther.innerHTML).toContain("#0b0b0b");
 
-    // Alfinete em posicionamento (draft) também usa ponta da agulha e vermelho
+    // Alfinete em posicionamento (draft) também usa ponta inferior ancorada
     const draft = screen.getByTestId("draft-pin-marker");
     expect(draft.style.transform).toBe("translate(-50%, -100%)");
-    expect(draft.innerHTML).toContain("#ef4444");
+    expect(draft.querySelector("svg")).toHaveAttribute("data-pin-accent", "#ff4d2e");
   });
 
   it("3. Privacy-by-Design (LGPD): quantização hexagonal (~750 m), rejeição de (0,0)/NaN/fora do Brasil e zero lat/lng persistido ou exposto", async () => {

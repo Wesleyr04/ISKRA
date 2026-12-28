@@ -16,9 +16,9 @@ function formatSeconds(sec: number): string {
 }
 
 /**
- * Player de áudio oficial da ISKRA v4.4 (Seção 2.5):
- * - Sem autoplay;
- * - preload="none" (não inicia download nem reprodução automática);
+ * Player de áudio compacto de uma linha logo abaixo da obra:
+ * - Sem autoplay (`autoPlay={false}`);
+ * - `preload="none"`;
  * - Controles explícitos play/pause;
  * - Interrompe automaticamente a reprodução ao sair da página ou trocar de obra (`src`).
  */
@@ -29,7 +29,6 @@ export function ArtworkAudioPlayer({ src, title }: ArtworkAudioPlayerProps) {
   const [duration, setDuration] = React.useState(0);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-  // Interrompe reprodução ao trocar de obra (`src`) ou desmontar o componente
   React.useEffect(() => {
     const audioEl = audioRef.current;
     return () => {
@@ -56,7 +55,7 @@ export function ArtworkAudioPlayer({ src, title }: ArtworkAudioPlayerProps) {
       setPlaying(true);
     } catch {
       setPlaying(false);
-      setErrorMessage("Não foi possível iniciar a reprodução deste áudio.");
+      setErrorMessage("Não foi possível tocar este áudio agora.");
     }
   };
 
@@ -70,7 +69,10 @@ export function ArtworkAudioPlayer({ src, title }: ArtworkAudioPlayerProps) {
   };
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4">
+    <div
+      data-testid="artwork-audio-player"
+      className="border border-white/10 bg-[#111113] px-3 py-2"
+    >
       <audio
         ref={audioRef}
         src={src}
@@ -83,46 +85,48 @@ export function ArtworkAudioPlayer({ src, title }: ArtworkAudioPlayerProps) {
         onPlay={() => setPlaying(true)}
       />
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={togglePlay}
-          aria-label={playing ? "Pausar áudio da obra" : "Reproduzir áudio da obra"}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-[#09090B] transition-transform hover:scale-105 cursor-pointer"
+          aria-label={
+            playing ? "Pausar áudio da obra" : "Reproduzir áudio da obra"
+          }
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-[#09090B] transition-transform hover:scale-105 cursor-pointer"
         >
           {playing ? (
-            <Pause className="size-4" aria-hidden="true" />
+            <Pause className="size-3.5" aria-hidden="true" />
           ) : (
-            <Play className="size-4 translate-x-0.5" aria-hidden="true" />
+            <Play className="size-3.5 translate-x-0.5" aria-hidden="true" />
           )}
         </button>
 
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 truncate text-xs font-medium text-[#F5F5F7]">
-              <Volume2 className="size-3.5 shrink-0 text-[#8E8E93]" aria-hidden="true" />
-              <span className="truncate">{title || "Áudio da obra"}</span>
-            </span>
-            <span className="shrink-0 font-mono text-[11px] text-[#8E8E93]">
-              {formatSeconds(currentTime)} / {formatSeconds(duration)}
-            </span>
-          </div>
-
-          <input
-            type="range"
-            aria-label="Progresso do áudio"
-            min={0}
-            max={duration > 0 ? duration : 1}
-            step={0.1}
-            value={Math.min(currentTime, duration > 0 ? duration : 1)}
-            onChange={handleSeek}
-            className="h-1 w-full accent-white cursor-pointer"
+        <span className="inline-flex min-w-0 max-w-[38%] shrink-0 items-center gap-1.5 text-xs font-medium text-[#F5F5F7]">
+          <Volume2
+            className="size-3.5 shrink-0 text-[#ff4d2e]"
+            aria-hidden="true"
           />
-        </div>
+          <span className="truncate">{title || "Áudio da obra"}</span>
+        </span>
+
+        <input
+          type="range"
+          aria-label="Progresso do áudio"
+          min={0}
+          max={duration > 0 ? duration : 1}
+          step={0.1}
+          value={Math.min(currentTime, duration > 0 ? duration : 1)}
+          onChange={handleSeek}
+          className="h-1 min-w-[60px] flex-1 accent-white cursor-pointer"
+        />
+
+        <span className="shrink-0 font-mono text-[10px] text-[#8E8E93] tabular-nums">
+          {formatSeconds(currentTime)}/{formatSeconds(duration)}
+        </span>
       </div>
 
       {errorMessage ? (
-        <p role="alert" className="mt-2 font-mono text-[11px] text-[#E07A5F]">
+        <p role="alert" className="mt-1.5 font-mono text-[11px] text-[#E07A5F]">
           {errorMessage}
         </p>
       ) : null}

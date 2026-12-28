@@ -10,111 +10,140 @@ export interface PinPointCoords {
 }
 
 export interface ArtworkPinOverlayProps {
-  /** Lista de alfinetes ativos recebida do servidor (sempre vazia quando não autorizado). */
+  /** Lista de alfinetes ativos recebida do servidor. */
   readonly pins: readonly PublicArtworkPinItem[];
-  /** Ponto da prévia antes de confirmar (apenas um alfinete físico, sem caixa nem texto). */
+  /** Ponto da prévia antes de confirmar. */
   readonly draftCoords?: PinPointCoords | null;
+  /** Cor usada no rascunho de posicionamento. */
+  readonly draftColor?: string;
   /** Quando true, tocar/clicar em qualquer ponto da imagem reposiciona o alfinete. */
   readonly pickingPosition?: boolean;
   readonly onPickPosition?: (coords: PinPointCoords) => void;
 }
 
-/** Cor fixa vermelha oficial dos alfinetes nas obras (nunca verde). */
-export const ARTWORK_PIN_RED = "#ef4444" as const;
-export const ARTWORK_PIN_RED_DARK = "#b91c1c" as const;
+const DEFAULT_PIN_ACCENT = "#ff4d2e";
 
 /**
- * Ícone SVG de alfinete/tachinha física em vermelho fixo com contorno escuro
- * e `drop-shadow` sutil para alto contraste mesmo sobre fundos quentes/laranja.
+ * SVG vetorial minimalista próprio do ISKRA:
+ * mira editorial fina + ponto central com halo pulsante na cor do vulgo e
+ * anel escuro de alto contraste (`#0b0b0b`) para leitura nítida sobre qualquer foto.
  *
- * A ponta exata da agulha termina em `(16, 32)` no `viewBox="0 0 32 32"`,
- * correspondendo exatamente a `transform: translate(-50%, -100%)`.
+ * A ponta exata da marca termina em `(20, 40)` no `viewBox="0 0 40 40"`,
+ * ancorada com `transform: translate(-50%, -100%)`.
  */
-function PhysicalPinSvg({
+function EditorialReticlePinSvg({
+  accentColor = DEFAULT_PIN_ACCENT,
   isOwn = false,
   isDraft = false,
 }: {
+  readonly accentColor?: string;
   readonly isOwn?: boolean;
   readonly isDraft?: boolean;
 }) {
+  const safeColor = accentColor || DEFAULT_PIN_ACCENT;
+
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-      data-pin-color={ARTWORK_PIN_RED}
+    <span
+      className="relative block"
       style={{
-        width: "clamp(48px, 9cqw, 64px)",
-        height: "clamp(48px, 9cqw, 64px)",
+        width: "clamp(36px, 7.5cqw, 48px)",
+        height: "clamp(36px, 7.5cqw, 48px)",
       }}
-      className={
-        isDraft
-          ? "block drop-shadow-[0_4px_8px_rgba(0,0,0,0.92)]"
-          : "block drop-shadow-[0_3px_6px_rgba(0,0,0,0.88)]"
-      }
     >
-      {/* Halo discreto branco/claro apenas quando for o alfinete do próprio visitante (nunca verde) */}
-      {isOwn ? (
-        <circle
-          cx="16"
-          cy="10"
-          r="9.2"
-          stroke="#f4f1ea"
-          strokeOpacity="0.65"
-          strokeWidth="1.15"
+      {/* Halo discreto pulsante na cor do vulgo */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 animate-ping"
+        style={{
+          width: "44%",
+          height: "44%",
+          backgroundColor: safeColor,
+          animationDuration: isDraft ? "1.4s" : "2.6s",
+        }}
+      />
+
+      <svg
+        viewBox="0 0 40 40"
+        fill="none"
+        aria-hidden="true"
+        data-pin-accent={safeColor}
+        className="relative block h-full w-full drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
+      >
+        {/* Haste vertical fina terminando exatamente em (20, 40) */}
+        <path
+          d="M20 22.5L20 39.2"
+          stroke="#0b0b0b"
+          strokeWidth="3.2"
+          strokeLinecap="round"
         />
-      ) : null}
-      {/* Ponto de contato no exato (16, 32) — ponta da agulha */}
-      <ellipse cx="16" cy="31.1" rx="3.2" ry="0.9" fill="rgba(0,0,0,0.6)" />
-      {/* Haste metálica com contorno escuro para contraste sobre fundos quentes */}
-      <path
-        d="M16 17.5L16 31.8"
-        stroke="#09090B"
-        strokeWidth="3.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16 17.5L16 31.6"
-        stroke="#E4E4E7"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      {/* Pescoço / base da cabeça da tachinha */}
-      <ellipse
-        cx="16"
-        cy="15.8"
-        rx="5.4"
-        ry="2.3"
-        fill={ARTWORK_PIN_RED_DARK}
-        stroke="#09090B"
-        strokeWidth="1.2"
-      />
-      {/* Corpo da cabeça do alfinete (sempre vermelho com contorno fino escuro) */}
-      <circle
-        cx="16"
-        cy="10"
-        r="7.4"
-        fill={ARTWORK_PIN_RED}
-        stroke="#09090B"
-        strokeWidth="1.5"
-      />
-      {/* Reflexo especular discreto */}
-      <circle cx="13.5" cy="7.6" r="2.1" fill="#FFFFFF" fillOpacity="0.42" />
-    </svg>
+        <path
+          d="M20 22.5L20 39"
+          stroke="#f4f1ea"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        {/* Ponto exato de ancoragem na superfície da imagem */}
+        <circle cx="20" cy="39.2" r="1.4" fill={safeColor} stroke="#0b0b0b" strokeWidth="0.9" />
+
+        {/* Anel externo de contraste escuro */}
+        <circle
+          cx="20"
+          cy="15"
+          r="9.8"
+          stroke="#0b0b0b"
+          strokeWidth="3"
+          fill="#0b0b0b"
+          fillOpacity="0.48"
+        />
+
+        {/* Mira editorial fina */}
+        <circle
+          cx="20"
+          cy="15"
+          r="9.2"
+          stroke={isOwn ? "#f4f1ea" : safeColor}
+          strokeOpacity={isOwn ? "0.95" : "0.9"}
+          strokeWidth="1.35"
+        />
+        <path
+          d="M20 3.2V6.6M20 23.4V26.8M8.2 15H11.6M28.4 15H31.8"
+          stroke="#0b0b0b"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M20 3.5V6.5M20 23.5V26.5M8.5 15H11.5M28.5 15H31.5"
+          stroke="#f4f1ea"
+          strokeWidth="1.15"
+          strokeLinecap="round"
+        />
+
+        {/* Ponto central na cor do vulgo com borda escura de alto contraste */}
+        <circle
+          cx="20"
+          cy="15"
+          r="4.2"
+          fill={safeColor}
+          stroke="#0b0b0b"
+          strokeWidth="1.4"
+        />
+        <circle cx="20" cy="15" r="1.25" fill="#f4f1ea" fillOpacity="0.9" />
+      </svg>
+    </span>
   );
 }
 
 /**
- * Camada visual independente de alfinetes sobre a imagem original (Seção 6.6):
- * - Todos os alfinetes são sempre vermelhos (#ef4444) com contorno escuro e sombra;
- * - Tamanho proporcional ao frame da obra (`clamp(48px, 9cqw, 64px)` — ~2x a 2.5x maior);
- * - Ancorados exatamente na ponta da agulha (`transform: translate(-50%, -100%)`);
- * - Ao tocar/clicar (ou hover no desktop) em um alfinete cravado, abre tooltip discreto
- *   exibindo apenas o vulgo de quem alfinetou com link relativo para `/vulgo/[slug]`.
+ * Camada visual independente de alfinetes sobre a imagem original:
+ * - Ícone SVG vetorial minimalista (mira fina + ponto central na cor do vulgo);
+ * - Ancorados exatamente na ponta inferior (`transform: translate(-50%, -100%)`);
+ * - Ao tocar/clicar (ou hover no desktop) em um alfinete cravado, abre popover
+ *   com o vulgo na sua cor e a mensagem "Um salve".
  */
 export function ArtworkPinOverlay({
   pins,
   draftCoords = null,
+  draftColor = DEFAULT_PIN_ACCENT,
   pickingPosition = false,
   onPickPosition,
 }: ArtworkPinOverlayProps) {
@@ -176,9 +205,12 @@ export function ArtworkPinOverlay({
                 e.stopPropagation();
                 setOpenPinId((prev) => (prev === pin.id ? null : pin.id));
               }}
-              className="block p-0 transition-transform hover:scale-105 focus:outline-none cursor-pointer"
+              className="block p-0 transition-transform hover:scale-110 focus:outline-none cursor-pointer"
             >
-              <PhysicalPinSvg isOwn={pin.is_mine} />
+              <EditorialReticlePinSvg
+                accentColor={pin.participant_accent_color}
+                isOwn={pin.is_mine}
+              />
             </button>
 
             {isTooltipOpen && !pickingPosition ? (
@@ -219,9 +251,9 @@ export function ArtworkPinOverlay({
             top: `${draftCoords.y * 100}%`,
             transform: "translate(-50%, -100%)",
           }}
-          className="pointer-events-none absolute animate-pulse"
+          className="pointer-events-none absolute"
         >
-          <PhysicalPinSvg isDraft />
+          <EditorialReticlePinSvg accentColor={draftColor} isDraft />
         </div>
       ) : null}
     </div>
