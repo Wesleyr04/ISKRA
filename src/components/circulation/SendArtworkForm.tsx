@@ -29,7 +29,12 @@ import {
   uploadFileToQuarantineSignedUrl,
 } from "@/lib/circulation/quarantine-upload";
 import { CityCombobox } from "@/components/ui/CityCombobox";
+import {
+  DEFAULT_VULGO_COLOR,
+  resolveSafeVulgoColor,
+} from "@/lib/circulation/vulgo-palette";
 import { ArtworkQrKitSection } from "./ArtworkQrKitSection";
+import { VulgoColorPicker } from "./VulgoColorPicker";
 
 export interface MunicipalCityOption {
   readonly state_code: string;
@@ -199,7 +204,12 @@ export function SendArtworkForm({
   const [pin, setPin] = React.useState("");
   const [showPin, setShowPin] = React.useState(false);
   const [pinCopied, setPinCopied] = React.useState(false);
-  const [accentColor, setAccentColor] = React.useState("#D0BD65");
+  const [accentColor, setAccentColor] = React.useState<string>(
+    DEFAULT_VULGO_COLOR
+  );
+  const userPickedColorRef = React.useRef(false);
+  const [savingColor, setSavingColor] = React.useState(false);
+  const [colorNotice, setColorNotice] = React.useState<string | null>(null);
 
   const [selectedState, setSelectedState] = React.useState("");
   const [selectedCitySlug, setSelectedCitySlug] = React.useState("");
@@ -299,8 +309,10 @@ export function SendArtworkForm({
         return;
       }
       setVulgoCheck(data as VulgoCheckState);
-      if (data.suggested_accent_color) {
-        setAccentColor(data.suggested_accent_color);
+      if (data.suggested_accent_color && (!userPickedColorRef.current || !data.available)) {
+        setAccentColor(
+          resolveSafeVulgoColor(data.suggested_accent_color, data.vulgo_slug)
+        );
       }
     } catch {
       setErrorMessage("Não foi possível verificar o vulgo no momento.");
@@ -321,6 +333,41 @@ export function SendArtworkForm({
     await navigator.clipboard.writeText(pin).catch(() => {});
     setPinCopied(true);
     window.setTimeout(() => setPinCopied(false), 2000);
+  };
+
+  const handleSaveExistingColor = async () => {
+    setColorNotice(null);
+    setErrorMessage(null);
+    if (!vulgo.trim() || !pin.trim()) {
+      setErrorMessage("Informe seu vulgo e PIN para salvar a nova cor.");
+      return;
+    }
+    setSavingColor(true);
+    try {
+      const res = await fetch("/api/participants/color", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vulgo: vulgo.trim(),
+          pin,
+          accent_color: accentColor,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.message ?? "Não foi possível atualizar a cor.");
+      }
+      setColorNotice("Cor do vulgo atualizada.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Erro ao atualizar cor."
+      );
+    } finally {
+      setSavingColor(false);
+    }
   };
 
   const handleImagesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -859,6 +906,44 @@ export function SendArtworkForm({
             caso de perda, você pode solicitar a redefinição à equipe da ISKRA
             usando o contato privado informado abaixo.
           </p>
+        </div>
+
+        {/* Seletor de cor de identidade do vulgo (criação ou atualização com vulgo + PIN) */}
+        <div className="space-y-2.5 pt-1">
+          <VulgoColorPicker
+            value={accentColor}
+            onChange={(hex) => {
+              userPickedColorRef.current = true;
+              setAccentColor(hex);
+              setColorNotice(null);
+            }}
+            label={
+              vulgoCheck && !vulgoCheck.available
+                ? "Cor do seu vulgo (para trocar, selecione e clique em Salvar cor)"
+                : "Cor de identidade do vulgo *"
+            }
+            disabled={submitting || savingColor}
+          />
+          {vulgoCheck && !vulgoCheck.available ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={savingColor || !pin}
+                onClick={() => void handleSaveExistingColor()}
+                className="rounded border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-[#F5F5F7] uppercase transition hover:border-white disabled:opacity-45 cursor-pointer"
+              >
+                {savingColor ? "Salvando cor..." : "Salvar nova cor com PIN"}
+              </button>
+              {colorNotice ? (
+                <span
+                  role="status"
+                  className="font-mono text-[11px] text-emerald-300"
+                >
+                  {colorNotice}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </fieldset>
 

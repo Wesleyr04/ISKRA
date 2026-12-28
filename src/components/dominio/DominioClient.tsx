@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Compass, Eye, Globe2, Layers, List, MapPin, Trophy } from "lucide-react";
+import { Compass, Eye, Globe2, Layers, List, MapPin, Palette, Trophy, X } from "lucide-react";
 import type { Neighborhood } from "@/domain/types/circulation";
 import type {
   DominioOverviewResponse,
@@ -10,6 +10,7 @@ import type {
 } from "@/domain/types/dominio";
 import { formatSeasonMonthLabel } from "@/lib/dominio/season";
 import { resolveSafeVulgoSlug } from "@/lib/circulation/vulgo-slug";
+import { DEFAULT_VULGO_COLOR } from "@/lib/circulation/vulgo-palette";
 import {
   BRAZIL_NATIONAL_SVG_MAP,
   getMunicipalSvgMap,
@@ -18,6 +19,7 @@ import {
   type VectorMapDefinition,
 } from "@/lib/dominio/svg-maps";
 import { cn } from "@/lib/utils";
+import { VulgoColorPicker } from "@/components/circulation/VulgoColorPicker";
 import { CityCombobox } from "@/components/ui/CityCombobox";
 import { DominioMapSvg } from "./DominioMapSvg";
 
@@ -45,6 +47,19 @@ export function DominioClient({
     string | null
   >(null);
   const [loading, setLoading] = React.useState(false);
+
+  // Painel opcional para alteração de cor de vulgo existente via vulgo + PIN
+  const [colorPanelOpen, setColorPanelOpen] = React.useState(false);
+  const [colorVulgo, setColorVulgo] = React.useState("");
+  const [colorPin, setColorPin] = React.useState("");
+  const [selectedAccentColor, setSelectedAccentColor] = React.useState<string>(
+    DEFAULT_VULGO_COLOR
+  );
+  const [savingVulgoColor, setSavingVulgoColor] = React.useState(false);
+  const [colorFeedback, setColorFeedback] = React.useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
 
   // Lista unificada de cidades disponíveis na Camada 2:
   // mapas SVG ativos, cidades com bairros e cidades com cobertura municipal (`location_scope = 'city'`)
@@ -370,8 +385,153 @@ export function DominioClient({
             <Eye className="size-3.5" aria-hidden="true" />
             <span>Meu Mapa</span>
           </button>
+
+          {/* Alterar cor do vulgo existente via vulgo + PIN */}
+          <button
+            type="button"
+            onClick={() => {
+              setColorPanelOpen((prev) => !prev);
+              setColorFeedback(null);
+            }}
+            aria-expanded={colorPanelOpen}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 font-mono text-xs uppercase transition-colors cursor-pointer",
+              colorPanelOpen
+                ? "bg-white text-[#09090B] font-medium"
+                : "border border-white/15 bg-[#111113] text-[#F5F5F7]/80 hover:border-white/40"
+            )}
+          >
+            <Palette className="size-3.5" aria-hidden="true" />
+            <span>Cor do vulgo</span>
+          </button>
         </div>
       </header>
+
+      {/* Painel compacto para alterar cor do vulgo existente (autenticado por vulgo + PIN) */}
+      {colorPanelOpen ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setColorFeedback(null);
+            setSavingVulgoColor(true);
+            try {
+              const res = await fetch("/api/participants/color", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  vulgo: colorVulgo.trim() || undefined,
+                  pin: colorPin.trim() || undefined,
+                  accent_color: selectedAccentColor,
+                }),
+              });
+              const data = (await res.json().catch(() => ({}))) as {
+                ok?: boolean;
+                message?: string;
+                participant?: { vulgo: string; accent_color: string };
+              };
+              if (!res.ok || !data.ok) {
+                throw new Error(
+                  data.message ?? "Não foi possível atualizar a cor do vulgo."
+                );
+              }
+              setColorFeedback({
+                type: "ok",
+                text: `Cor de ${data.participant?.vulgo ?? "seu vulgo"} atualizada!`,
+              });
+              setColorPin("");
+              await loadDominioState({
+                month: overview.month,
+                scope: overview.scope,
+                state: overview.state,
+                city: overview.city,
+              });
+            } catch (err) {
+              setColorFeedback({
+                type: "error",
+                text:
+                  err instanceof Error
+                    ? err.message
+                    : "Erro ao atualizar cor do vulgo.",
+              });
+            } finally {
+              setSavingVulgoColor(false);
+            }
+          }}
+          className="rounded-xl border border-white/15 bg-[#111113] p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+                Identidade no DOMÍNIO
+              </p>
+              <h2 className="font-serif text-xl text-[#F5F5F7]">
+                Alterar cor do meu vulgo
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setColorPanelOpen(false)}
+              aria-label="Fechar seletor de cor do vulgo"
+              className="rounded border border-white/15 p-1.5 text-[#8E8E93] hover:text-white cursor-pointer"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={colorVulgo}
+              onChange={(e) => setColorVulgo(e.target.value)}
+              placeholder="Seu vulgo (deixe vazio se já estiver na sessão)"
+              aria-label="Vulgo para alterar cor"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+            />
+            <input
+              type="password"
+              value={colorPin}
+              onChange={(e) => setColorPin(e.target.value)}
+              placeholder="Seu PIN"
+              aria-label="PIN para alterar cor"
+              className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
+            />
+          </div>
+
+          <VulgoColorPicker
+            value={selectedAccentColor}
+            onChange={setSelectedAccentColor}
+            label="Escolha a nova cor da paleta curada"
+            disabled={savingVulgoColor}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {colorFeedback ? (
+              <p
+                role={colorFeedback.type === "error" ? "alert" : "status"}
+                className={cn(
+                  "font-mono text-xs",
+                  colorFeedback.type === "error"
+                    ? "text-[#fb7185]"
+                    : "text-emerald-300"
+                )}
+              >
+                {colorFeedback.text}
+              </p>
+            ) : (
+              <span className="font-mono text-[11px] text-[#8E8E93]">
+                A nova cor atualiza imediatamente os mapas SVG e o Ranking.
+              </span>
+            )}
+            <button
+              type="submit"
+              disabled={savingVulgoColor}
+              className="rounded-lg bg-white px-4 py-2 font-mono text-[11px] font-medium tracking-[0.12em] text-[#09090B] uppercase hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            >
+              {savingVulgoColor ? "Salvando..." : "Salvar cor"}
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {/* Indicadores Oficiais da v4.6 (DOMÍNIO, Influência Geral separada, EXPANSÃO e Meu Mapa) */}
       <section
@@ -580,12 +740,16 @@ export function DominioClient({
                           return entrySlug ? (
                             <Link
                               href={`/vulgo/${entrySlug}`}
-                              className="font-medium text-[#F5F5F7] underline-offset-4 hover:text-[#ff4d2e] hover:underline"
+                              style={{ color: entry.accent_color }}
+                              className="font-medium underline-offset-4 hover:underline"
                             >
                               {entry.vulgo}
                             </Link>
                           ) : (
-                            <span className="font-medium text-[#F5F5F7]">
+                            <span
+                              style={{ color: entry.accent_color }}
+                              className="font-medium"
+                            >
                               {entry.vulgo}
                             </span>
                           );
@@ -608,87 +772,168 @@ export function DominioClient({
             </section>
           )}
 
-          {/* Detalhe da região selecionada no mapa */}
+          {/* Detalhe da região selecionada no mapa (disputa completa por vulgo) */}
           {selectedRegionSummary ? (
-            <div className="rounded-xl border border-white/15 bg-[#111113] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
-                  Território selecionado
-                </p>
-                <p className="font-serif text-2xl text-[#F5F5F7]">
-                  {selectedRegionSummary.region_label}
-                </p>
-                <p className="font-mono text-xs text-[#8E8E93]">
-                  {selectedRegionSummary.leader ? (
-                    (() => {
-                      const selSlug = resolveSafeVulgoSlug(
-                        selectedRegionSummary.leader.vulgo_slug,
-                        selectedRegionSummary.leader.vulgo
-                      );
-                      return (
+            <div
+              data-testid="dominio-selected-region-detail"
+              className="rounded-xl border border-white/15 bg-[#111113] p-4 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+                      Território selecionado
+                    </p>
+                    {selectedRegionSummary.is_tied ? (
+                      <span className="border border-[#a3a3a3]/60 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase text-[#a3a3a3]">
+                        Empate no 1.º lugar
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="font-serif text-2xl text-[#F5F5F7]">
+                    {selectedRegionSummary.region_label}
+                  </p>
+                  <p className="font-mono text-xs text-[#8E8E93]">
+                    {selectedRegionSummary.total_force > 0 ? (
+                      selectedRegionSummary.is_tied ? (
                         <>
-                          Líder:{" "}
-                          {selSlug ? (
-                            <Link
-                              href={`/vulgo/${selSlug}`}
-                              className="underline underline-offset-4 hover:opacity-85"
-                              style={{
-                                color: selectedRegionSummary.leader.accent_color,
-                              }}
-                            >
-                              {selectedRegionSummary.leader.vulgo}
-                            </Link>
-                          ) : (
-                            <strong
-                              style={{
-                                color: selectedRegionSummary.leader.accent_color,
-                              }}
-                            >
-                              {selectedRegionSummary.leader.vulgo}
-                            </strong>
-                          )}{" "}
-                          · {selectedRegionSummary.leader.force} de{" "}
-                          {selectedRegionSummary.total_force} pts (
-                          {selectedRegionSummary.dominance_pct}%)
+                          Empate exato no topo · Força total na região:{" "}
+                          <strong className="text-[#F5F5F7]">
+                            {selectedRegionSummary.total_force}
+                          </strong>
                         </>
-                      );
-                    })()
-                  ) : (
-                    "Nenhuma interação territorial validada nesta região na temporada."
-                  )}
-                </p>
+                      ) : selectedRegionSummary.leader ? (
+                        (() => {
+                          const selSlug = resolveSafeVulgoSlug(
+                            selectedRegionSummary.leader.vulgo_slug,
+                            selectedRegionSummary.leader.vulgo
+                          );
+                          return (
+                            <>
+                              Líder:{" "}
+                              {selSlug ? (
+                                <Link
+                                  href={`/vulgo/${selSlug}`}
+                                  className="font-semibold underline underline-offset-4 hover:opacity-85"
+                                  style={{
+                                    color:
+                                      selectedRegionSummary.leader.accent_color,
+                                  }}
+                                >
+                                  {selectedRegionSummary.leader.vulgo}
+                                </Link>
+                              ) : (
+                                <strong
+                                  style={{
+                                    color:
+                                      selectedRegionSummary.leader.accent_color,
+                                  }}
+                                >
+                                  {selectedRegionSummary.leader.vulgo}
+                                </strong>
+                              )}{" "}
+                              · {selectedRegionSummary.leader.force} de{" "}
+                              {selectedRegionSummary.total_force} (
+                              {selectedRegionSummary.dominance_pct}%)
+                            </>
+                          );
+                        })()
+                      ) : null
+                    ) : (
+                      "Nenhuma interação territorial validada nesta região na temporada."
+                    )}
+                  </p>
+                </div>
+
+                {overview.scope === "br" ? (
+                  <div className="flex flex-wrap gap-2">
+                    {citiesCatalog
+                      .filter(
+                        (c) => c.state_code === selectedRegionSummary.region_key
+                      )
+                      .sort((a, b) => {
+                        const rank = (cov: typeof a.coverage) =>
+                          cov === "svg_map" ? 0 : cov === "neighborhoods" ? 1 : 2;
+                        return rank(a.coverage) - rank(b.coverage);
+                      })
+                      .slice(0, 8)
+                      .map((c) => (
+                        <button
+                          key={`${c.state_code}:${c.city_slug}`}
+                          type="button"
+                          onClick={() =>
+                            void loadDominioState({
+                              month: overview.month,
+                              scope: "city",
+                              state: c.state_code,
+                              city: c.city_slug,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] hover:border-white cursor-pointer"
+                        >
+                          <Layers className="size-3" aria-hidden="true" />
+                          <span>Explorar {c.city_name}</span>
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
               </div>
 
-              {overview.scope === "br" ? (
-                <div className="flex flex-wrap gap-2">
-                  {citiesCatalog
-                    .filter(
-                      (c) => c.state_code === selectedRegionSummary.region_key
-                    )
-                    .sort((a, b) => {
-                      const rank = (cov: typeof a.coverage) =>
-                        cov === "svg_map" ? 0 : cov === "neighborhoods" ? 1 : 2;
-                      return rank(a.coverage) - rank(b.coverage);
-                    })
-                    .slice(0, 8)
-                    .map((c) => (
-                      <button
-                        key={`${c.state_code}:${c.city_slug}`}
-                        type="button"
-                        onClick={() =>
-                          void loadDominioState({
-                            month: overview.month,
-                            scope: "city",
-                            state: c.state_code,
-                            city: c.city_slug,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] hover:border-white cursor-pointer"
-                      >
-                        <Layers className="size-3" aria-hidden="true" />
-                        <span>Explorar {c.city_name}</span>
-                      </button>
-                    ))}
+              {/* Lista ordenada de todos os vulgos presentes na região */}
+              {selectedRegionSummary.participants &&
+              selectedRegionSummary.participants.length > 0 ? (
+                <div className="border-t border-white/[0.08] pt-3 space-y-2">
+                  <p className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
+                    Disputa por espaço nesta região (Força acumulada:{" "}
+                    {selectedRegionSummary.total_force})
+                  </p>
+                  <ol className="divide-y divide-white/[0.06]">
+                    {selectedRegionSummary.participants.map((part, idx) => {
+                      const partSlug = resolveSafeVulgoSlug(
+                        part.vulgo_slug,
+                        part.vulgo
+                      );
+                      return (
+                        <li
+                          key={part.participant_id}
+                          className="flex items-center justify-between gap-3 py-2 text-xs"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="w-5 shrink-0 font-mono text-[10px] text-[#8E8E93]">
+                              #{idx + 1}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="size-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: part.accent_color }}
+                            />
+                            {partSlug ? (
+                              <Link
+                                href={`/vulgo/${partSlug}`}
+                                style={{ color: part.accent_color }}
+                                className="truncate font-medium underline-offset-4 hover:underline"
+                              >
+                                {part.vulgo}
+                              </Link>
+                            ) : (
+                              <span
+                                style={{ color: part.accent_color }}
+                                className="truncate font-medium"
+                              >
+                                {part.vulgo}
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 font-mono text-[11px] text-[#8E8E93] tabular-nums">
+                            <strong className="text-[#F5F5F7]">
+                              {part.force}
+                            </strong>{" "}
+                            · {part.pct}%
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
               ) : null}
             </div>
@@ -799,12 +1044,16 @@ export function DominioClient({
                           return entrySlug ? (
                             <Link
                               href={`/vulgo/${entrySlug}`}
-                              className="block truncate font-medium text-sm text-[#F5F5F7] underline-offset-4 hover:text-[#ff4d2e] hover:underline"
+                              style={{ color: entry.accent_color }}
+                              className="block truncate font-medium text-sm underline-offset-4 hover:underline"
                             >
                               {entry.vulgo}
                             </Link>
                           ) : (
-                            <span className="block truncate font-medium text-sm text-[#F5F5F7]">
+                            <span
+                              style={{ color: entry.accent_color }}
+                              className="block truncate font-medium text-sm"
+                            >
                               {entry.vulgo}
                             </span>
                           );

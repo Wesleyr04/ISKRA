@@ -1,4 +1,5 @@
 import { BRAZIL_IBGE_UF_REGIONS } from "./brazil-ibge-uf-paths";
+import { computeDominioFillOpacity } from "@/lib/circulation/vulgo-palette";
 
 export interface SvgRegionPath {
   readonly id: string;
@@ -167,6 +168,8 @@ export function buildShareableDominioCardSvg(params: {
     region_key: string;
     svg_region_id: string | null;
     leader: { vulgo: string; accent_color: string } | null;
+    dominance_pct?: number;
+    is_tied?: boolean;
     intensity_level: "inactive" | "contested" | "leading" | "consolidated";
   }[];
   month: string;
@@ -182,10 +185,13 @@ export function buildShareableDominioCardSvg(params: {
     byId.set(r.region_key, r);
   }
 
-  const opacityOf = (lvl: "inactive" | "contested" | "leading" | "consolidated") => {
-    if (lvl === "consolidated") return 0.88;
-    if (lvl === "leading") return 0.62;
-    if (lvl === "contested") return 0.36;
+  const resolveOpacity = (region: (typeof regions)[number]): number => {
+    if (typeof region.dominance_pct === "number" && region.dominance_pct > 0) {
+      return computeDominioFillOpacity(region.dominance_pct);
+    }
+    if (region.intensity_level === "consolidated") return 0.85;
+    if (region.intensity_level === "leading") return 0.55;
+    if (region.intensity_level === "contested") return 0.3;
     return 1;
   };
 
@@ -197,6 +203,7 @@ export function buildShareableDominioCardSvg(params: {
       let fill = "#16161B";
       let fillOpacity = 1;
       let stroke = "rgba(255,255,255,0.16)";
+      let strokeOpacity = 1;
 
       if (mode === "fog_of_war") {
         if (isUnlocked) {
@@ -207,13 +214,19 @@ export function buildShareableDominioCardSvg(params: {
           fill = "#121216";
           stroke = "rgba(255,255,255,0.08)";
         }
+      } else if (summary?.is_tied) {
+        fill = "#16161B";
+        fillOpacity = 1;
+        stroke = "#a3a3a3";
+        strokeOpacity = 0.9;
       } else if (summary?.leader) {
         fill = summary.leader.accent_color;
-        fillOpacity = opacityOf(summary.intensity_level);
-        stroke = "rgba(255,255,255,0.28)";
+        fillOpacity = resolveOpacity(summary);
+        stroke = summary.leader.accent_color;
+        strokeOpacity = 0.9;
       }
 
-      return `<path d="${escapeXml(p.d)}" fill="${escapeXml(fill)}" fill-opacity="${fillOpacity}" stroke="${stroke}" stroke-width="1.1" />`;
+      return `<path d="${escapeXml(p.d)}" fill="${escapeXml(fill)}" fill-opacity="${fillOpacity}" stroke="${escapeXml(stroke)}" stroke-opacity="${strokeOpacity}" stroke-width="1.15" />`;
     })
     .join("\n      ");
 

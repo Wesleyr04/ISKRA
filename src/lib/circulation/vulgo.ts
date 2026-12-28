@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { deriveCuratedVulgoColor } from "@/lib/circulation/vulgo-palette";
 import {
   isLocalHostname,
   isProductionRuntime,
@@ -7,19 +8,6 @@ import {
 
 const BASE62_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-const ACCENT_PALETTE = [
-  "#D0BD65",
-  "#E07A5F",
-  "#38BDF8",
-  "#4ADE80",
-  "#C084FC",
-  "#FB7185",
-  "#FBBF24",
-  "#2DD4BF",
-  "#818CF8",
-  "#F97316",
-] as const;
 
 export interface NormalizedVulgo {
   readonly displayVulgo: string;
@@ -62,17 +50,11 @@ export function normalizeCanonicalSlug(raw: string): string {
 }
 
 /**
- * Deriva deterministicamente uma cor hexadecimal legível em tema dark a partir de `vulgo_slug`
- * caso o participante não tenha informado `accent_color`.
+ * Deriva deterministicamente uma cor hexadecimal da paleta curada (`VULGO_COLOR_PALETTE`)
+ * a partir de `vulgo_slug` caso o participante não tenha informado `accent_color`.
  */
 export function deriveParticipantAccentColor(vulgoSlug: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < vulgoSlug.length; i++) {
-    hash ^= vulgoSlug.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const idx = (hash >>> 0) % ACCENT_PALETTE.length;
-  return ACCENT_PALETTE[idx];
+  return deriveCuratedVulgoColor(vulgoSlug);
 }
 
 /**

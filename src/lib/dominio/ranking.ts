@@ -5,9 +5,11 @@ import type {
   DominioInfluenceSummary,
   DominioOverviewResponse,
   DominioRankingEntry,
+  DominioRegionParticipantEntry,
   DominioRegionSummary,
   QrScanRecord,
 } from "@/domain/types/dominio";
+import { resolveSafeVulgoColor } from "@/lib/circulation/vulgo-palette";
 import { deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 
 export const BRAZIL_STATES: readonly { readonly code: string; readonly name: string }[] = [
@@ -274,7 +276,10 @@ export function computeDominioOverview(params: {
         participant_id: acc.participantId,
         vulgo: p?.vulgo ?? "Participante",
         vulgo_slug: vulgoSlug,
-        accent_color: p?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
+        accent_color: resolveSafeVulgoColor(
+          p?.accent_color,
+          vulgoSlug
+        ),
         territorial_force: acc.force,
         distinct_artworks: acc.artworks.size,
         last_valid_scan_at: acc.lastValidScanAt,
@@ -428,6 +433,8 @@ function buildRegionSummary(params: {
       total_force: 0,
       leader: null,
       dominance_pct: 0,
+      is_tied: false,
+      participants: [],
       intensity_level: "inactive",
     };
   }
@@ -461,11 +468,28 @@ function buildRegionSummary(params: {
     }))
     .sort(compareRankingEntries);
 
-  const top = ordered[0];
-  const p = participantMap.get(top.participant_id);
-  const vulgoSlug = p?.vulgo_slug ?? top.participant_id.slice(0, 8);
-  const dominancePct =
-    Math.round((top.territorial_force / totalForce) * 1000) / 10;
+  const regionParticipants: DominioRegionParticipantEntry[] = ordered.map(
+    (entry) => {
+      const part = participantMap.get(entry.participant_id);
+      const slug = part?.vulgo_slug ?? entry.participant_id.slice(0, 8);
+      return {
+        participant_id: entry.participant_id,
+        vulgo: part?.vulgo ?? "Participante",
+        vulgo_slug: slug,
+        accent_color: resolveSafeVulgoColor(
+          part?.accent_color ?? deriveParticipantAccentColor(slug),
+          slug
+        ),
+        force: entry.territorial_force,
+        pct: Math.round((entry.territorial_force / totalForce) * 1000) / 10,
+      };
+    }
+  );
+
+  const top = regionParticipants[0];
+  const isTied =
+    regionParticipants.length >= 2 &&
+    regionParticipants[0].force === regionParticipants[1].force;
 
   return {
     region_key: regionKey,
@@ -474,12 +498,14 @@ function buildRegionSummary(params: {
     total_force: totalForce,
     leader: {
       participant_id: top.participant_id,
-      vulgo: p?.vulgo ?? "Participante",
-      vulgo_slug: vulgoSlug,
-      accent_color: p?.accent_color ?? deriveParticipantAccentColor(vulgoSlug),
-      force: top.territorial_force,
+      vulgo: top.vulgo,
+      vulgo_slug: top.vulgo_slug,
+      accent_color: top.accent_color,
+      force: top.force,
     },
-    dominance_pct: dominancePct,
-    intensity_level: resolveIntensityLevel(totalForce, dominancePct),
+    dominance_pct: top.pct,
+    is_tied: isTied,
+    participants: regionParticipants,
+    intensity_level: resolveIntensityLevel(totalForce, top.pct),
   };
 }

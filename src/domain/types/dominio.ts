@@ -69,6 +69,15 @@ export interface DominioRankingEntry {
   readonly capillarity: number;
 }
 
+export interface DominioRegionParticipantEntry {
+  readonly participant_id: string;
+  readonly vulgo: string;
+  readonly vulgo_slug: string;
+  readonly accent_color: string;
+  readonly force: number;
+  readonly pct: number;
+}
+
 export interface DominioRegionSummary {
   readonly region_key: string;
   readonly region_label: string;
@@ -82,6 +91,10 @@ export interface DominioRegionSummary {
     readonly force: number;
   } | null;
   readonly dominance_pct: number;
+  /** `true` quando há empate exato na pontuação do 1.º lugar na região (mapa fica neutro com borda `#a3a3a3`). */
+  readonly is_tied?: boolean;
+  /** Lista ordenada de todos os vulgos com presença/pontos válidos na região. */
+  readonly participants?: readonly DominioRegionParticipantEntry[];
   readonly intensity_level: "inactive" | "contested" | "leading" | "consolidated";
 }
 

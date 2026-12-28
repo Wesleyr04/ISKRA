@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAllowedVulgoColor } from "@/lib/circulation/vulgo-palette";
 
 export const DEFAULT_MAX_ARTWORKS_PER_PARTICIPANT_PER_DAY = 5 as const;
 export const DAILY_ARTWORK_LIMIT_REACHED_CODE =
@@ -81,9 +82,29 @@ export const pinInputSchema = z
 export const accentColorInputSchema = z
   .string()
   .trim()
-  .regex(/^#[0-9A-Fa-f]{6}$/, "Cor de destaque deve estar em formato hexadecimal (#RRGGBB).")
   .optional()
-  .or(z.literal(""));
+  .or(z.literal(""))
+  .transform((val) => {
+    const t = (val ?? "").trim().toLowerCase();
+    return t.length > 0 ? t : "";
+  })
+  .refine(
+    (val) => val === "" || isAllowedVulgoColor(val),
+    "Escolha uma cor válida da paleta curada do ISKRA."
+  );
+
+export const updateParticipantColorSchema = z.object({
+  accent_color: z
+    .string()
+    .trim()
+    .transform((v) => v.toLowerCase())
+    .refine(
+      (v) => isAllowedVulgoColor(v),
+      "Escolha uma cor válida da paleta curada do ISKRA."
+    ),
+  vulgo: vulgoInputSchema.optional(),
+  pin: pinInputSchema.optional(),
+});
 
 export const uploadAuthorizeFileSchema = z.discriminatedUnion("slot", [
   z.object({

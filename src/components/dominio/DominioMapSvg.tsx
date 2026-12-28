@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Download } from "lucide-react";
 import type { DominioRegionSummary } from "@/domain/types/dominio";
+import { computeDominioFillOpacity } from "@/lib/circulation/vulgo-palette";
 import {
   buildShareableDominioCardSvg,
   type VectorMapDefinition,
@@ -22,24 +23,18 @@ export interface DominioMapSvgProps {
   detailedStateCodes?: ReadonlySet<string>;
 }
 
-function getDominioFillOpacity(
-  intensity: DominioRegionSummary["intensity_level"]
-): number {
-  switch (intensity) {
-    case "consolidated":
-      return 0.88;
-    case "leading":
-      return 0.62;
-    case "contested":
-      return 0.36;
-    default:
-      return 1;
-  }
+interface HoveredRegionInfo {
+  readonly label: string;
+  readonly summary: DominioRegionSummary | null;
+  readonly hasDetailedCoverage: boolean;
 }
 
 /**
  * Componente puramente SVG para visualização de dados territoriais em 2 camadas (Seção 6.11).
- * Zero APIs pagas, zero bibliotecas pesadas de mapa, zero Canvas 2D.
+ * - Território sem pontuação: escuro neutro com borda sutil;
+ * - Território com líder definido: `fill = accent_color`, `fillOpacity` proporcional
+ *   entre `0.20` e `0.85`, e `stroke = accent_color` com `strokeOpacity = 0.9`;
+ * - Empate exato no 1.º lugar: preenchimento neutro escuro com borda `#a3a3a3` (sem listras/mistura).
  */
 export function DominioMapSvg({
   mapDef,
@@ -53,7 +48,7 @@ export function DominioMapSvg({
   territorialTotal = 0,
   detailedStateCodes,
 }: DominioMapSvgProps) {
-  const [hoveredLabel, setHoveredLabel] = React.useState<string | null>(null);
+  const [hovered, setHovered] = React.useState<HoveredRegionInfo | null>(null);
   const isDenseMap = mapDef.regions.length > 18;
 
   const regionBySvgId = React.useMemo(() => {
@@ -96,11 +91,6 @@ export function DominioMapSvg({
           <span className="block truncate font-mono text-[11px] tracking-[0.14em] text-[#8E8E93] uppercase">
             {mapDef.title}
           </span>
-          {hoveredLabel ? (
-            <span className="font-mono text-[11px] text-[#F5F5F7]">
-              {hoveredLabel}
-            </span>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
@@ -119,6 +109,67 @@ export function DominioMapSvg({
         </div>
       </div>
 
+      {/* Tooltip / Faixa de inspeção instantânea no hover */}
+      {hovered ? (
+        <div
+          role="status"
+          data-testid="dominio-map-hover-tooltip"
+          className="mb-3 border border-[#222222] bg-[#111111] px-3.5 py-2.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-serif text-base text-[#f4f1ea]">
+              {hovered.label}
+            </span>
+            {hovered.summary && hovered.summary.total_force > 0 ? (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8E8E93]">
+                {hovered.summary.is_tied ? (
+                  <span className="text-[#a3a3a3]">Empate no 1.º lugar · </span>
+                ) : null}
+                Força total: <strong className="text-[#f4f1ea]">{hovered.summary.total_force}</strong>
+              </span>
+            ) : hovered.hasDetailedCoverage ? (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#D0BD65]">
+                Cobertura detalhada ativa
+              </span>
+            ) : (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8E8E93]">
+                Sem força territorial no mês
+              </span>
+            )}
+          </div>
+
+          {hovered.summary?.participants &&
+          hovered.summary.participants.length > 0 ? (
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-white/[0.06] pt-2 font-mono text-[11px]">
+              {hovered.summary.participants.slice(0, 5).map((part) => (
+                <li
+                  key={part.participant_id}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: part.accent_color }}
+                  />
+                  <span style={{ color: part.accent_color }}>{part.vulgo}</span>
+                  <span className="text-[#8E8E93] tabular-nums">
+                    {part.force} ({part.pct}%)
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : hovered.summary?.leader ? (
+            <p className="mt-1.5 font-mono text-[11px] text-[#8E8E93]">
+              Líder:{" "}
+              <strong style={{ color: hovered.summary.leader.accent_color }}>
+                {hovered.summary.leader.vulgo}
+              </strong>{" "}
+              · {hovered.summary.leader.force} ({hovered.summary.dominance_pct}%)
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <svg
         viewBox={mapDef.viewBox}
         preserveAspectRatio="xMidYMid meet"
@@ -127,14 +178,14 @@ export function DominioMapSvg({
         className="mx-auto h-auto max-h-[500px] w-full select-none"
       >
         {mapDef.regions.map((pathDef) => {
-          const summary = regionBySvgId.get(pathDef.id);
+          const summary = regionBySvgId.get(pathDef.id) ?? null;
           const isSelected =
             selectedRegionId === pathDef.id ||
-            (summary !== undefined && selectedRegionId === summary.region_key);
+            (summary !== null && selectedRegionId === summary.region_key);
 
           const isUnlocked =
             unlockedIds.has(pathDef.id) ||
-            (summary !== undefined && unlockedIds.has(summary.region_key));
+            (summary !== null && unlockedIds.has(summary.region_key));
 
           const hasDetailedCoverage = Boolean(
             detailedStateCodes?.has(pathDef.id)
@@ -143,6 +194,7 @@ export function DominioMapSvg({
           let fill = "#1A1A22";
           let fillOpacity = 1;
           let stroke = "rgba(255,255,255,0.28)";
+          let strokeOpacity = 1;
 
           if (mode === "fog_of_war") {
             if (isUnlocked) {
@@ -156,10 +208,17 @@ export function DominioMapSvg({
                 ? "rgba(208,189,101,0.45)"
                 : "rgba(255,255,255,0.18)";
             }
+          } else if (summary?.is_tied) {
+            // Empate exato no 1.º lugar: preenchimento neutro escuro + borda #a3a3a3 (sem listras/mistura)
+            fill = "#1A1A22";
+            fillOpacity = 1;
+            stroke = "#a3a3a3";
+            strokeOpacity = 0.9;
           } else if (summary?.leader) {
             fill = summary.leader.accent_color;
-            fillOpacity = getDominioFillOpacity(summary.intensity_level);
-            stroke = "rgba(255,255,255,0.42)";
+            fillOpacity = computeDominioFillOpacity(summary.dominance_pct);
+            stroke = summary.leader.accent_color;
+            strokeOpacity = 0.9;
           } else if (hasDetailedCoverage) {
             fill = "#22201A";
             stroke = "rgba(208,189,101,0.65)";
@@ -167,6 +226,7 @@ export function DominioMapSvg({
 
           if (isSelected) {
             stroke = "#FFFFFF";
+            strokeOpacity = 1;
           }
 
           const isNationalBrMap = mapDef.key === "br";
@@ -182,22 +242,22 @@ export function DominioMapSvg({
               role="button"
               tabIndex={0}
               aria-label={`${pathDef.label}${
-                summary?.leader
-                  ? ` — líder ${summary.leader.vulgo} (${summary.dominance_pct}%)`
-                  : hasDetailedCoverage
-                    ? " — cobertura detalhada ativa"
-                    : " — sem atividade no mês"
+                summary?.is_tied
+                  ? ` — empate no 1º lugar (${summary.total_force} pts)`
+                  : summary?.leader
+                    ? ` — líder ${summary.leader.vulgo} (${summary.dominance_pct}%)`
+                    : hasDetailedCoverage
+                      ? " — cobertura detalhada ativa"
+                      : " — sem atividade no mês"
               }`}
               onMouseEnter={() =>
-                setHoveredLabel(
-                  summary?.leader
-                    ? `${pathDef.label} · ${summary.leader.vulgo} (${summary.dominance_pct}%)`
-                    : hasDetailedCoverage
-                      ? `${pathDef.label} · cobertura detalhada ativa (clique para explorar)`
-                      : pathDef.label
-                )
+                setHovered({
+                  label: pathDef.label,
+                  summary,
+                  hasDetailedCoverage,
+                })
               }
-              onMouseLeave={() => setHoveredLabel(null)}
+              onMouseLeave={() => setHovered(null)}
               onClick={() => onSelectRegion(summary?.region_key ?? pathDef.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -208,18 +268,25 @@ export function DominioMapSvg({
               className="cursor-pointer outline-none"
             >
               <path
+                data-region-id={pathDef.id}
+                data-tied={summary?.is_tied ? "true" : "false"}
                 d={pathDef.d}
                 fill={fill}
                 fillOpacity={fillOpacity}
                 stroke={stroke}
+                strokeOpacity={strokeOpacity}
                 strokeWidth={
                   isSelected
                     ? 2.2
-                    : hasDetailedCoverage
-                      ? 1.5
-                      : isDenseMap
-                        ? 0.85
-                        : 1.2
+                    : summary?.is_tied
+                      ? 1.7
+                      : summary?.leader
+                        ? 1.5
+                        : hasDetailedCoverage
+                          ? 1.5
+                          : isDenseMap
+                            ? 0.85
+                            : 1.2
                 }
                 className="transition-all duration-200 hover:brightness-125"
               />
