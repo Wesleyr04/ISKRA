@@ -59,11 +59,10 @@ interface OrbitTileCard {
 type OrbitSlot = OrbitRouteCard | OrbitTileCard;
 
 const HERO_COPY = {
-  kicker: "Arquivo vivo · Edição atual",
-  titleLine1: "Arte que circula",
-  titleLine2: "na rua e na tela.",
-  subtitle:
-    "Obras físicas, digitais e registros em vídeo conectados por vulgo, PIN e QR Codes.",
+  kicker: "CRIE. CIRCULE. INTERAJA.",
+  titleLine1: "Só o movimento",
+  titleLine2: "liberta a estátua.",
+  subtitle: "Publique sua arte. Descubra outras. Faça parte do movimento.",
 } as const;
 
 const ROUTE_CARDS: readonly OrbitRouteCard[] = [
@@ -706,21 +705,21 @@ export function OrbitHero({
         }
       `}</style>
 
-      {/* Introdução editorial contida para manter a órbita protagonista na primeira dobra */}
-      <div className="relative z-20 mx-auto flex max-w-2xl flex-col items-start px-5 text-left md:items-center md:px-8 md:text-center">
+      {/* Abertura editorial centralizada mantendo a órbita protagonista na primeira dobra */}
+      <div className="relative z-20 mx-auto flex max-w-2xl flex-col items-center px-5 text-center md:px-8">
         <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-[#ff4d2e] md:text-[11px]">
           {HERO_COPY.kicker}
         </p>
 
         <h1
           style={newsreaderStyle}
-          className="text-[34px] font-normal leading-[1.05] tracking-[-0.025em] text-[#f4f1ea] sm:text-[46px] md:text-[62px]"
+          className="text-[32px] font-normal leading-[1.06] tracking-[-0.025em] text-[#f4f1ea] sm:text-[46px] md:text-[62px]"
         >
           <span className="block">{HERO_COPY.titleLine1}</span>
           <span className="block italic text-white">{HERO_COPY.titleLine2}</span>
         </h1>
 
-        <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#f4f1ea]/60 md:text-[15px]">
+        <p className="mt-3 max-w-lg text-xs leading-relaxed text-[#f4f1ea]/85 sm:text-sm md:text-[15px]">
           {HERO_COPY.subtitle}
         </p>
       </div>

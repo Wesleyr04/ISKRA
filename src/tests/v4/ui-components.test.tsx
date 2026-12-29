@@ -129,11 +129,14 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(screen.queryByText("#2")).not.toBeInTheDocument();
     expect(screen.queryByText("#3")).not.toBeInTheDocument();
 
-    // Intro contida mantida no topo da seção protagonista
-    expect(screen.getByText("Arte que circula")).toBeInTheDocument();
-    expect(screen.getByText("na rua e na tela.")).toBeInTheDocument();
+    // Nova abertura editorial centralizada no topo da seção protagonista
+    expect(screen.getByText("CRIE. CIRCULE. INTERAJA.")).toBeInTheDocument();
+    expect(screen.getByText("Só o movimento")).toBeInTheDocument();
+    expect(screen.getByText("liberta a estátua.")).toBeInTheDocument();
     expect(
-      screen.getByText(/conectados por vulgo, PIN e QR Codes/i)
+      screen.getByText(
+        "Publique sua arte. Descubra outras. Faça parte do movimento."
+      )
     ).toBeInTheDocument();
 
     // Apenas as 3 rotas reais no anel (com rótulo corrigido "Prints disponíveis")
