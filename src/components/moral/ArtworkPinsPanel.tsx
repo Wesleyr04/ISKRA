@@ -508,7 +508,7 @@ export function ArtworkPinsPanel({
               maxLength={MAX_SALVE_LENGTH}
               value={salve}
               onChange={(e) => setSalve(e.target.value)}
-              placeholder="Deixe um salve curto para esta obra..."
+              placeholder="Deixe um rastro ou um recado pro próximo que passar por aqui..."
               className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none"
             />
           </label>

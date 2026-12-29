@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Compass, Eye, Globe2, Hexagon, Layers, List, MapPin, Palette, Trophy, X } from "lucide-react";
+import { ChevronDown, Compass, Eye, Globe2, Hexagon, Layers, List, MapPin, Palette, Trophy, X } from "lucide-react";
 import type { Neighborhood } from "@/domain/types/circulation";
 import type {
   DominioOverviewResponse,
@@ -988,6 +988,52 @@ export function DominioClient({
               ) : null}
             </div>
           ) : null}
+
+          {/* Bloco discreto "Na rua" — sugestões abertas de uso abaixo do mapa */}
+          <details
+            data-testid="dominio-na-rua-block"
+            className="group rounded-xl border border-white/[0.08] bg-[#111113]"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 select-none [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff4d2e] uppercase">
+                  NA RUA
+                </p>
+                <p className="text-xs text-[#F5F5F7]/85">
+                  O mapa só registra. O que você faz com ele é por sua conta.
+                </p>
+              </div>
+              <ChevronDown
+                className="size-4 shrink-0 text-[#8E8E93] transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <ul className="space-y-2.5 border-t border-white/[0.06] px-4 py-3.5 text-xs leading-relaxed text-[#8E8E93]">
+              <li>
+                <strong className="text-[#F5F5F7]">Sozinho:</strong> Escolha
+                uma zona já acesa e vire para a sua cor — ou tente pintar o
+                máximo de bairros que conseguir.
+              </li>
+              <li>
+                <strong className="text-[#F5F5F7]">X1:</strong> Combine um
+                prazo com outro vulgo para ver quem fecha com uma zona neutra
+                acesa.
+              </li>
+              <li>
+                <strong className="text-[#F5F5F7]">Em grupo:</strong> Dá para
+                dividir um único vulgo coletivo ou usar cada um o seu com uma
+                sigla em comum (ex:{" "}
+                <code className="font-mono text-[#F5F5F7]/90">SombraZN</code>,{" "}
+                <code className="font-mono text-[#F5F5F7]/90">VorazZN</code>).
+              </li>
+              <li>
+                <strong className="text-[#F5F5F7]">Mesmo ponto:</strong> Junte
+                uma galera num bairro ou praça no fim de semana para ver quem
+                segura o território até domingo.
+              </li>
+            </ul>
+          </details>
         </div>
 
         {/* Ranking Mensal Determinístico + Estado Zerado Útil */}

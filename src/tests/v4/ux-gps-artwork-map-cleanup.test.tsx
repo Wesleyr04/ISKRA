@@ -144,6 +144,11 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
     fireEvent.click(pinBtn);
     expect(screen.getByTestId("pin-composer-form")).toBeInTheDocument();
     expect(
+      screen.getByPlaceholderText(
+        "Deixe um rastro ou um recado pro próximo que passar por aqui..."
+      )
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(
         "Sua localização exata nunca é salva — apenas a região aproximada (~750 m)."
       )
@@ -214,6 +219,17 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
     expect(
       screen.getByRole("combobox", { name: /Buscar cidade em São Paulo/i })
     ).toBeInTheDocument();
+
+    // Bloco discreto "NA RUA" abaixo do mapa com sugestões abertas (sem "regras" nem "modos de disputa")
+    const naRuaBlock = screen.getByTestId("dominio-na-rua-block");
+    expect(naRuaBlock).toHaveTextContent("NA RUA");
+    expect(naRuaBlock).toHaveTextContent(
+      "O mapa só registra. O que você faz com ele é por sua conta."
+    );
+    expect(naRuaBlock).toHaveTextContent("Sozinho:");
+    expect(naRuaBlock).toHaveTextContent("X1:");
+    expect(naRuaBlock).toHaveTextContent("Em grupo:");
+    expect(naRuaBlock).toHaveTextContent("Mesmo ponto:");
 
     // Perfil /vulgo/[vulgo_slug] unifica Artista/Vulgo sem "ARTISTA · VULGO" nem @slug duplicado
     const vulgoPageCode = fs.readFileSync(
