@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SiteFooter, SiteHeader } from "@/components/layout";
 
@@ -74,45 +74,44 @@ describe("ISKRA navigation and layout shell", () => {
     ).toHaveAttribute("href", "/enviar");
   });
 
-  it("renders footer secondary routes, contact section and validates newsletter input", () => {
+  it("renders minimalist footer with active routes, Converse conosco link, © 2026 ISKRA and no newsletter or legacy links", () => {
     render(<SiteFooter />);
 
-    expect(screen.getByRole("link", { name: "Prints" })).toHaveAttribute(
-      "href",
-      "/prints"
-    );
-    expect(screen.getByRole("link", { name: "Explorar" })).toHaveAttribute(
-      "href",
-      "/explorar"
-    );
-    expect(screen.getByRole("link", { name: "Galeria" })).toHaveAttribute(
-      "href",
-      "/galeria"
-    );
-    expect(screen.getByRole("link", { name: "Sobre" })).toHaveAttribute(
-      "href",
-      "/sobre"
-    );
-
     expect(
-      screen.getByRole("link", { name: "atelie@iskra.art.br" })
+      screen.getByText("Um espaço para aquilo que desperta.")
     ).toBeInTheDocument();
 
-    const submit = screen.getByRole("button", {
-      name: "Inscrever-se na carta editorial",
+    const footerNav = screen.getByRole("navigation", {
+      name: "Navegação do rodapé",
     });
-    fireEvent.click(submit);
+    expect(within(footerNav).getByRole("link", { name: "Início" })).toHaveAttribute("href", "/");
+    expect(within(footerNav).getByRole("link", { name: "Registros" })).toHaveAttribute("href", "/feed");
+    expect(within(footerNav).getByRole("link", { name: "Obras" })).toHaveAttribute("href", "/obras");
+    expect(within(footerNav).getByRole("link", { name: "Domínio" })).toHaveAttribute("href", "/dominio");
+    expect(within(footerNav).getByRole("link", { name: "Coleção" })).toHaveAttribute("href", "/colecao");
+    expect(within(footerNav).getByRole("link", { name: "Publicar" })).toHaveAttribute("href", "/enviar");
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Informe um endereço de e-mail válido."
-    );
+    // Links redundantes / inexistentes removidos
+    expect(screen.queryByRole("link", { name: "Prints" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Explorar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Galeria" })).not.toBeInTheDocument();
 
-    const emailInput = screen.getByLabelText("Seu e-mail");
-    fireEvent.change(emailInput, { target: { value: "leitor@iskra.art.br" } });
-    fireEvent.click(submit);
+    // Newsletter e textos burocráticos removidos
+    expect(screen.queryByText(/Newsletter/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Inscrever-se/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Acervo inicial em demonstração/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Galeria contemporânea independente/i)
+    ).not.toBeInTheDocument();
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Formato validado."
-    );
+    // Contato direto discreto e rodapé limpo
+    expect(
+      screen.getByRole("link", { name: /Converse conosco/i })
+    ).toHaveAttribute("href", "mailto:atelie@iskra.art.br");
+    expect(screen.getByText("© 2026 ISKRA")).toBeInTheDocument();
   });
 });

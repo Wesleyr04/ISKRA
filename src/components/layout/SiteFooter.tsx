@@ -1,41 +1,36 @@
-"use client";
-
 import * as React from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { IskraLogo } from "@/components/brand";
-import { Button, Input } from "@/components/ui";
-import {
-  ISKRA_BRAND_RATIONALE,
-  ISKRA_NAV_ITEMS,
-  ISKRA_SECONDARY_NAV_ITEMS,
-} from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
 export interface SiteFooterProps {
   className?: string;
 }
 
+const FOOTER_NAV_ITEMS = [
+  { label: "Início", href: "/" },
+  { label: "Registros", href: "/feed" },
+  { label: "Obras", href: "/obras" },
+  { label: "Domínio", href: "/dominio" },
+  { label: "Coleção", href: "/colecao" },
+  { label: "Publicar", href: "/enviar" },
+] as const;
+
+const DEFAULT_CONTACT_HREF = "mailto:atelie@iskra.art.br";
+
+function resolveSafeContactHref(): string {
+  const raw = process.env.NEXT_PUBLIC_CONTACT_URL?.trim();
+  if (!raw) return DEFAULT_CONTACT_HREF;
+  if (raw.startsWith("mailto:") || raw.startsWith("https://")) {
+    return raw;
+  }
+  return DEFAULT_CONTACT_HREF;
+}
+
 export function SiteFooter({ className }: SiteFooterProps) {
-  const [email, setEmail] = React.useState("");
-  const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-
-  const handleNewsletterSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const normalized = email.trim();
-
-    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-      setErrorMessage("Informe um endereço de e-mail válido.");
-      setStatusMessage(null);
-      return;
-    }
-
-    setErrorMessage(null);
-    setStatusMessage(
-      "Formato validado. A assinatura persistente da newsletter será conectada ao banco na Etapa 6."
-    );
-    setEmail("");
-  };
+  const contactHref = resolveSafeContactHref();
+  const isExternal = contactHref.startsWith("https://");
 
   return (
     <footer
@@ -44,111 +39,50 @@ export function SiteFooter({ className }: SiteFooterProps) {
         className
       )}
     >
-      <div className="mx-auto w-full max-w-6xl px-5 py-14 md:px-8 lg:py-16">
-        <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5">
+      <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8 md:py-12">
+        <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
+          {/* Esquerda: Logo + ISKRA + frase curta */}
+          <div className="space-y-3">
             <IskraLogo variant="horizontal" tone="dark" size="md" />
-            <p className="mt-5 max-w-md font-serif text-2xl leading-snug text-[#F5F5F7]">
-              {ISKRA_BRAND_RATIONALE.tagline}
-            </p>
-            <p className="mt-3 max-w-md font-sans text-sm leading-relaxed text-[#8E8E93]">
-              Galeria contemporânea independente — obras em arquivo fechado,
-              áudio, vídeo, fotografia e caderno de texto.
+            <p className="max-w-xs font-serif text-lg leading-snug text-[#f4f1ea]/85">
+              Um espaço para aquilo que desperta.
             </p>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 lg:col-span-3">
-            <div>
-              <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
-                Navegação
-              </h2>
-              <ul className="mt-4 space-y-2.5">
-                {[...ISKRA_NAV_ITEMS, ...ISKRA_SECONDARY_NAV_ITEMS].map(
-                  (item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="font-sans text-sm text-[#f4f1ea]/75 transition-colors hover:text-[#ff4d2e]"
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  )
-                )}
+          {/* Direita: Links reais de navegação + opção discreta "Converse conosco" */}
+          <div className="flex flex-col gap-5 md:items-end">
+            <nav aria-label="Navegação do rodapé">
+              <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {FOOTER_NAV_ITEMS.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea]/65 transition-colors hover:text-[#ff4d2e]"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
-            </div>
+            </nav>
 
-            <div>
-              <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
-                Contato
-              </h2>
-              <ul className="mt-4 space-y-2.5 font-sans text-sm text-[#F5F5F7]/75">
-                <li>
-                  <a
-                    href="mailto:atelie@iskra.art.br"
-                    className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white"
-                  >
-                    atelie@iskra.art.br
-                  </a>
-                </li>
-                <li className="text-[#8E8E93]">São Paulo · Brasil</li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="lg:col-span-4">
-            <h2 className="font-mono text-[11px] tracking-[0.16em] text-[#8E8E93] uppercase">
-              Newsletter
-            </h2>
-            <p className="mt-4 font-sans text-sm leading-relaxed text-[#8E8E93]">
-              Cartas esporádicas com novas pastas de obras, gravações de estúdio
-              e notas.
-            </p>
-
-            <form
-              onSubmit={handleNewsletterSubmit}
-              noValidate
-              className="mt-5 space-y-3"
-              aria-label="Inscrição na newsletter ISKRA"
+            <a
+              href={contactHref}
+              target={isExternal ? "_blank" : undefined}
+              rel={isExternal ? "noopener noreferrer" : undefined}
+              className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#ff4d2e] hover:decoration-[#ff4d2e]"
             >
-              <Input
-                type="email"
-                tone="dark"
-                label="Seu e-mail"
-                placeholder="nome@exemplo.com"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                error={errorMessage ?? undefined}
-              />
-
-              <Button
-                type="submit"
-                variant="secondary"
-                className="w-full rounded-xl border-white/20 text-[#F5F5F7] hover:border-white hover:bg-white hover:text-[#09090B]"
-              >
-                Inscrever-se na carta editorial
-              </Button>
-
-              {statusMessage ? (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="font-sans text-xs leading-relaxed text-[#F5F5F7]"
-                >
-                  {statusMessage}
-                </p>
-              ) : null}
-            </form>
+              <span>Converse conosco</span>
+              <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+            </a>
           </div>
         </div>
 
-        <div className="my-10 h-px w-full bg-white/[0.08]" />
+        <div className="my-7 h-px w-full bg-white/[0.08]" />
 
-        <div className="flex flex-col gap-3 font-mono text-[11px] tracking-[0.12em] text-[#8E8E93] uppercase sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 ISKRA · Galeria &amp; Arquivo Contemporâneo</p>
-          <p>Acervo inicial em demonstração</p>
-        </div>
+        <p className="font-mono text-[11px] tracking-[0.12em] text-[#8E8E93] uppercase">
+          © 2026 ISKRA
+        </p>
       </div>
     </footer>
   );
