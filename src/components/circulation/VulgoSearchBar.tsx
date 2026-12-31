@@ -148,7 +148,7 @@ export function VulgoSearchBar({ className }: VulgoSearchBarProps) {
           aria-label="Pesquisar artista pelo vulgo"
           autoComplete="off"
           spellCheck={false}
-          className="h-10 w-full rounded-sm border border-white/15 bg-[#141414] pr-9 pl-10 text-base text-[#f4f1ea] placeholder:text-[#f4f1ea]/40 transition-colors focus:border-[#ff4d2e]/70 focus:outline-none sm:text-sm"
+          className="h-10 w-full rounded-sm border border-white/15 bg-[#141414] pr-9 pl-10 text-base text-[#f4f1ea] placeholder:text-[#f4f1ea]/40 transition-colors focus:border-[#6FA3B8]/70 focus:outline-none sm:text-sm"
         />
         {query.length > 0 ? (
           <button
@@ -175,7 +175,7 @@ export function VulgoSearchBar({ className }: VulgoSearchBarProps) {
           ) : errorText ? (
             <p
               role="alert"
-              className="px-3.5 py-3 font-mono text-xs text-[#ff4d2e]"
+              className="px-3.5 py-3 font-mono text-xs text-red-400"
             >
               {errorText}
             </p>
@@ -208,7 +208,7 @@ export function VulgoSearchBar({ className }: VulgoSearchBarProps) {
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-2 font-mono text-[10px] text-[#f4f1ea]/45 tabular-nums">
                       <ArrowUpRight
-                        className="size-3.5 text-[#f4f1ea]/35 transition-colors group-hover:text-[#ff4d2e]"
+                        className="size-3.5 text-[#f4f1ea]/35 transition-colors group-hover:text-[#94C5D8]"
                         aria-hidden="true"
                       />
                     </span>

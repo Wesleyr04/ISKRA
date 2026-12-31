@@ -183,7 +183,7 @@ export function ArtworkDetailView({
               {safeVulgoSlug ? (
                 <Link
                   href={`/vulgo/${safeVulgoSlug}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-3 py-1 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-3 py-1 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#6FA3B8]/60 hover:text-white"
                 >
                   <span
                     aria-hidden="true"
@@ -206,7 +206,7 @@ export function ArtworkDetailView({
               {artwork.print?.available ? (
                 <Link
                   href="/prints"
-                  className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/85 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+                  className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/85 uppercase transition hover:border-[#6FA3B8] hover:text-[#94C5D8]"
                 >
                   Print disponível
                 </Link>
@@ -312,7 +312,7 @@ export function ArtworkDetailView({
               ) : null}
               <Link
                 href="/prints"
-                className="inline-flex items-center font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea] uppercase underline underline-offset-4 transition hover:text-[#ff4d2e]"
+                className="inline-flex items-center font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea] uppercase underline underline-offset-4 transition hover:text-[#94C5D8]"
               >
                 Ver prints à venda →
               </Link>

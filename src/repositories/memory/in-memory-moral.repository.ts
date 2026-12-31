@@ -344,7 +344,7 @@ export class InMemoryMoralRepository implements MoralRepository {
           id: p.id,
           participant_vulgo: author?.vulgo ?? "Participante",
           participant_vulgo_slug: author?.vulgo_slug ?? "participante",
-          participant_accent_color: author?.accent_color ?? "#ff4d2e",
+          participant_accent_color: author?.accent_color ?? "#6FA3B8",
           placement: {
             ...p.placement_data,
             note: resolvedSalve,

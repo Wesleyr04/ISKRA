@@ -183,14 +183,14 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
 
-    // Portal central SVG puro + CSS de interferência de ondas (sem vídeo antigo da ISKRA)
+    // Portal central em arco com fotografia atmosférica de interferência em água escura (sem vídeo antigo nem SVG vazio)
     expect(container.querySelector("video")).toBeNull();
-    const portalSvg = screen.getByTestId("ruido-hero-interference-portal");
-    expect(portalSvg.tagName.toLowerCase()).toBe("svg");
-    expect(portalSvg.querySelectorAll("circle").length).toBeGreaterThanOrEqual(
-      14
-    );
-    expect(portalSvg.textContent).toContain("RUÍDO");
+    const archPhoto = screen.getByTestId(
+      "ruido-hero-arch-photo"
+    ) as HTMLImageElement;
+    expect(archPhoto.tagName.toLowerCase()).toBe("img");
+    expect(archPhoto).toHaveAttribute("src", "/images/ruido-hero-arch.jpg");
+    expect(archPhoto).toHaveClass("object-cover", "object-center");
   });
 
   it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {

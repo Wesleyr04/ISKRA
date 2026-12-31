@@ -102,7 +102,7 @@ export function PrintsCatalogView({ prints }: PrintsCatalogViewProps) {
                       {safeVulgoSlug ? (
                         <Link
                           href={`/vulgo/${safeVulgoSlug}`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#6FA3B8]/60 hover:text-white"
                         >
                           <span
                             aria-hidden="true"

@@ -112,7 +112,7 @@ export function AdminFeedTab() {
     <section aria-label="Gestão do Feed Editorial" className="space-y-5">
       <div className="flex flex-col gap-3 border border-[#222222] bg-[#111111] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#d9483b]">
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6FA3B8]">
             FEED · ACERVO EM FLUXO
           </p>
           <h2 className="mt-1 font-serif text-2xl font-normal text-[#f4f1ea]">
@@ -147,7 +147,7 @@ export function AdminFeedTab() {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-none border border-[#d9483b] bg-[#d9483b] px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#c13c30] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-none border border-[#6FA3B8] bg-[#6FA3B8] px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#0c0c0c] transition hover:bg-[#94C5D8] hover:border-[#94C5D8] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>PUBLICAR NO FEED</span>
@@ -160,7 +160,7 @@ export function AdminFeedTab() {
           role={feedback.type === "error" ? "alert" : "status"}
           className={`border px-4 py-3 font-mono text-xs ${
             feedback.type === "error"
-              ? "border-[#d9483b]/60 bg-[#d9483b]/10 text-[#f4f1ea]"
+              ? "border-red-500/60 bg-red-500/10 text-[#f4f1ea]"
               : "border-emerald-400/35 bg-emerald-500/10 text-emerald-200"
           }`}
         >
@@ -195,7 +195,7 @@ export function AdminFeedTab() {
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em]">
-                    <span className="text-[#d9483b]">
+                    <span className="text-[#6FA3B8]">
                       {FEED_CATEGORY_LABELS[entry.category]}
                     </span>
                     <span className="text-[#f4f1ea]/35">·</span>
@@ -238,7 +238,7 @@ export function AdminFeedTab() {
                     type="button"
                     onClick={() => void handleDelete(entry)}
                     disabled={deletingId === entry.id}
-                    className="inline-flex items-center gap-1 rounded-none border border-[#222222] bg-[#0b0b0b] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/65 transition hover:border-[#d9483b] hover:text-[#d9483b] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-none border border-[#222222] bg-[#0b0b0b] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/65 transition hover:border-red-500/70 hover:text-red-400 disabled:opacity-50 cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />
                     <span>Remover</span>

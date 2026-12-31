@@ -187,7 +187,7 @@ function QrTemplateCard({
           type="button"
           onClick={() => void handleDownloadJpg()}
           disabled={exporting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-none border border-[#222222] bg-[#0b0b0b] px-3 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#d9483b] hover:bg-[#d9483b] hover:text-white disabled:opacity-50 cursor-pointer"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-none border border-[#222222] bg-[#0b0b0b] px-3 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:bg-[#6FA3B8] hover:text-[#0c0c0c] disabled:opacity-50 cursor-pointer"
         >
           <Download className="size-3.5" aria-hidden="true" />
           <span>{exporting ? "Exportando JPG..." : "Baixar arte (JPG)"}</span>
@@ -279,7 +279,7 @@ export function ArtworkQrKitSection({
           aria-label="Artes de divulgação"
           className="space-y-2 border-t border-[#222222] pt-5"
         >
-          <p className="font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+          <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
             Artes de divulgação
           </p>
           <p
@@ -299,7 +299,7 @@ export function ArtworkQrKitSection({
           className="space-y-3 border-t border-[#222222] pt-5"
         >
           <div className="space-y-1">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+            <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
               Artes de divulgação
             </p>
             <p role="alert" className="text-xs leading-relaxed text-[#f4f1ea]/60">
@@ -309,7 +309,7 @@ export function ArtworkQrKitSection({
           <button
             type="button"
             onClick={handleRetry}
-            className="inline-flex items-center gap-2 rounded-none border border-[#222222] bg-[#111111] px-3.5 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#d9483b] hover:bg-[#d9483b] hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-none border border-[#222222] bg-[#111111] px-3.5 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:bg-[#6FA3B8] hover:text-[#0c0c0c] cursor-pointer"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             <span>Tentar novamente</span>
@@ -327,7 +327,7 @@ export function ArtworkQrKitSection({
       className="space-y-4 border-t border-[#222222] pt-5"
     >
       <div className="space-y-1">
-        <p className="font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+        <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
           Artes de divulgação
         </p>
         <p className="text-xs leading-relaxed text-[#f4f1ea]/60">

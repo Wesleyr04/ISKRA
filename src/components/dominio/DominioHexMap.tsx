@@ -132,7 +132,7 @@ export function DominioHexMap({
 
           const isSelected = cell.cell_id === selectedCellId;
           const isTied = cell.is_tied;
-          const leaderColor = cell.leader?.accent_color ?? "#d9483b";
+          const leaderColor = cell.leader?.accent_color ?? "#6FA3B8";
 
           const fillColor = isTied ? "#1a1a22" : leaderColor;
           const fillOpacity = isTied
@@ -191,7 +191,7 @@ export function DominioHexMap({
       {/* Cabeçalho editorial */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#222222] pb-3">
         <div className="space-y-1">
-          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
             <Hexagon className="size-3" aria-hidden="true" />
             <span>MAPA URBANO · GRADE HEXAGONAL (~750 M)</span>
           </p>
@@ -207,7 +207,7 @@ export function DominioHexMap({
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="size-2.5 border border-[#d9483b] bg-[#d9483b]/60"
+              className="size-2.5 border border-[#6FA3B8] bg-[#6FA3B8]/60"
             />
             <span>Líder (20%–85%)</span>
           </span>
@@ -257,7 +257,7 @@ export function DominioHexMap({
                 const isSelected = activeCell?.cell_id === cell.cell_id;
                 const dotColor = cell.is_tied
                   ? "#a3a3a3"
-                  : (cell.leader?.accent_color ?? "#d9483b");
+                  : (cell.leader?.accent_color ?? "#6FA3B8");
                 return (
                   <button
                     key={cell.cell_id}

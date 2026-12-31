@@ -226,7 +226,7 @@ function QrPlacementPreview({
           type="button"
           onClick={() => void handleExportSampleJpg()}
           disabled={exporting}
-          className="inline-flex w-full items-center justify-center gap-1.5 border border-[#222222] bg-[#111111] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#d9483b] hover:text-white disabled:opacity-50 cursor-pointer"
+          className="inline-flex w-full items-center justify-center gap-1.5 border border-[#222222] bg-[#111111] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#6FA3B8] hover:text-white disabled:opacity-50 cursor-pointer"
         >
           <Download className="size-3" aria-hidden="true" />
           <span>{exporting ? "Exportando..." : "Baixar teste (.jpg)"}</span>
@@ -881,7 +881,7 @@ export function AdminQrTemplatesTab() {
                   step={0.0001}
                   value={qrXRatio}
                   onChange={(e) => setQrXRatio(Number(e.target.value))}
-                  className="w-full accent-[#ff4d2e]"
+                  className="w-full accent-[#6FA3B8]"
                 />
                 <input
                   type="number"
@@ -910,7 +910,7 @@ export function AdminQrTemplatesTab() {
                   step={0.0001}
                   value={qrYRatio}
                   onChange={(e) => setQrYRatio(Number(e.target.value))}
-                  className="w-full accent-[#ff4d2e]"
+                  className="w-full accent-[#6FA3B8]"
                 />
                 <input
                   type="number"
@@ -939,7 +939,7 @@ export function AdminQrTemplatesTab() {
                   step={0.0001}
                   value={qrSizeRatio}
                   onChange={(e) => setQrSizeRatio(Number(e.target.value))}
-                  className="w-full accent-[#ff4d2e]"
+                  className="w-full accent-[#6FA3B8]"
                 />
                 <input
                   type="number"
@@ -960,7 +960,7 @@ export function AdminQrTemplatesTab() {
                   type="checkbox"
                   checked={qrQuietZone}
                   onChange={(e) => setQrQuietZone(e.target.checked)}
-                  className="accent-[#ff4d2e]"
+                  className="accent-[#6FA3B8]"
                 />
                 <span className="text-[#F5F5F7]">
                   Margem branca de leitura (recomendado em fundos escuros)
@@ -972,7 +972,7 @@ export function AdminQrTemplatesTab() {
                   type="checkbox"
                   checked={active}
                   onChange={(e) => setActive(e.target.checked)}
-                  className="accent-[#ff4d2e]"
+                  className="accent-[#6FA3B8]"
                 />
                 <span className="text-[#F5F5F7]">Ativa imediatamente</span>
               </label>
@@ -1213,7 +1213,7 @@ export function AdminQrTemplatesTab() {
                                 qr_quiet_zone: preset.qrQuietZone,
                               })
                             }
-                            className="w-full border border-[#d9483b]/50 bg-[#d9483b]/10 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea] uppercase transition hover:bg-[#d9483b] hover:text-white cursor-pointer"
+                            className="w-full border border-[rgba(111,163,184,0.35)] bg-[rgba(111,163,184,0.14)] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea] uppercase transition hover:bg-[#6FA3B8] hover:text-[#0c0c0c] cursor-pointer"
                           >
                             Aplicar encaixe calibrado ({preset.label})
                           </button>
@@ -1267,7 +1267,7 @@ export function AdminQrTemplatesTab() {
                                 qr_x_ratio: Number(e.target.value),
                               })
                             }
-                            className="w-full accent-[#ff4d2e]"
+                            className="w-full accent-[#6FA3B8]"
                           />
                           <input
                             type="number"
@@ -1299,7 +1299,7 @@ export function AdminQrTemplatesTab() {
                                 qr_y_ratio: Number(e.target.value),
                               })
                             }
-                            className="w-full accent-[#ff4d2e]"
+                            className="w-full accent-[#6FA3B8]"
                           />
                           <input
                             type="number"
@@ -1333,7 +1333,7 @@ export function AdminQrTemplatesTab() {
                                 qr_size_ratio: Number(e.target.value),
                               })
                             }
-                            className="w-full accent-[#ff4d2e]"
+                            className="w-full accent-[#6FA3B8]"
                           />
                           <input
                             type="number"
@@ -1363,7 +1363,7 @@ export function AdminQrTemplatesTab() {
                               qr_quiet_zone: e.target.checked,
                             })
                           }
-                          className="accent-[#ff4d2e]"
+                          className="accent-[#6FA3B8]"
                         />
                         <span>Margem branca de leitura</span>
                       </label>

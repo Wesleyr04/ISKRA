@@ -123,7 +123,7 @@ describe("ISKRA — Segurança do Feed (admin-only), Alfinetes Vermelhos/Proporc
     // Alfinete em posicionamento (draft) também usa ponta inferior ancorada
     const draft = screen.getByTestId("draft-pin-marker");
     expect(draft.style.transform).toBe("translate(-50%, -100%)");
-    expect(draft.querySelector("svg")).toHaveAttribute("data-pin-accent", "#ff4d2e");
+    expect(draft.querySelector("svg")).toHaveAttribute("data-pin-accent", "#6FA3B8");
   });
 
   it("3. Privacy-by-Design (LGPD): quantização hexagonal (~750 m), rejeição de (0,0)/NaN/fora do Brasil e zero lat/lng persistido ou exposto", async () => {

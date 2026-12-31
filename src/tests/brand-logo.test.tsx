@@ -9,8 +9,9 @@ describe("ISKRA design tokens and SVG brand system", () => {
     expect(ISKRA_COLORS.charcoal.hex).toBe("#171717");
     expect(ISKRA_COLORS.paper.hex).toBe("#F1EEE7");
     expect(ISKRA_COLORS.stone.hex).toBe("#AAA69C");
-    expect(ISKRA_COLORS.oxide.hex).toBe("#A64D36");
-    expect(ISKRA_COLORS.spark.hex).toBe("#D0BD65");
+    expect(ISKRA_COLORS.oxide.hex).toBe("#6FA3B8");
+    expect(ISKRA_COLORS.spark.hex).toBe("#94C5D8");
+    expect(ISKRA_COLORS.mutedAccent.hex).toBe("#3D6373");
 
     expect(ISKRA_TYPOGRAPHY.editorial.family).toBe("Instrument Serif");
     expect(ISKRA_TYPOGRAPHY.body.family).toBe("DM Sans");

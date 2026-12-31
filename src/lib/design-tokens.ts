@@ -18,16 +18,22 @@ export const ISKRA_COLORS = {
     usage: "Bordas, fios e separadores gráficos",
   },
   oxide: {
-    name: "Óxido",
-    hex: "#A64D36",
-    token: "--iskra-oxide",
-    usage: "Destaques pontuais e sinalizações editoriais",
+    name: "Ardósia Fria",
+    hex: "#6FA3B8",
+    token: "--accent",
+    usage: "Acento primário RUÍDO: kickers, item ativo, ícones e destaques",
   },
   spark: {
-    name: "Faísca",
-    hex: "#D0BD65",
-    token: "--iskra-spark",
-    usage: "Acentos pontuais sobre superfícies escuras e marcadores",
+    name: "Crista Clara",
+    hex: "#94C5D8",
+    token: "--accent-hover",
+    usage: "Foco, realce fino e brilho de crista sobre superfícies escuras",
+  },
+  mutedAccent: {
+    name: "Ardósia Profunda",
+    hex: "#3D6373",
+    token: "--accent-muted",
+    usage: "Bordas ativas, badges sutis e estados de suporte",
   },
 } as const;
 

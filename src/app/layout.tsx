@@ -76,7 +76,7 @@ export default function RootLayout({
       lang="pt-BR"
       className={`${instrumentSerif.variable} ${newsreader.variable} ${dmSans.variable} ${ibmPlexMono.variable} dark h-full`}
     >
-      <body className="min-h-full bg-[#0c0c0c] text-[#f4f1ea] font-sans antialiased selection:bg-[#ff4d2e] selection:text-white">
+      <body className="min-h-full bg-[#0c0c0c] text-[#f4f1ea] font-sans antialiased selection:bg-[#6FA3B8] selection:text-[#0c0c0c]">
         <SupabaseRecoveryRedirect />
         {children}
       </body>

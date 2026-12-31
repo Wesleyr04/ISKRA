@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 
 :root {
-  /* Paleta Dark Mode Absoluto — Galeria Contemporânea ISKRA */
+  /* Paleta Dark Mode Absoluto — RUÍDO (Ardósia Fria v4.7.1) */
   --iskra-canvas: #0c0c0c;
   --iskra-black: #000000;
   --iskra-surface: #111113;
@@ -11,14 +11,22 @@
   --iskra-muted: #8E8E93;
   --iskra-border: rgba(255, 255, 255, 0.1);
   --iskra-border-strong: rgba(255, 255, 255, 0.2);
-  --iskra-accent: #ff4d2e;
+
+  /* Tokens oficiais de marca RUÍDO — Ardósia Fria */
+  --accent: #6FA3B8;
+  --accent-hover: #94C5D8;
+  --accent-muted: #3D6373;
+  --accent-glow: rgba(111, 163, 184, 0.14);
+  --accent-border: rgba(111, 163, 184, 0.35);
+
+  --iskra-accent: var(--accent);
 
   /* Mapeamento semântico unificado */
   --iskra-charcoal: #f4f1ea;
   --iskra-paper: #0c0c0c;
   --iskra-stone: rgba(255, 255, 255, 0.14);
-  --iskra-oxide: #ff4d2e;
-  --iskra-spark: #ff4d2e;
+  --iskra-oxide: var(--accent);
+  --iskra-spark: var(--accent-hover);
 
   --background: #0c0c0c;
   --foreground: #f4f1ea;
@@ -43,6 +51,11 @@
   --color-border: var(--border);
   --color-border-subtle: var(--border-subtle);
   --color-ring: var(--ring);
+
+  /* Tokens de marca RUÍDO (Ardósia Fria) */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-muted: var(--accent-muted);
 
   /* Aliases semânticos convertidos para o Dark Mode absoluto */
   --color-charcoal: var(--iskra-charcoal);

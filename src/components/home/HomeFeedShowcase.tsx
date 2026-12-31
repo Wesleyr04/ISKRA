@@ -51,7 +51,7 @@ export function HomeFeedShowcase({
         {/* Coluna Esquerda — Estado vazio editorial limpo */}
         <div className="flex flex-col justify-between border-b border-[#222222] p-6 sm:p-8 lg:border-r lg:border-b-0">
           <div className="space-y-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#d9483b]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
               ACERVO EM FLUXO
             </p>
             <h3 className="font-serif text-3xl font-normal leading-tight text-[#f4f1ea] sm:text-4xl">
@@ -101,7 +101,7 @@ export function HomeFeedShowcase({
 
           <Link
             href="/feed"
-            className="flex items-center justify-between border-t border-[#222222] bg-[#111111] px-6 py-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#171717] hover:text-[#d9483b]"
+            className="flex items-center justify-between border-t border-[#222222] bg-[#111111] px-6 py-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#171717] hover:text-[#94C5D8]"
           >
             <span>VER TODOS OS 0 REGISTROS NO FEED →</span>
           </Link>
@@ -148,7 +148,7 @@ export function HomeFeedShowcase({
             />
           ) : (
             <div className="flex h-full w-full flex-col justify-between bg-[#0b0b0b] p-6">
-              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-[#d9483b]">
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-[#6FA3B8]">
                 <span className="inline-flex items-center gap-1.5">
                   <CategoryIcon category={featured.category} />
                   <span>{FEED_CATEGORY_LABELS[featured.category]}</span>
@@ -175,7 +175,7 @@ export function HomeFeedShowcase({
 
           {/* Micro-etiqueta sobre a mídia */}
           <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2">
-            <span className="border border-[#222222] bg-[#0b0b0b]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#d9483b]">
+            <span className="border border-[#222222] bg-[#0b0b0b]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#6FA3B8]">
               {FEED_CATEGORY_LABELS[featured.category]}
             </span>
             {featuredDuration ? (
@@ -190,7 +190,7 @@ export function HomeFeedShowcase({
         <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f4f1ea]/55">
-              <span className="text-[#d9483b]">MAIS RECENTE</span>
+              <span className="text-[#6FA3B8]">MAIS RECENTE</span>
               {featured.media_type ? (
                 <>
                   <span>·</span>
@@ -230,7 +230,7 @@ export function HomeFeedShowcase({
           <div className="mt-4 flex items-center justify-between pt-2">
             <Link
               href={`/feed?id=${encodeURIComponent(featured.id)}`}
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:text-[#d9483b]"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:text-[#94C5D8]"
             >
               <span>Abrir no leitor</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -272,7 +272,7 @@ export function HomeFeedShowcase({
                 )}
               >
                 <div className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.18em]">
-                  <span className="inline-flex items-center gap-1.5 text-[#d9483b]">
+                  <span className="inline-flex items-center gap-1.5 text-[#6FA3B8]">
                     <CategoryIcon category={item.category} />
                     <span>{FEED_CATEGORY_LABELS[item.category]}</span>
                   </span>
@@ -299,7 +299,7 @@ export function HomeFeedShowcase({
         <Link
           href="/feed"
           data-testid="home-feed-all-link"
-          className="flex items-center justify-between border-t border-[#222222] bg-[#111111] px-5 py-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#171717] hover:text-[#d9483b] sm:px-6"
+          className="flex items-center justify-between border-t border-[#222222] bg-[#111111] px-5 py-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#171717] hover:text-[#94C5D8] sm:px-6"
         >
           <span>VER TODOS OS {safeTotal} REGISTROS NO FEED →</span>
         </Link>

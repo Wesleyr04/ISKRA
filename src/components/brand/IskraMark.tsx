@@ -32,10 +32,17 @@ export function IskraMark({
 
   const accentColor =
     tone === "dark"
-      ? "#ff4d2e"
+      ? "#6FA3B8"
       : tone === "monochrome"
         ? "currentColor"
-        : "#A64D36";
+        : "#3D6373";
+
+  const focalColor =
+    tone === "dark"
+      ? "#94C5D8"
+      : tone === "monochrome"
+        ? "currentColor"
+        : "#3D6373";
 
   return (
     <svg
@@ -104,7 +111,7 @@ export function IskraMark({
       />
 
       {/* Ponto de impacto / encontro */}
-      <circle cx="16" cy="16" r="1.6" fill={accentColor} />
+      <circle cx="16" cy="16" r="1.6" fill={focalColor} />
     </svg>
   );
 }

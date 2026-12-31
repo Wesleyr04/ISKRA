@@ -277,7 +277,7 @@ export function FeedBenchClient({
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-baseline justify-between gap-4 lg:justify-start">
               <div className="flex items-baseline gap-3">
-                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#d9483b]">
+                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
                   FEED
                 </span>
                 <h1 className="font-serif text-xl font-normal tracking-tight text-[#f4f1ea] sm:text-2xl">
@@ -320,7 +320,7 @@ export function FeedBenchClient({
                   className={cn(
                     "inline-flex h-9 items-center gap-1.5 rounded-none px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition cursor-pointer",
                     viewMode === "split"
-                      ? "bg-[#1b1b1b] text-[#f4f1ea] border-b-2 border-[#d9483b]"
+                      ? "bg-[#1b1b1b] text-[#f4f1ea] border-b-2 border-[#6FA3B8]"
                       : "text-[#f4f1ea]/55 hover:text-white"
                   )}
                 >
@@ -334,7 +334,7 @@ export function FeedBenchClient({
                   className={cn(
                     "inline-flex h-9 items-center gap-1.5 rounded-none border-l border-[#222222] px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition cursor-pointer",
                     viewMode === "board"
-                      ? "bg-[#1b1b1b] text-[#f4f1ea] border-b-2 border-[#d9483b]"
+                      ? "bg-[#1b1b1b] text-[#f4f1ea] border-b-2 border-[#6FA3B8]"
                       : "text-[#f4f1ea]/55 hover:text-white"
                   )}
                 >
@@ -348,7 +348,7 @@ export function FeedBenchClient({
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-none border border-[#d9483b] bg-[#d9483b] px-3.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white transition hover:bg-[#c13c30] cursor-pointer"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-none border border-[#6FA3B8] bg-[#6FA3B8] px-3.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#0c0c0c] transition hover:bg-[#94C5D8] hover:border-[#94C5D8] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>PUBLICAR NO FEED</span>
@@ -377,7 +377,7 @@ export function FeedBenchClient({
                     className={cn(
                       "inline-flex items-center gap-2 rounded-none border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition cursor-pointer",
                       active
-                        ? "border-[#d9483b] bg-[#d9483b]/15 text-[#f4f1ea]"
+                        ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#f4f1ea]"
                         : "border-[#222222] bg-[#0b0b0b] text-[#f4f1ea]/55 hover:border-[#f4f1ea]/35 hover:text-white"
                     )}
                   >
@@ -385,7 +385,7 @@ export function FeedBenchClient({
                     <span
                       className={cn(
                         "tabular-nums",
-                        active ? "text-[#d9483b]" : "text-[#f4f1ea]/40"
+                        active ? "text-[#94C5D8]" : "text-[#f4f1ea]/40"
                       )}
                     >
                       {count}
@@ -407,7 +407,7 @@ export function FeedBenchClient({
       {actionError ? (
         <div
           role="alert"
-          className="shrink-0 border-b border-[#d9483b]/60 bg-[#d9483b]/10 px-6 py-2 font-mono text-xs text-[#f4f1ea]"
+          className="shrink-0 border-b border-red-500/60 bg-red-500/10 px-6 py-2 font-mono text-xs text-[#f4f1ea]"
         >
           {actionError}
         </div>
@@ -419,7 +419,7 @@ export function FeedBenchClient({
       {filteredEntries.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="max-w-md border border-[#222222] bg-[#111111] p-8 text-center space-y-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#d9483b]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
               ACERVO EM FLUXO
             </p>
             <h2 className="font-serif text-2xl font-normal text-[#f4f1ea]">
@@ -439,7 +439,7 @@ export function FeedBenchClient({
                   setQuery("");
                   setActiveFilter("all");
                 }}
-                className="mt-2 inline-flex rounded-none border border-[#222222] bg-[#0b0b0b] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:border-[#d9483b] cursor-pointer"
+                className="mt-2 inline-flex rounded-none border border-[#222222] bg-[#0b0b0b] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:border-[#6FA3B8] cursor-pointer"
               >
                 Limpar filtros
               </button>
@@ -447,7 +447,7 @@ export function FeedBenchClient({
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-none border border-[#d9483b] bg-[#d9483b] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white transition hover:bg-[#c13c30] cursor-pointer"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-none border border-[#6FA3B8] bg-[#6FA3B8] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#0c0c0c] transition hover:bg-[#94C5D8] hover:border-[#94C5D8] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>NOVO REGISTRO</span>
@@ -490,7 +490,7 @@ export function FeedBenchClient({
                     className={cn(
                       "group relative flex w-full flex-col gap-1.5 rounded-none px-4 py-3.5 text-left transition cursor-pointer",
                       active
-                        ? "bg-[#111111] border-l-2 border-l-[#d9483b]"
+                        ? "bg-[#111111] border-l-2 border-l-[#6FA3B8]"
                         : "bg-[#0b0b0b] hover:bg-[#111111]/60"
                     )}
                   >
@@ -498,7 +498,7 @@ export function FeedBenchClient({
                       <span
                         className={cn(
                           "inline-flex items-center gap-1.5",
-                          active ? "text-[#d9483b]" : "text-[#d9483b]/80"
+                          active ? "text-[#94C5D8]" : "text-[#6FA3B8]/80"
                         )}
                       >
                         <CategoryIcon category={entry.category} className="h-3 w-3" />
@@ -542,7 +542,7 @@ export function FeedBenchClient({
                   {/* Metadados superiores */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222222] pb-4">
                     <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.18em]">
-                      <span className="inline-flex items-center gap-1.5 border border-[#d9483b]/50 bg-[#d9483b]/10 px-2.5 py-1 text-[#d9483b]">
+                      <span className="inline-flex items-center gap-1.5 border border-[rgba(111,163,184,0.35)] bg-[rgba(111,163,184,0.14)] px-2.5 py-1 text-[#94C5D8]">
                         <CategoryIcon category={selectedEntry.category} className="h-3 w-3" />
                         <span>{FEED_CATEGORY_LABELS[selectedEntry.category]}</span>
                       </span>
@@ -553,7 +553,7 @@ export function FeedBenchClient({
                       ) : null}
                       {selectedEntry.highlight_timestamp ? (
                         <span className="inline-flex items-center gap-1 border border-[#222222] bg-[#111111] px-2.5 py-1 tabular-nums text-[#f4f1ea]/80">
-                          <Clock className="h-3 w-3 text-[#d9483b]" aria-hidden="true" />
+                          <Clock className="h-3 w-3 text-[#6FA3B8]" aria-hidden="true" />
                           <span>Trecho {selectedEntry.highlight_timestamp}</span>
                         </span>
                       ) : null}
@@ -567,7 +567,7 @@ export function FeedBenchClient({
                           onClick={() => void handleDelete(selectedEntry)}
                           disabled={deletingId === selectedEntry.id}
                           aria-label={`Remover registro ${selectedEntry.title}`}
-                          className="inline-flex items-center gap-1 rounded-none border border-[#222222] bg-[#111111] px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/60 transition hover:border-[#d9483b] hover:text-[#d9483b] disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-none border border-[#222222] bg-[#111111] px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/60 transition hover:border-red-500/70 hover:text-red-400 disabled:opacity-50 cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                           <span>Remover</span>
@@ -626,7 +626,7 @@ export function FeedBenchClient({
 
                   {/* Nota curatorial / autoral */}
                   <div className="border border-[#222222] bg-[#111111] p-5 sm:p-6">
-                    <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[#d9483b]">
+                    <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[#6FA3B8]">
                       NOTA EDITORIAL
                     </p>
                     <p className="whitespace-pre-line text-sm leading-relaxed text-[#f4f1ea]/85 sm:text-[15px]">
@@ -652,7 +652,7 @@ export function FeedBenchClient({
                         href={selectedEntry.external_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-none border border-[#d9483b] bg-[#d9483b]/10 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#d9483b] hover:text-white"
+                        className="inline-flex items-center gap-2 rounded-none border border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f4f1ea] transition hover:bg-[#6FA3B8] hover:text-[#0c0c0c]"
                       >
                         <span>Abrir referência</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -665,7 +665,7 @@ export function FeedBenchClient({
                 <footer className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#222222] pt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f4f1ea]/45">
                   {formatDuration(selectedEntry.duration_seconds) ? (
                     <span className="inline-flex items-center gap-1.5 tabular-nums">
-                      <Clock className="h-3 w-3 text-[#d9483b]" aria-hidden="true" />
+                      <Clock className="h-3 w-3 text-[#6FA3B8]" aria-hidden="true" />
                       <span>Duração: {formatDuration(selectedEntry.duration_seconds)}</span>
                     </span>
                   ) : null}
@@ -702,7 +702,7 @@ export function FeedBenchClient({
                   key={entry.id}
                   type="button"
                   onClick={() => selectEntry(entry.id, true)}
-                  className="group flex flex-col justify-between rounded-none border border-[#222222] bg-[#111111] text-left transition hover:border-[#d9483b]/70 cursor-pointer"
+                  className="group flex flex-col justify-between rounded-none border border-[#222222] bg-[#111111] text-left transition hover:border-[#6FA3B8]/70 cursor-pointer"
                 >
                   {/* Miniatura / capa */}
                   <div className="relative h-44 w-full overflow-hidden border-b border-[#222222] bg-[#0b0b0b]">
@@ -724,7 +724,7 @@ export function FeedBenchClient({
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col justify-between p-4">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#d9483b]">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#6FA3B8]">
                           {FEED_CATEGORY_LABELS[entry.category]}
                         </span>
                         <p className="font-serif text-lg italic leading-snug text-[#f4f1ea]/70 line-clamp-3">
@@ -734,7 +734,7 @@ export function FeedBenchClient({
                     )}
 
                     <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                      <span className="border border-[#222222] bg-[#0b0b0b]/90 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-[#d9483b]">
+                      <span className="border border-[#222222] bg-[#0b0b0b]/90 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-[#6FA3B8]">
                         {FEED_CATEGORY_LABELS[entry.category]}
                       </span>
                       {dur ? (

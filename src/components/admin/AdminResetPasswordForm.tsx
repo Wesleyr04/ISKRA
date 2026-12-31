@@ -224,7 +224,7 @@ export function AdminResetPasswordForm({
         <div className="space-y-4 border-b border-[#222222] pb-5">
           <IskraLogo variant="compact" tone="dark" size="sm" />
           <div>
-            <p className="font-mono text-[11px] tracking-[0.18em] text-[#d9483b] uppercase">
+            <p className="font-mono text-[11px] tracking-[0.18em] text-[#6FA3B8] uppercase">
               Painel Administrativo · Recuperação
             </p>
             <h1 className="mt-1 font-serif text-3xl text-[#f4f1ea]">
@@ -244,14 +244,14 @@ export function AdminResetPasswordForm({
           <div className="space-y-4">
             <p
               role="alert"
-              className="border border-[#d9483b]/50 bg-[#d9483b]/10 px-3.5 py-3 font-mono text-xs leading-relaxed text-[#f4f1ea]"
+              className="border border-red-500/50 bg-red-500/10 px-3.5 py-3 font-mono text-xs leading-relaxed text-[#f4f1ea]"
             >
               {statusError ??
                 "Link de recuperação inválido ou expirado. Solicite um novo link."}
             </p>
             <Link
               href="/admin/login"
-              className="block w-full border border-[#222222] bg-[#0b0b0b] px-5 py-3 text-center font-mono text-xs tracking-[0.14em] text-[#f4f1ea] uppercase transition hover:border-[#d9483b] hover:text-white"
+              className="block w-full border border-[#222222] bg-[#0b0b0b] px-5 py-3 text-center font-mono text-xs tracking-[0.14em] text-[#f4f1ea] uppercase transition hover:border-[#6FA3B8] hover:text-white"
             >
               Ir para o login administrativo
             </Link>
@@ -320,7 +320,7 @@ export function AdminResetPasswordForm({
             {error ? (
               <p
                 role="alert"
-                className="border border-[#d9483b]/60 bg-[#d9483b]/10 px-3.5 py-2.5 font-mono text-xs text-[#f4f1ea]"
+                className="border border-red-500/60 bg-red-500/10 px-3.5 py-2.5 font-mono text-xs text-[#f4f1ea]"
               >
                 {error}
               </p>

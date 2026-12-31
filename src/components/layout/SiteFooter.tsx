@@ -57,7 +57,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea]/65 transition-colors hover:text-[#ff4d2e]"
+                      className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea]/65 transition-colors hover:text-[#94C5D8]"
                     >
                       {item.label}
                     </Link>
@@ -70,7 +70,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
               href={contactHref}
               target={isExternal ? "_blank" : undefined}
               rel={isExternal ? "noopener noreferrer" : undefined}
-              className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#ff4d2e] hover:decoration-[#ff4d2e]"
+              className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#f4f1ea] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#94C5D8] hover:decoration-[#6FA3B8]"
             >
               <span>Converse conosco</span>
               <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />

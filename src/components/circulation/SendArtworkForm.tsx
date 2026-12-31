@@ -809,7 +809,7 @@ export function SendArtworkForm({
                     data-testid="artist-daily-limit"
                     className={
                       isDailyLimitReached
-                        ? "rounded-sm border border-[#ff4d2e]/50 bg-[#ff4d2e]/10 px-2 py-0.5 font-mono text-[11px] text-[#ff4d2e] tabular-nums"
+                        ? "rounded-sm border border-red-500/50 bg-red-500/10 px-2 py-0.5 font-mono text-[11px] text-red-400 tabular-nums"
                         : "rounded-sm border border-white/15 bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-[#f4f1ea]/80 tabular-nums"
                     }
                   >
@@ -821,7 +821,7 @@ export function SendArtworkForm({
               {isDailyLimitReached ? (
                 <p
                   role="alert"
-                  className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[#f4f1ea]"
+                  className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[#f4f1ea]"
                 >
                   {buildDailyArtworkLimitMessage(maxArtworksPerDay)}
                 </p>

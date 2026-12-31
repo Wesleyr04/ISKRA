@@ -97,7 +97,7 @@ export function CirculationHomeClient({
       {/* Abertura compacta para manter a 1ª linha de obras acima da dobra no mobile */}
       <section className="flex flex-col gap-3 border-b border-white/10 pb-5 md:flex-row md:items-end md:justify-between md:pb-7">
         <div className="max-w-2xl space-y-1.5 md:space-y-2.5">
-          <p className="font-mono text-[10px] tracking-[0.22em] text-[#ff4d2e] uppercase md:text-[11px]">
+          <p className="font-mono text-[10px] tracking-[0.22em] text-[#6FA3B8] uppercase md:text-[11px]">
             Propagação · Brasil
           </p>
           <h1 className="text-2xl font-light leading-[1.12] tracking-tight text-white sm:text-4xl">
@@ -111,7 +111,7 @@ export function CirculationHomeClient({
         <div className="hidden md:flex md:items-center md:gap-3">
           <Link
             href="/enviar"
-            className="inline-flex items-center gap-2 bg-white px-5 py-2.5 text-xs font-medium tracking-widest text-black uppercase transition hover:bg-[#ff4d2e] hover:text-white"
+            className="inline-flex items-center gap-2 bg-white px-5 py-2.5 text-xs font-medium tracking-widest text-black uppercase transition hover:bg-[#6FA3B8] hover:text-[#0c0c0c]"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>Publicar obra</span>
@@ -208,7 +208,7 @@ export function CirculationHomeClient({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <Link
             href="/prints"
-            className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea]/85 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] text-[#f4f1ea]/85 uppercase transition hover:border-[#6FA3B8] hover:text-[#94C5D8]"
           >
             <span>Prints à venda →</span>
           </Link>
@@ -221,7 +221,7 @@ export function CirculationHomeClient({
                 setCityFilter("");
                 setNeighborhoodFilter("");
               }}
-              className="font-mono text-[11px] text-white/60 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+              className="font-mono text-[11px] text-white/60 underline underline-offset-4 hover:text-[#94C5D8] cursor-pointer"
             >
               Limpar filtros
             </button>
@@ -291,7 +291,7 @@ export function CirculationHomeClient({
                       {safeVulgoSlug ? (
                         <Link
                           href={`/vulgo/${safeVulgoSlug}`}
-                          className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#ff4d2e]/60 hover:text-white"
+                          className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141414] px-2.5 py-0.5 font-mono text-xs text-[#f4f1ea] transition-colors hover:border-[#6FA3B8]/60 hover:text-white"
                         >
                           <span
                             aria-hidden="true"
@@ -329,7 +329,7 @@ export function CirculationHomeClient({
                     {artwork.print?.available ? (
                       <Link
                         href="/prints"
-                        className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+                        className="inline-flex items-center rounded-sm border border-white/15 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-[#f4f1ea]/80 uppercase transition hover:border-[#6FA3B8] hover:text-[#94C5D8]"
                       >
                         Print disponível
                       </Link>

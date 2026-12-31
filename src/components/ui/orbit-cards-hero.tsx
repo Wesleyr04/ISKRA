@@ -153,7 +153,7 @@ function buildRouteCardDataUri(card: OrbitRouteCard): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${ROUTE_CARD_WIDTH}" height="${ROUTE_CARD_HEIGHT}" viewBox="0 0 ${ROUTE_CARD_WIDTH} ${ROUTE_CARD_HEIGHT}">`,
     `<rect x="0.5" y="0.5" width="${ROUTE_CARD_WIDTH - 1}" height="${ROUTE_CARD_HEIGHT - 1}" fill="rgba(17,17,17,0.92)" stroke="#222222" stroke-width="1"/>`,
     `<rect x="14" y="25" width="36" height="36" fill="rgba(255,255,255,0.03)" stroke="#222222" stroke-width="1"/>`,
-    `<g transform="translate(22,33) scale(0.833)" fill="none" stroke="#d9483b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${card.iconSvgPath}</g>`,
+    `<g transform="translate(22,33) scale(0.833)" fill="none" stroke="#6FA3B8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${card.iconSvgPath}</g>`,
     `<text x="62" y="40" fill="#f4f1ea" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="${titleFontSize}" font-weight="500" letter-spacing="-0.2">${title}</text>`,
     `<text x="62" y="59" fill="rgba(244,241,234,0.58)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.3">${subtitle}</text>`,
     `</svg>`,
@@ -603,7 +603,7 @@ export function OrbitHero({
           height: 366px;
           transform: translate(-50%, -50%) translateZ(0px);
           border-radius: 9999px 9999px 0 0;
-          border: 1px solid #222222;
+          border: 1px solid rgba(148, 197, 216, 0.14);
           background: #0b0b0b;
           overflow: hidden;
           pointer-events: none;
@@ -690,33 +690,21 @@ export function OrbitHero({
           opacity: 0.22;
           filter: brightness(0.45);
         }
-        @keyframes ruidoWaveDriftA {
-          0%, 100% {
-            transform: translate3d(0px, 0px, 0px) scale(1);
+        @keyframes ruidoArchBreath {
+          0% {
+            transform: scale(1);
           }
-          50% {
-            transform: translate3d(3px, -4px, 0px) scale(1.03);
-          }
-        }
-        @keyframes ruidoWaveDriftB {
-          0%, 100% {
-            transform: translate3d(0px, 0px, 0px) scale(1);
-          }
-          50% {
-            transform: translate3d(-4px, 3px, 0px) scale(1.035);
+          100% {
+            transform: scale(1.03);
           }
         }
-        .ruido-wave-group-a {
-          transform-origin: 96px 146px;
-          animation: ruidoWaveDriftA 18s ease-in-out infinite;
-        }
-        .ruido-wave-group-b {
-          transform-origin: 152px 218px;
-          animation: ruidoWaveDriftB 22s ease-in-out infinite;
+        .ruido-arch-photo {
+          transform-origin: 50% 50%;
+          animation: ruidoArchBreath 18s ease-in-out infinite alternate;
+          will-change: transform;
         }
         @media (prefers-reduced-motion: reduce) {
-          .ruido-wave-group-a,
-          .ruido-wave-group-b {
+          .ruido-arch-photo {
             animation: none;
           }
         }
@@ -724,7 +712,7 @@ export function OrbitHero({
 
       {/* Abertura editorial centralizada mantendo a órbita protagonista na primeira dobra */}
       <div className="relative z-20 mx-auto flex max-w-2xl flex-col items-center px-5 text-center md:px-8">
-        <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-[#ff4d2e] md:text-[11px]">
+        <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-[#6FA3B8] md:text-[11px]">
           {HERO_COPY.kicker}
         </p>
 
@@ -776,114 +764,37 @@ export function OrbitHero({
         onDragStart={(e) => e.preventDefault()}
         className="iskra-scene pointer-events-auto mx-auto mt-3 h-[310px] max-w-6xl cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[360px] md:mt-5 md:h-[450px]"
       >
-        {/* Halo sutil de fundo */}
+        {/* Halo sutil frio de fundo */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-1/2 h-[280px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-35 blur-3xl md:h-[400px] md:w-[540px]"
           style={{
             background:
-              "radial-gradient(circle, rgba(255,77,46,0.22) 0%, rgba(255,255,255,0.04) 48%, rgba(12,12,12,0) 74%)",
+              "radial-gradient(circle, rgba(111,163,184,0.16) 0%, rgba(148,197,216,0.04) 48%, rgba(12,12,12,0) 74%)",
           }}
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Portal central 2:3 em arco vertical — Interferência de ondas (SVG puro + CSS) */}
-          <div className="iskra-center-art relative overflow-hidden rounded-t-full border border-[#222222] bg-[#0b0b0b]">
-            <svg
-              viewBox="0 0 244 366"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              role="img"
-              aria-label={heroImageAlt}
-              data-testid="ruido-hero-interference-portal"
-              className="block h-full w-full"
-            >
-              <defs>
-                <radialGradient
-                  id="ruidoPortalAtmosphere"
-                  cx="50%"
-                  cy="44%"
-                  r="64%"
-                >
-                  <stop offset="0%" stopColor="#19191d" stopOpacity="0.92" />
-                  <stop offset="52%" stopColor="#101013" stopOpacity="0.96" />
-                  <stop offset="100%" stopColor="#09090b" stopOpacity="1" />
-                </radialGradient>
-                <radialGradient
-                  id="ruidoFocalGlow"
-                  cx="50%"
-                  cy="50%"
-                  r="50%"
-                >
-                  <stop offset="0%" stopColor="#ff4d2e" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#ff4d2e" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-
-              <rect width="244" height="366" fill="url(#ruidoPortalAtmosphere)" />
-
-              {/* Brilho focal muito discreto no ponto de interferência */}
-              <circle cx="124" cy="182" r="96" fill="url(#ruidoFocalGlow)" />
-
-              {/* Conjunto de ondas A — centro deslocado superior esquerdo */}
-              <g className="ruido-wave-group-a">
-                {[14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182, 196, 210, 224].map(
-                  (r, idx) => (
-                    <circle
-                      key={`wave-a-${r}`}
-                      cx="96"
-                      cy="146"
-                      r={r}
-                      stroke="#f4f1ea"
-                      strokeWidth={idx < 3 ? "0.95" : "0.75"}
-                      strokeOpacity={Math.max(0.06, 0.24 - idx * 0.011)}
-                    />
-                  )
-                )}
-                <circle cx="96" cy="146" r="2.2" fill="#f4f1ea" fillOpacity="0.55" />
-              </g>
-
-              {/* Conjunto de ondas B — centro deslocado inferior direito (padrão moiré) */}
-              <g className="ruido-wave-group-b">
-                {[14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182, 196, 210, 224].map(
-                  (r, idx) => (
-                    <circle
-                      key={`wave-b-${r}`}
-                      cx="152"
-                      cy="218"
-                      r={r}
-                      stroke={idx < 2 ? "#ff4d2e" : "#d4d4d8"}
-                      strokeWidth={idx < 2 ? "1" : "0.75"}
-                      strokeOpacity={
-                        idx < 2
-                          ? 0.42 - idx * 0.12
-                          : Math.max(0.055, 0.22 - idx * 0.01)
-                      }
-                    />
-                  )
-                )}
-                <circle cx="152" cy="218" r="2.6" fill="#ff4d2e" fillOpacity="0.88" />
-              </g>
-
-              {/* Assinatura extremamente sutil integrada ao padrão de ondas */}
-              <text
-                x="122"
-                y="334"
-                textAnchor="middle"
-                fill="#f4f1ea"
-                fillOpacity="0.16"
-                style={{
-                  fontFamily: "var(--font-ibm-mono), ui-monospace, monospace",
-                  fontSize: "10px",
-                  letterSpacing: "0.42em",
-                }}
-              >
-                RUÍDO
-              </text>
-            </svg>
+          {/* Portal central 2:3 em arco vertical — Fotografia atmosférica de interferência em água escura */}
+          <div className="iskra-center-art relative overflow-hidden rounded-t-full border border-[rgba(148,197,216,0.14)] bg-[#0b0b0b]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/ruido-hero-arch.jpg"
+              alt={heroImageAlt}
+              data-testid="ruido-hero-arch-photo"
+              loading="eager"
+              decoding="async"
+              draggable={false}
+              className="ruido-arch-photo block h-full w-full object-cover object-center"
+            />
+            {/* Vinheta radial e fusão na base para o preto fosco do hero */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0b]/70 via-transparent to-transparent"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse at 50% 42%, rgba(12,12,12,0) 38%, rgba(12,12,12,0.55) 82%, rgba(12,12,12,0.88) 100%), linear-gradient(to top, #0c0c0c 0%, rgba(12,12,12,0.42) 26%, rgba(12,12,12,0) 56%)",
+              }}
             />
           </div>
 
@@ -905,7 +816,7 @@ export function OrbitHero({
           type="button"
           onClick={handleImpulsePrev}
           aria-label="Girar órbita para trás"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff4d2e]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#94C5D8]"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -913,7 +824,7 @@ export function OrbitHero({
           type="button"
           onClick={handleImpulseNext}
           aria-label="Girar órbita para frente"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff4d2e]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] text-white/35 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#94C5D8]"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

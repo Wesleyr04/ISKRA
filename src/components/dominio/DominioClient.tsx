@@ -460,7 +460,7 @@ export function DominioClient({
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="font-mono text-[10px] tracking-[0.16em] text-[#d9483b] uppercase">
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
                 Identidade no DOMÍNIO
               </p>
               <h2 className="font-serif text-xl text-[#F5F5F7]">
@@ -996,7 +996,7 @@ export function DominioClient({
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 select-none [&::-webkit-details-marker]:hidden">
               <div className="min-w-0 space-y-0.5">
-                <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff4d2e] uppercase">
+                <p className="font-mono text-[10px] tracking-[0.2em] text-[#6FA3B8] uppercase">
                   NA RUA
                 </p>
                 <p className="text-xs text-[#F5F5F7]/85">

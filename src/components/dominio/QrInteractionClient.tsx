@@ -188,7 +188,7 @@ export function QrInteractionClient({
       {geoError ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 p-3.5 space-y-2.5"
+          className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 space-y-2.5"
         >
           <p className="text-xs leading-relaxed text-[#F5F5F7]">
             {geoError.message}

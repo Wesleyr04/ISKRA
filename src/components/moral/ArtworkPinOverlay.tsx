@@ -21,7 +21,7 @@ export interface ArtworkPinOverlayProps {
   readonly onPickPosition?: (coords: PinPointCoords) => void;
 }
 
-const DEFAULT_PIN_ACCENT = "#ff4d2e";
+const DEFAULT_PIN_ACCENT = "#6FA3B8";
 
 /**
  * SVG vetorial minimalista próprio do ISKRA:

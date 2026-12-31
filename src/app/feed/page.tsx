@@ -40,7 +40,7 @@ export default function FeedPage({
   searchParams: Promise<{ id?: string; novo?: string }>;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0b0b] text-[#f4f1ea] selection:bg-[#d9483b] selection:text-white md:h-screen md:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-[#0b0b0b] text-[#f4f1ea] selection:bg-[#6FA3B8] selection:text-[#0c0c0c] md:h-screen md:overflow-hidden">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-none focus:bg-white focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:tracking-[0.14em] focus:text-[#0b0b0b] focus:uppercase"

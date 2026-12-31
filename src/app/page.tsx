@@ -34,7 +34,7 @@ export default function HomePage() {
         <section id="feed" className="scroll-mt-20 py-12 md:py-16">
           <div className="mb-6 flex items-end justify-between gap-4 md:mb-8">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#d9483b]">
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6FA3B8]">
                 REGISTROS · EM PROPAGAÇÃO
               </p>
               <h2 className="mt-2 font-serif text-3xl font-normal text-[#f4f1ea] md:text-4xl">
@@ -43,7 +43,7 @@ export default function HomePage() {
             </div>
             <Link
               href="/feed"
-              className="hidden font-mono text-[11px] uppercase tracking-[0.18em] text-[#f4f1ea]/65 transition hover:text-[#d9483b] sm:inline-block"
+              className="hidden font-mono text-[11px] uppercase tracking-[0.18em] text-[#f4f1ea]/65 transition hover:text-[#94C5D8] sm:inline-block"
             >
               Abrir feed →
             </Link>
@@ -64,7 +64,7 @@ export default function HomePage() {
         <section className="py-12 md:py-20">
           <div className="flex flex-col justify-between gap-8 border border-[#222222] bg-[#111111] p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-lg">
-              <div className="mb-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#d9483b]">
+              <div className="mb-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#6FA3B8]">
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Disputa Mensal</span>
               </div>
@@ -80,7 +80,7 @@ export default function HomePage() {
 
             <Link
               href="/dominio"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-none border border-[#d9483b] px-6 py-3 font-mono text-xs font-medium uppercase tracking-widest text-[#d9483b] transition hover:bg-[#d9483b] hover:text-white"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-none border border-[#6FA3B8] px-6 py-3 font-mono text-xs font-medium uppercase tracking-widest text-[#94C5D8] transition hover:bg-[#6FA3B8] hover:text-[#0c0c0c]"
             >
               <span>Entrar no mapa</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

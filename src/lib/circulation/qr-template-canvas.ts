@@ -236,7 +236,7 @@ export function renderQrTemplateToCanvas(
     const strokeWidth = Math.max(2, Math.round(canvas.width * 0.004));
     const half = strokeWidth / 2;
     ctx.save();
-    ctx.strokeStyle = "#d9483b";
+    ctx.strokeStyle = "#6FA3B8";
     ctx.lineWidth = strokeWidth;
     ctx.strokeRect(
       rect.left + half,

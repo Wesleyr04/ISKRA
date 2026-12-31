@@ -70,7 +70,7 @@ async function VulgoProfileContent({
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-8 md:px-8 md:py-12 space-y-10">
       <header className="space-y-4 border-b border-white/10 pb-8">
-        <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.24em] text-[#ff4d2e] uppercase">
+        <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.24em] text-[#6FA3B8] uppercase">
           <span
             aria-hidden="true"
             className="size-2.5 shrink-0 rounded-full"
@@ -115,10 +115,10 @@ async function VulgoProfileContent({
               <Link
                 key={nb.id}
                 href="/dominio"
-                className="inline-flex items-center gap-1.5 rounded-sm border border-[#ff4d2e]/35 bg-[#141414] px-2.5 py-1 font-mono text-[11px] text-[#f4f1ea]/85 transition-colors hover:border-[#ff4d2e] hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-[rgba(111,163,184,0.35)] bg-[#141414] px-2.5 py-1 font-mono text-[11px] text-[#f4f1ea]/85 transition-colors hover:border-[#6FA3B8] hover:text-white"
               >
                 <MapPin
-                  className="size-3 text-[#ff4d2e]"
+                  className="size-3 text-[#6FA3B8]"
                   aria-hidden="true"
                 />
                 <span>
@@ -145,7 +145,7 @@ async function VulgoProfileContent({
           <div className="pt-2">
             <Link
               href="/obras"
-              className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.14em] text-[#ff4d2e] uppercase hover:underline"
+              className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.14em] text-[#6FA3B8] uppercase hover:text-[#94C5D8] hover:underline"
             >
               <span>Explorar obras</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />

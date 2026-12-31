@@ -330,7 +330,7 @@ export function ArtworkPinsPanel({
                 <button
                   type="button"
                   onClick={handleSwitchParticipant}
-                  className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+                  className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#94C5D8] cursor-pointer"
                 >
                   Trocar
                 </button>
@@ -340,7 +340,7 @@ export function ArtworkPinsPanel({
                 type="button"
                 disabled={busy}
                 onClick={handleRemovePin}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#ff4d2e] hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] disabled:opacity-50 cursor-pointer"
               >
                 <PinOff className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
@@ -356,7 +356,7 @@ export function ArtworkPinsPanel({
                   setCollectionAuthOpen(false);
                   onOpenComposer();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#ff4d2e] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#6FA3B8] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-[#0c0c0c] uppercase transition-colors hover:bg-[#94C5D8] disabled:opacity-50 cursor-pointer"
               >
                 <Pin className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Alfinetar</span>
@@ -407,7 +407,7 @@ export function ArtworkPinsPanel({
             className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
           >
             <MapPin
-              className="size-3.5 shrink-0 text-[#ff4d2e]"
+              className="size-3.5 shrink-0 text-[#6FA3B8]"
               aria-hidden="true"
             />
             {showPinsLayer ? (
@@ -530,7 +530,7 @@ export function ArtworkPinsPanel({
               <button
                 type="button"
                 onClick={handleSwitchParticipant}
-                className="font-mono text-[11px] text-[#F5F5F7] underline underline-offset-4 hover:text-[#ff4d2e] cursor-pointer"
+                className="font-mono text-[11px] text-[#F5F5F7] underline underline-offset-4 hover:text-[#94C5D8] cursor-pointer"
               >
                 Trocar
               </button>
@@ -615,7 +615,7 @@ export function ArtworkPinsPanel({
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#ff4d2e] px-4 py-2.5 font-mono text-[11px] font-medium text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer sm:flex-none"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#6FA3B8] px-4 py-2.5 font-mono text-[11px] font-medium text-[#0c0c0c] uppercase transition-colors hover:bg-[#94C5D8] disabled:opacity-50 cursor-pointer sm:flex-none"
             >
               <Pin className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{busy ? "Validando GPS..." : "Confirmar alfinete"}</span>
@@ -641,7 +641,7 @@ export function ArtworkPinsPanel({
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3 py-2.5 space-y-2 text-xs text-[#F5F5F7]"
+          className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 space-y-2 text-xs text-[#F5F5F7]"
         >
           <p className="leading-relaxed">{errorMessage}</p>
           {geoRetryAvailable && isComposing ? (

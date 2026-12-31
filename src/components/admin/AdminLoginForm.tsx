@@ -128,7 +128,7 @@ export function AdminLoginForm({
         <div className="space-y-4 border-b border-white/[0.08] pb-5">
           <IskraLogo variant="compact" tone="dark" size="sm" />
           <div>
-            <p className="font-mono text-[11px] tracking-[0.18em] text-[#ff4d2e] uppercase">
+            <p className="font-mono text-[11px] tracking-[0.18em] text-[#6FA3B8] uppercase">
               Painel Administrativo · RBAC
             </p>
             <h1 className="mt-1 font-serif text-3xl text-[#F5F5F7]">

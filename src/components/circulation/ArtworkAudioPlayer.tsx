@@ -103,7 +103,7 @@ export function ArtworkAudioPlayer({ src, title }: ArtworkAudioPlayerProps) {
 
         <span className="inline-flex min-w-0 max-w-[38%] shrink-0 items-center gap-1.5 text-xs font-medium text-[#F5F5F7]">
           <Volume2
-            className="size-3.5 shrink-0 text-[#ff4d2e]"
+            className="size-3.5 shrink-0 text-[#6FA3B8]"
             aria-hidden="true"
           />
           <span className="truncate">{title || "Áudio da obra"}</span>

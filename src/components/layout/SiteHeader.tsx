@@ -70,7 +70,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                   className={cn(
                     "text-xs uppercase tracking-widest transition-colors",
                     active
-                      ? "text-[#ff4d2e]"
+                      ? "text-[#6FA3B8]"
                       : "text-white/60 hover:text-white"
                   )}
                 >
@@ -83,7 +83,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
           {!isOnPublishRoute ? (
             <Link
               href={ISKRA_PRIMARY_ACTION.href}
-              className="flex items-center gap-2 border border-white/20 px-4 py-2 text-xs uppercase tracking-widest text-white transition hover:border-[#ff4d2e] hover:text-[#ff4d2e]"
+              className="flex items-center gap-2 border border-white/20 px-4 py-2 text-xs uppercase tracking-widest text-white transition hover:border-[#6FA3B8] hover:text-[#94C5D8]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{ISKRA_PRIMARY_ACTION.label}</span>
@@ -110,7 +110,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             className={cn(
               "inline-flex items-center border px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors rounded-none",
               isRouteActive(pathname, "/feed")
-                ? "border-[#d9483b] bg-[#d9483b]/15 text-[#d9483b]"
+                ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#94C5D8]"
                 : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
             )}
           >
@@ -122,7 +122,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             className={cn(
               "inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors rounded-none",
               isRouteActive(pathname, "/colecao")
-                ? "border-[#ff4d2e] bg-[#ff4d2e]/15 text-[#ff4d2e]"
+                ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#94C5D8]"
                 : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
             )}
           >
@@ -147,7 +147,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 py-1 text-[10px] uppercase tracking-wider transition-colors",
-                  active ? "text-[#ff4d2e]" : "text-white/50"
+                  active ? "text-[#6FA3B8]" : "text-white/50"
                 )}
               >
                 <Icon
@@ -165,7 +165,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             aria-current={isOnPublishRoute ? "page" : undefined}
             className="flex flex-col items-center justify-center gap-1 py-1 text-[10px] uppercase tracking-wider text-white"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ff4d2e] text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#6FA3B8] text-[#0c0c0c]">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span>{ISKRA_PRIMARY_ACTION.label}</span>

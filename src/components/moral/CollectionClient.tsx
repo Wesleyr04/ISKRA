@@ -134,7 +134,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
     return (
       <section className="mx-auto max-w-md rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
         <div className="space-y-2">
-          <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff4d2e] uppercase">
+          <p className="font-mono text-[10px] tracking-[0.2em] text-[#6FA3B8] uppercase">
             Espaço Privado · Vulgo + PIN
           </p>
           <h1 className="font-serif text-3xl text-[#F5F5F7]">
@@ -194,7 +194,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
           {errorMessage ? (
             <p
               role="alert"
-              className="rounded-lg border border-[#ff4d2e]/40 bg-[#ff4d2e]/10 px-3 py-2 text-xs text-[#F5F5F7]"
+              className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-[#F5F5F7]"
             >
               {errorMessage}
             </p>
@@ -226,7 +226,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div className="space-y-2">
-          <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] text-[#ff4d2e] uppercase">
+          <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] text-[#6FA3B8] uppercase">
             <BookmarkCheck className="size-3.5" aria-hidden="true" />
             <span>Coleção Privada · {collection.participant.vulgo}</span>
           </p>
@@ -303,7 +303,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       href={`/vulgo/${item.artist.vulgo_slug}`}
-                      className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#F5F5F7]/85 hover:text-[#ff4d2e]"
+                      className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#F5F5F7]/85 hover:text-[#94C5D8]"
                     >
                       <span
                         aria-hidden="true"
@@ -379,7 +379,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                 <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
                   <Link
                     href={`/obra/${item.slug}`}
-                    className="font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase underline underline-offset-4 hover:text-[#ff4d2e]"
+                    className="font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase underline underline-offset-4 hover:text-[#94C5D8]"
                   >
                     Abrir obra →
                   </Link>
@@ -387,7 +387,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
                     type="button"
                     disabled={removingId === item.artwork_id}
                     onClick={() => void handleRemoveFromCollection(item.artwork_id)}
-                    className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8E8E93] uppercase hover:text-[#ff4d2e] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8E8E93] uppercase hover:text-red-400 disabled:opacity-50 cursor-pointer"
                   >
                     <BookmarkX className="size-3.5" aria-hidden="true" />
                     <span>

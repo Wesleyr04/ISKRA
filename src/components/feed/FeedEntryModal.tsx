@@ -310,7 +310,7 @@ export function FeedEntryModal({
         {/* Header do Modal */}
         <div className="flex items-center justify-between border-b border-[#222222] px-6 py-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#d9483b]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
               FEED · NOVO REGISTRO
             </p>
             <h2
@@ -352,7 +352,7 @@ export function FeedEntryModal({
                     className={cn(
                       "rounded-none border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] transition cursor-pointer",
                       active
-                        ? "border-[#d9483b] bg-[#d9483b]/15 text-[#f4f1ea]"
+                        ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#f4f1ea]"
                         : "border-[#222222] bg-[#0b0b0b] text-[#f4f1ea]/60 hover:border-[#f4f1ea]/35 hover:text-white"
                     )}
                   >
@@ -514,7 +514,7 @@ export function FeedEntryModal({
             <div className="border border-[#222222] bg-[#0b0b0b] p-4 space-y-2">
               <label
                 htmlFor="feed-media-file"
-                className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#d9483b]"
+                className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#6FA3B8]"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -532,7 +532,7 @@ export function FeedEntryModal({
                     : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 }
                 onChange={handleMediaFileChange}
-                className="block w-full text-xs text-[#f4f1ea]/75 file:mr-3 file:rounded-none file:border file:border-[#222222] file:bg-[#111111] file:px-3 file:py-1.5 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.14em] file:text-[#f4f1ea] hover:file:border-[#d9483b]"
+                className="block w-full text-xs text-[#f4f1ea]/75 file:mr-3 file:rounded-none file:border file:border-[#222222] file:bg-[#111111] file:px-3 file:py-1.5 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.14em] file:text-[#f4f1ea] hover:file:border-[#6FA3B8]"
               />
               {mediaFile ? (
                 <p className="font-mono text-[11px] text-[#f4f1ea]/65">
@@ -570,7 +570,7 @@ export function FeedEntryModal({
           {errorMsg ? (
             <p
               role="alert"
-              className="border border-[#d9483b]/60 bg-[#d9483b]/10 px-3.5 py-2.5 font-mono text-xs text-[#f4f1ea]"
+              className="border border-red-500/60 bg-red-500/10 px-3.5 py-2.5 font-mono text-xs text-[#f4f1ea]"
             >
               {errorMsg}
             </p>
@@ -589,7 +589,7 @@ export function FeedEntryModal({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-none border border-[#d9483b] bg-[#d9483b] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-white transition hover:bg-[#c13c30] disabled:opacity-50 cursor-pointer"
+              className="rounded-none border border-[#6FA3B8] bg-[#6FA3B8] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#0c0c0c] transition hover:bg-[#94C5D8] hover:border-[#94C5D8] disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (statusLabel ?? "Publicando...") : "+ PUBLICAR NO FEED"}
             </button>
