@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, RefreshCw } from "lucide-react";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import {
   exportQrTemplateCanvasToJpeg,
@@ -29,9 +29,15 @@ export interface ArtworkQrKitSectionProps {
    * quando `templates` chega vazio (ex.: vindo do Router Cache).
    */
   readonly autoRefreshWhenEmpty?: boolean;
+  /** Modo de disposição: `"lateral"` para a coluna ao lado do QR puro em `/enviar`. */
+  readonly layout?: "default" | "lateral";
 }
 
 type FetchPhase = "idle" | "loading" | "loaded" | "error";
+type CardStatus = "loading" | "ready" | "error";
+
+const PREVIEW_MAX_CANVAS_PX = 1200;
+const EXPORT_MAX_CANVAS_PX = 2048;
 
 interface QrTemplateCardProps {
   readonly tpl: PublicQrPromoTemplateDTO;
@@ -42,9 +48,10 @@ interface QrTemplateCardProps {
 }
 
 /**
- * Card de arte de divulgação com Fonte Única de Verdade:
- * o próprio `<canvas>` renderizado por `renderQrTemplateToCanvas` exibe o preview
- * e gera o arquivo `.jpg` na exportação (identidade pixel-a-pixel garantida).
+ * Card isolado de arte de divulgação (Fonte Única de Verdade):
+ * - Nunca renderiza `<img>` concorrente sem `crossOrigin` (evita envenenamento de cache CORS no Chrome/Safari);
+ * - Limita o `<canvas>` de preview a 1200px (evita estouro de RAM em templates 3543×3543 no iOS Safari);
+ * - Isola loading, erro e botão "Tentar novamente" individualmente, sem nunca quebrar o QR puro nem os demais templates.
  */
 function QrTemplateCard({
   tpl,
@@ -54,7 +61,9 @@ function QrTemplateCard({
   qrUrl,
 }: QrTemplateCardProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const [canvasReady, setCanvasReady] = React.useState(false);
+  const loadedImageRef = React.useRef<HTMLImageElement | null>(null);
+  const [status, setStatus] = React.useState<CardStatus>("loading");
+  const [retryToken, setRetryToken] = React.useState(0);
   const [exporting, setExporting] = React.useState(false);
 
   const serverFallbackHref = `/api/artworks/${artworkSlug}/qr-kit?template=${encodeURIComponent(tpl.slug)}`;
@@ -68,7 +77,13 @@ function QrTemplateCard({
 
   React.useEffect(() => {
     let cancelled = false;
-    const targetQrPx = Math.max(256, Math.round(tpl.imageWidth * tpl.qrSizeRatio));
+    loadedImageRef.current = null;
+
+    const previewWidth = Math.min(tpl.imageWidth, PREVIEW_MAX_CANVAS_PX);
+    const targetQrPx = Math.max(
+      256,
+      Math.round(previewWidth * tpl.qrSizeRatio)
+    );
 
     Promise.all([
       loadTemplateImageForCanvas(tpl.imageUrl),
@@ -79,9 +94,15 @@ function QrTemplateCard({
       }),
     ])
       .then(([templateImg, qrSource]) => {
-        if (cancelled || !canvasRef.current) return;
+        if (cancelled) return;
+        loadedImageRef.current = templateImg;
+        const canvas = canvasRef.current;
+        if (!canvas) {
+          setStatus("error");
+          return;
+        }
         const drawn = renderQrTemplateToCanvas({
-          canvas: canvasRef.current,
+          canvas,
           templateImage: templateImg,
           qrSource,
           placement: {
@@ -90,14 +111,13 @@ function QrTemplateCard({
             qrSizeRatio: tpl.qrSizeRatio,
           },
           showEditorGuide: false,
+          maxCanvasDimension: PREVIEW_MAX_CANVAS_PX,
         });
-        if (drawn) {
-          setCanvasReady(true);
-        }
+        setStatus(drawn ? "ready" : "error");
       })
       .catch(() => {
         if (!cancelled) {
-          setCanvasReady(false);
+          setStatus("error");
         }
       });
 
@@ -106,6 +126,7 @@ function QrTemplateCard({
     };
   }, [
     effectiveQrUrl,
+    retryToken,
     tpl.imageUrl,
     tpl.imageWidth,
     tpl.qrQuietZone,
@@ -113,6 +134,11 @@ function QrTemplateCard({
     tpl.qrXRatio,
     tpl.qrYRatio,
   ]);
+
+  const handleRetryCard = () => {
+    setStatus("loading");
+    setRetryToken((c) => c + 1);
+  };
 
   const triggerServerFallbackDownload = React.useCallback(() => {
     const link = document.createElement("a");
@@ -124,17 +150,50 @@ function QrTemplateCard({
   }, [artworkSlug, serverFallbackHref, tpl.slug]);
 
   const handleDownloadJpg = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !canvasReady) {
+    const previewCanvas = canvasRef.current;
+    if (status !== "ready" || !previewCanvas) {
       triggerServerFallbackDownload();
       return;
     }
+
     setExporting(true);
     try {
+      const templateImg = loadedImageRef.current;
+      if (templateImg) {
+        const exportCanvas = document.createElement("canvas");
+        const exportBaseW = Math.min(tpl.imageWidth, EXPORT_MAX_CANVAS_PX);
+        const qrPx = Math.max(256, Math.round(exportBaseW * tpl.qrSizeRatio));
+        const qrSource = await generateQrSourceCanvas({
+          qrUrl: effectiveQrUrl,
+          qrQuietZone: tpl.qrQuietZone,
+          targetSizePx: qrPx,
+        });
+        const drawn = renderQrTemplateToCanvas({
+          canvas: exportCanvas,
+          templateImage: templateImg,
+          qrSource,
+          placement: {
+            qrXRatio: tpl.qrXRatio,
+            qrYRatio: tpl.qrYRatio,
+            qrSizeRatio: tpl.qrSizeRatio,
+          },
+          showEditorGuide: false,
+          maxCanvasDimension: EXPORT_MAX_CANVAS_PX,
+        });
+        if (drawn) {
+          await exportQrTemplateCanvasToJpeg(
+            exportCanvas,
+            `ruido-${artworkSlug}-${tpl.slug}.jpg`,
+            0.94
+          );
+          return;
+        }
+      }
+
       await exportQrTemplateCanvasToJpeg(
-        canvas,
+        previewCanvas,
         `ruido-${artworkSlug}-${tpl.slug}.jpg`,
-        0.95
+        0.94
       );
     } catch {
       triggerServerFallbackDownload();
@@ -147,7 +206,8 @@ function QrTemplateCard({
     <article
       key={tpl.id}
       data-artwork-id={artworkId}
-      className="flex flex-col justify-between gap-3 rounded-none border border-[#222222] bg-[#111111] p-3.5"
+      data-testid={`qr-kit-card-${tpl.slug}`}
+      className="flex min-w-[230px] snap-start flex-col justify-between gap-3 rounded-none border border-[#222222] bg-[#111111] p-3.5 sm:min-w-0"
     >
       <div className="space-y-2.5">
         <div
@@ -160,15 +220,45 @@ function QrTemplateCard({
             ref={canvasRef}
             aria-label={`${tpl.name} — prévia com QR Code de ${artworkTitle}`}
             data-testid={`qr-kit-canvas-${tpl.slug}`}
-            className="block h-auto w-full"
+            className={`block h-auto w-full transition-opacity duration-200 ${
+              status === "ready" ? "opacity-100" : "opacity-0"
+            }`}
           />
-          {!canvasReady ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={tpl.imageUrl}
-              alt={`${tpl.name} — carregando prévia`}
-              className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-65"
-            />
+
+          {status === "loading" ? (
+            <div
+              role="status"
+              data-testid={`qr-kit-loading-${tpl.slug}`}
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0b0b0b] p-4 text-center"
+            >
+              <span className="font-mono text-[10px] tracking-[0.14em] text-[#6FA3B8] uppercase">
+                Montando arte...
+              </span>
+            </div>
+          ) : null}
+
+          {status === "error" ? (
+            <div
+              role="alert"
+              data-testid={`qr-kit-error-${tpl.slug}`}
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#0b0b0b] p-4 text-center"
+            >
+              <AlertCircle
+                className="size-4 text-red-400"
+                aria-hidden="true"
+              />
+              <p className="font-mono text-[10px] leading-relaxed text-[#f4f1ea]/75">
+                Não foi possível renderizar a prévia desta arte.
+              </p>
+              <button
+                type="button"
+                onClick={handleRetryCard}
+                className="inline-flex items-center gap-1.5 border border-[#222222] bg-[#111111] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.12em] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] cursor-pointer"
+              >
+                <RefreshCw className="size-3" aria-hidden="true" />
+                <span>Tentar novamente</span>
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -186,7 +276,7 @@ function QrTemplateCard({
         <button
           type="button"
           onClick={() => void handleDownloadJpg()}
-          disabled={exporting}
+          disabled={exporting || status === "loading"}
           className="inline-flex w-full items-center justify-center gap-2 rounded-none border border-[#222222] bg-[#0b0b0b] px-3 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:bg-[#6FA3B8] hover:text-[#0c0c0c] disabled:opacity-50 cursor-pointer"
         >
           <Download className="size-3.5" aria-hidden="true" />
@@ -206,11 +296,10 @@ function QrTemplateCard({
 }
 
 /**
- * Seção "Artes de divulgação" (Kit QR) exibida abaixo do QR Code cru (PNG/SVG)
+ * Seção "Artes de divulgação" (Kit QR) exibida lateralmente ao QR Code puro
  * na tela pós-publicação de `/enviar`.
- * - Preview e exportação `.jpg` compartilham o mesmo `<canvas>` via `renderQrTemplateToCanvas`.
- * - No modo `forceLiveFetch`, nunca some silenciosamente: mostra carregamento,
- *   oferece "Tentar novamente" em erro e só oculta após confirmação `200 OK` com `0` artes.
+ * - Cada template tem estado isolado de carregamento, erro e "Tentar novamente";
+ * - No modo `forceLiveFetch`, busca `/api/qr-templates` (`no-store`) sem desaparecer silenciosamente.
  */
 export function ArtworkQrKitSection({
   artworkId,
@@ -220,6 +309,7 @@ export function ArtworkQrKitSection({
   templates,
   forceLiveFetch = false,
   autoRefreshWhenEmpty = false,
+  layout = "default",
 }: ArtworkQrKitSectionProps) {
   const [fetchedTemplates, setFetchedTemplates] = React.useState<
     PublicQrPromoTemplateDTO[] | null
@@ -272,20 +362,19 @@ export function ArtworkQrKitSection({
   const activeTemplates =
     fetchedTemplates !== null ? fetchedTemplates : templates;
 
+  const wrapperClass =
+    layout === "lateral"
+      ? "space-y-4"
+      : "space-y-4 border-t border-[#222222] pt-5";
+
   if (activeTemplates.length === 0) {
     if (forceLiveFetch && phase === "loading") {
       return (
-        <section
-          aria-label="Artes de divulgação"
-          className="space-y-2 border-t border-[#222222] pt-5"
-        >
+        <section aria-label="Artes de divulgação" className={wrapperClass}>
           <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
             Artes de divulgação
           </p>
-          <p
-            role="status"
-            className="font-mono text-xs text-[#f4f1ea]/55 animate-pulse"
-          >
+          <p role="status" className="font-mono text-xs text-[#f4f1ea]/55">
             Carregando artes de divulgação...
           </p>
         </section>
@@ -294,15 +383,15 @@ export function ArtworkQrKitSection({
 
     if (forceLiveFetch && phase === "error") {
       return (
-        <section
-          aria-label="Artes de divulgação"
-          className="space-y-3 border-t border-[#222222] pt-5"
-        >
+        <section aria-label="Artes de divulgação" className={wrapperClass}>
           <div className="space-y-1">
             <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
               Artes de divulgação
             </p>
-            <p role="alert" className="text-xs leading-relaxed text-[#f4f1ea]/60">
+            <p
+              role="alert"
+              className="text-xs leading-relaxed text-[#f4f1ea]/60"
+            >
               Não foi possível carregar as artes de divulgação agora.
             </p>
           </div>
@@ -322,21 +411,24 @@ export function ArtworkQrKitSection({
   }
 
   return (
-    <section
-      aria-label="Artes de divulgação"
-      className="space-y-4 border-t border-[#222222] pt-5"
-    >
+    <section aria-label="Artes de divulgação" className={wrapperClass}>
       <div className="space-y-1">
         <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
-          Artes de divulgação
+          Artes de divulgação (opcionais)
         </p>
-        <p className="text-xs leading-relaxed text-[#f4f1ea]/60">
-          Escolha um formato pronto com o QR Code oficial desta obra já
-          encaixado — o arquivo baixado é idêntico à prévia exibida abaixo.
+        <p className="text-xs leading-relaxed text-[#f4f1ea]/65">
+          Se quiser apoio para divulgar ou colar na rua, escolha abaixo uma arte
+          pronta já com o QR Code oficial desta obra encaixado.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div
+        className={
+          layout === "lateral"
+            ? "flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2"
+        }
+      >
         {activeTemplates.map((tpl) => (
           <QrTemplateCard
             key={tpl.id}

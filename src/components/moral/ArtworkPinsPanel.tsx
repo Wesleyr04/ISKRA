@@ -407,7 +407,7 @@ export function ArtworkPinsPanel({
             className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
           >
             <MapPin
-              className="size-3.5 shrink-0 text-[#6FA3B8]"
+              className="size-3.5 shrink-0 text-[var(--pin-color,#DC2626)]"
               aria-hidden="true"
             />
             {showPinsLayer ? (

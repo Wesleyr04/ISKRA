@@ -63,7 +63,8 @@ const HERO_COPY = {
   kicker: "CRIE. CIRCULE. INTERAJA.",
   titleLine1: "Só o movimento",
   titleLine2: "liberta a estátua.",
-  subtitle: "Lance a pedra. Espalhe o sinal. Atravesse outras obras.",
+  subtitle:
+    "Emissão, propagação e interferência de frequências em espaço compartilhado.",
 } as const;
 
 const ROUTE_CARDS: readonly OrbitRouteCard[] = [
@@ -242,7 +243,9 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 export function OrbitHero({
   featuredArtworks,
   artworks,
-  heroImageAlt = "Padrão de interferência de ondas concêntricas do RUÍDO",
+  heroVideoWebmSrc,
+  heroVideoMp4Src,
+  heroImageAlt = "Superfície de água noturna em repouso no portal central do RUÍDO",
   className,
 }: OrbitHeroProps) {
   const router = useRouter();
@@ -607,8 +610,7 @@ export function OrbitHero({
           border: 1px solid rgba(148, 197, 216, 0.14);
           background: #0b0b0b;
           overflow: hidden;
-          pointer-events: auto;
-          cursor: pointer;
+          pointer-events: none;
         }
         .iskra-ringwrap {
           position: absolute;
@@ -759,10 +761,11 @@ export function OrbitHero({
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Portal central 2:3 em arco vertical — Água noturna + impacto de pedra a cada 21s */}
+          {/* Portal central 2:3 em arco vertical — Fotografia limpa de água noturna + suporte opcional a vídeo 21s */}
           <HeroWaterPortal
             alt={heroImageAlt}
-            shouldIgnoreClick={() => hasDraggedRef.current}
+            videoMp4Src={heroVideoMp4Src}
+            videoWebmSrc={heroVideoWebmSrc}
           />
 
           {/* Anel 3D inclinado em perspectiva com 3 rotas + Top 3 obras */}

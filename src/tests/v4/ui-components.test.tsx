@@ -133,7 +133,7 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(screen.getByText("liberta a estátua.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Lance a pedra. Espalhe o sinal. Atravesse outras obras."
+        "Emissão, propagação e interferência de frequências em espaço compartilhado."
       )
     ).toBeInTheDocument();
 

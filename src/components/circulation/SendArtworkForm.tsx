@@ -11,6 +11,7 @@ import {
   ImagePlus,
   KeyRound,
   Music,
+  Plus,
   RefreshCw,
   Trash2,
 } from "lucide-react";
@@ -47,6 +48,10 @@ export interface SendArtworkFormProps {
   municipalCities?: readonly MunicipalCityOption[];
   qrTemplates?: readonly PublicQrPromoTemplateDTO[];
   storageSource: "supabase" | "preview";
+  /** Recibo exclusivamente público reconstruído no servidor via `/enviar?publicada=[slug]`. */
+  initialSubmitted?: SubmittedArtworkResult | null;
+  /** Slug presente na query `?publicada=...` para apoio de recuperação via `sessionStorage`. */
+  initialSubmittedSlug?: string | null;
 }
 
 interface VulgoCheckState {
@@ -59,9 +64,10 @@ interface VulgoCheckState {
   readonly suggested_accent_color: string;
 }
 
-interface SubmittedArtworkResult {
+export interface SubmittedArtworkResult {
   readonly artwork_id: string;
   readonly slug: string;
+  readonly title?: string;
   readonly qr_code: string;
   readonly qr_url: string;
   readonly status: string;
@@ -75,6 +81,86 @@ interface SubmittedArtworkResult {
     readonly svg: string;
   };
   readonly review_notice: string | null;
+}
+
+const POST_PUBLISH_STORAGE_KEY = "ruido:last-published-artwork";
+
+function persistPublicReceiptToSession(receipt: SubmittedArtworkResult): void {
+  if (typeof window === "undefined") return;
+  try {
+    // Armazena exclusivamente metadados públicos não sensíveis (nunca PIN, hash ou contatos)
+    const publicOnly: SubmittedArtworkResult = {
+      artwork_id: receipt.artwork_id,
+      slug: receipt.slug,
+      title: receipt.title,
+      qr_code: receipt.qr_code,
+      qr_url: receipt.qr_url,
+      status: receipt.status,
+      participant: {
+        vulgo: receipt.participant.vulgo,
+        vulgo_slug: receipt.participant.vulgo_slug,
+        accent_color: receipt.participant.accent_color,
+      },
+      qr_downloads: {
+        png: receipt.qr_downloads.png,
+        svg: receipt.qr_downloads.svg,
+      },
+      review_notice: receipt.review_notice,
+    };
+    window.sessionStorage.setItem(
+      POST_PUBLISH_STORAGE_KEY,
+      JSON.stringify(publicOnly)
+    );
+  } catch {
+    // Ignora quota/privacidade do sessionStorage
+  }
+}
+
+function clearPublicReceiptFromSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(POST_PUBLISH_STORAGE_KEY);
+  } catch {
+    // Ignora indisponibilidade de sessionStorage
+  }
+}
+
+function readPublicReceiptRawFromSession(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(POST_PUBLISH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function parseSessionReceiptForSlug(
+  raw: string | null,
+  expectedSlug: string | null
+): SubmittedArtworkResult | null {
+  if (!raw || !expectedSlug) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<SubmittedArtworkResult> | null;
+    if (
+      !parsed ||
+      typeof parsed.artwork_id !== "string" ||
+      typeof parsed.slug !== "string" ||
+      parsed.slug !== expectedSlug ||
+      typeof parsed.qr_code !== "string" ||
+      typeof parsed.qr_url !== "string" ||
+      !parsed.participant ||
+      !parsed.qr_downloads
+    ) {
+      return null;
+    }
+    return parsed as SubmittedArtworkResult;
+  } catch {
+    return null;
+  }
 }
 
 const PIN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
@@ -194,6 +280,8 @@ export function SendArtworkForm({
   municipalCities = [],
   qrTemplates = [],
   storageSource,
+  initialSubmitted = null,
+  initialSubmittedSlug = null,
 }: SendArtworkFormProps) {
   const [vulgo, setVulgo] = React.useState("");
   const [vulgoCheck, setVulgoCheck] = React.useState<VulgoCheckState | null>(
@@ -233,7 +321,75 @@ export function SendArtworkForm({
   const [stepMessage, setStepMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [submitted, setSubmitted] =
-    React.useState<SubmittedArtworkResult | null>(null);
+    React.useState<SubmittedArtworkResult | null>(initialSubmitted);
+  const [resetDismissedSession, setResetDismissedSession] =
+    React.useState(false);
+  const resultSectionRef = React.useRef<HTMLElement | null>(null);
+
+  const sessionReceiptRaw = React.useSyncExternalStore(
+    subscribeNoop,
+    readPublicReceiptRawFromSession,
+    () => null
+  );
+
+  const recoveredSessionReceipt = React.useMemo(() => {
+    if (resetDismissedSession) return null;
+    const slugFromQuery =
+      initialSubmittedSlug ??
+      (typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("publicada")
+        : null);
+    return parseSessionReceiptForSlug(sessionReceiptRaw, slugFromQuery);
+  }, [initialSubmittedSlug, resetDismissedSession, sessionReceiptRaw]);
+
+  const activeSubmitted = submitted ?? recoveredSessionReceipt;
+
+  // Rola automaticamente para o topo e move foco acessível ao exibir o resultado pós-publicação
+  React.useEffect(() => {
+    if (!activeSubmitted) return;
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      try {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+    }
+    resultSectionRef.current?.focus({ preventScroll: true });
+  }, [activeSubmitted]);
+
+  const handlePublishAnother = () => {
+    clearPublicReceiptFromSession();
+    setResetDismissedSession(true);
+    setSubmitted(null);
+    setTitle("");
+    setDescription("");
+    setMaterials("");
+    setTechTechnique("");
+    setTechDimensions("");
+    setTechYear("");
+    setTechSupport("");
+    setAudioTitle("");
+    setContactValue("");
+    setImages([]);
+    setAudioFile(null);
+    setErrorMessage(null);
+    setStepMessage(null);
+
+    if (typeof window !== "undefined") {
+      try {
+        window.history.replaceState(null, "", "/enviar");
+      } catch {
+        // Ignora ambientes restritos
+      }
+      if (typeof window.scrollTo === "function") {
+        try {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch {
+          window.scrollTo(0, 0);
+        }
+      }
+    }
+  };
 
   // Listas em cascata: Estado -> Cidade (com bairros + cidades municipais) -> Bairro
   const states = React.useMemo(() => {
@@ -624,7 +780,24 @@ export function SendArtworkForm({
         );
       }
 
-      setSubmitted(createData as SubmittedArtworkResult);
+      const receipt: SubmittedArtworkResult = {
+        ...(createData as SubmittedArtworkResult),
+        title: title.trim() || (createData as SubmittedArtworkResult).slug,
+      };
+      persistPublicReceiptToSession(receipt);
+      setResetDismissedSession(false);
+      if (typeof window !== "undefined") {
+        try {
+          window.history.replaceState(
+            null,
+            "",
+            `/enviar?publicada=${encodeURIComponent(receipt.slug)}`
+          );
+        } catch {
+          // Ignora ambientes onde replaceState não está disponível
+        }
+      }
+      setSubmitted(receipt);
       setStepMessage(null);
     } catch (err) {
       setStepMessage(null);
@@ -636,80 +809,123 @@ export function SendArtworkForm({
     }
   };
 
-  if (submitted) {
+  if (activeSubmitted) {
+    const resolvedTitle =
+      activeSubmitted.title?.trim() || title.trim() || activeSubmitted.slug;
+
     return (
-      <section className="mx-auto mb-6 max-w-2xl rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6">
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-[#4ADE80]" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="font-mono text-[11px] tracking-[0.16em] text-[#4ADE80] uppercase">
-              {submitted.status === "published"
-                ? "Obra publicada com QR Code permanente"
-                : "Obra recebida — em revisão"}
-            </p>
-            <h2 className="font-serif text-3xl text-[#F5F5F7]">
-              QR Code pronto para circular
-            </h2>
+      <section
+        ref={resultSectionRef}
+        tabIndex={-1}
+        aria-label="Resultado da publicação da obra"
+        data-testid="post-publish-result"
+        className="mx-auto mb-6 max-w-5xl rounded-2xl border border-white/15 bg-[#111113] p-6 sm:p-8 space-y-6 focus:outline-none"
+      >
+        <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <CheckCircle2
+              className="mt-0.5 size-6 shrink-0 text-[#4ADE80]"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-mono text-[11px] tracking-[0.16em] text-[#4ADE80] uppercase">
+                {activeSubmitted.status === "published"
+                  ? "Obra publicada com QR Code permanente"
+                  : "Obra recebida — em revisão"}
+              </p>
+              <h2 className="font-serif text-3xl text-[#F5F5F7]">
+                QR Code pronto para circular
+              </h2>
+              <p className="font-mono text-xs text-[#8E8E93]">
+                {resolvedTitle} · {activeSubmitted.participant.vulgo}
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handlePublishAnother}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 border border-white/15 bg-[#09090B] px-3.5 py-2 font-mono text-[11px] tracking-[0.12em] text-[#F5F5F7] uppercase transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] cursor-pointer"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Publicar outra obra</span>
+          </button>
         </div>
 
-        {submitted.review_notice ? (
+        {activeSubmitted.review_notice ? (
           <div className="rounded-xl border border-[#D0BD65]/40 bg-[#D0BD65]/10 p-4 text-xs leading-relaxed text-[#F5F5F7]">
-            {submitted.review_notice}
+            {activeSubmitted.review_notice}
           </div>
         ) : null}
 
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-white/10 bg-[#09090B] p-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={submitted.qr_downloads.svg}
-            alt={`QR Code permanente ${submitted.qr_code}`}
-            className="size-48 rounded-lg bg-white p-2"
-          />
-          <p className="font-mono text-xs text-[#8E8E93] break-all text-center">
-            {submitted.qr_url}
-          </p>
+        {/* Bloco lateralizado: Coluna 1 SEMPRE com QR Code puro em 1.º lugar; Coluna 2 com artes de apoio opcionais */}
+        <div
+          data-testid="post-publish-lateral-grid"
+          className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_1fr]"
+        >
+          {/* 1.º lugar obrigatório: QR Code puro */}
+          <div
+            data-testid="pure-qr-panel"
+            className="flex flex-col items-center gap-4 border border-white/10 bg-[#09090B] p-6"
+          >
+            <p className="self-start font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+              1 · QR Code puro (permanente)
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={activeSubmitted.qr_downloads.svg}
+              alt={`QR Code permanente ${activeSubmitted.qr_code}`}
+              className="size-48 rounded-lg bg-white p-2"
+            />
+            <p className="font-mono text-xs text-[#8E8E93] break-all text-center">
+              {activeSubmitted.qr_url}
+            </p>
 
-          <div className="flex flex-wrap justify-center gap-3">
-            <a
-              href={submitted.qr_downloads.png}
-              download
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-mono text-xs font-medium text-[#09090B] uppercase"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Baixar PNG</span>
-            </a>
-            <a
-              href={submitted.qr_downloads.svg}
-              download
-              className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-4 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Baixar SVG</span>
-            </a>
+            <div className="flex flex-wrap justify-center gap-3">
+              <a
+                href={activeSubmitted.qr_downloads.png}
+                download
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-mono text-xs font-medium text-[#09090B] uppercase"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Baixar PNG</span>
+              </a>
+              <a
+                href={activeSubmitted.qr_downloads.svg}
+                download
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-4 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Baixar SVG</span>
+              </a>
+            </div>
+          </div>
+
+          {/* 2.º lugar lateralizado: Artes de apoio opcionais isoladas individualmente */}
+          <div className="min-w-0 border border-white/10 bg-[#09090B] p-5 sm:p-6">
+            <ArtworkQrKitSection
+              artworkId={activeSubmitted.artwork_id}
+              artworkSlug={activeSubmitted.slug}
+              artworkTitle={resolvedTitle}
+              qrUrl={activeSubmitted.qr_url}
+              templates={qrTemplates}
+              forceLiveFetch
+              layout="lateral"
+            />
           </div>
         </div>
 
-        <ArtworkQrKitSection
-          artworkId={submitted.artwork_id}
-          artworkSlug={submitted.slug}
-          artworkTitle={title.trim() || submitted.slug}
-          qrUrl={submitted.qr_url}
-          templates={qrTemplates}
-          forceLiveFetch
-        />
-
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">
           <Link
-            href={`/vulgo/${submitted.participant.vulgo_slug}`}
+            href={`/vulgo/${activeSubmitted.participant.vulgo_slug}`}
             className="font-mono text-[#8E8E93] hover:text-[#F5F5F7]"
           >
-            Ver perfil de {submitted.participant.vulgo} →
+            Ver perfil de {activeSubmitted.participant.vulgo} →
           </Link>
-          {submitted.status === "published" ? (
+          {activeSubmitted.status === "published" ? (
             <Link
-              href={`/obra/${submitted.slug}`}
-              className="font-mono text-[#F5F5F7] underline underline-offset-4"
+              href={`/obra/${activeSubmitted.slug}`}
+              className="font-mono text-[#F5F5F7] underline underline-offset-4 hover:text-[#94C5D8]"
             >
               Abrir página da obra →
             </Link>

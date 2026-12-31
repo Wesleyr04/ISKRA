@@ -120,16 +120,13 @@ export function pointerEventToNormalizedQrPosition(params: {
   };
 }
 
-/**
- * Carrega a imagem do template com `crossOrigin = "anonymous"` para permitir
- * exportação limpa via `canvas.toBlob` / `canvas.toDataURL` sem taint CORS.
- */
-export function loadTemplateImageForCanvas(
-  src: string
+function loadImageDirect(
+  src: string,
+  useCrossOrigin: boolean
 ): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    if (!src.startsWith("blob:") && !src.startsWith("data:")) {
+    if (useCrossOrigin && !src.startsWith("blob:") && !src.startsWith("data:")) {
       img.crossOrigin = "anonymous";
     }
     img.decoding = "async";
@@ -138,6 +135,47 @@ export function loadTemplateImageForCanvas(
       reject(new Error("Não foi possível carregar a imagem da arte-base."));
     img.src = src;
   });
+}
+
+/**
+ * Carrega a imagem do template com `crossOrigin = "anonymous"` para permitir
+ * exportação limpa via `canvas.toBlob` / `canvas.toDataURL` sem taint CORS.
+ * Se o carregamento direto falhar (ex.: resposta antiga em cache HTTP sem CORS),
+ * faz fallback automático via `fetch(..., { mode: "cors", cache: "no-cache" })` + Blob URL.
+ */
+export async function loadTemplateImageForCanvas(
+  src: string
+): Promise<HTMLImageElement> {
+  try {
+    return await loadImageDirect(src, true);
+  } catch (directError) {
+    if (
+      src.startsWith("blob:") ||
+      src.startsWith("data:") ||
+      typeof fetch !== "function" ||
+      typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function"
+    ) {
+      throw directError;
+    }
+
+    const response = await fetch(src, {
+      mode: "cors",
+      cache: "no-cache",
+    });
+    if (!response.ok) {
+      throw new Error(
+        `Falha ao baixar imagem da arte-base (HTTP ${response.status}).`
+      );
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      return await loadImageDirect(objectUrl, false);
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    }
+  }
 }
 
 /**
@@ -183,22 +221,35 @@ export interface RenderQrTemplateToCanvasParams {
    * Não altera dimensões nem adiciona `fillRect` branco fora do QR.
    */
   readonly showEditorGuide?: boolean;
+  /**
+   * Limite opcional do maior lado do `<canvas>` em pixels (ex.: `1200` no preview mobile
+   * para evitar estouro de memória em templates 3543×3543 no iOS Safari). Quando omitido,
+   * utiliza as dimensões naturais completas da imagem-base.
+   */
+  readonly maxCanvasDimension?: number;
 }
 
 /**
  * FONTE ÚNICA DE VERDADE para preview e exportação dos templates de QR Code.
  *
- * - Ajusta `canvas.width` / `canvas.height` para `naturalWidth` / `naturalHeight` reais;
+ * - Ajusta `canvas.width` / `canvas.height` para `naturalWidth` / `naturalHeight` reais
+ *   (ou escala proporcionalmente preservando 100% da geometria quando `maxCanvasDimension` é definido);
  * - Desenha o template ocupando `(0, 0, canvas.width, canvas.height)`;
- * - Desenha o QR Code exatamente no retângulo `(left, top, size, size)` em pixels reais,
+ * - Desenha o QR Code exatamente no retângulo `(left, top, size, size)` em pixels proporcionais,
  *   com `imageSmoothingEnabled = false` para nitidez máxima dos módulos;
  * - Não desenha nenhum `fillRect` branco extra fora da área do QR.
  */
 export function renderQrTemplateToCanvas(
   params: RenderQrTemplateToCanvasParams
 ): QrCanvasPixelRect | null {
-  const { canvas, templateImage, qrSource, placement, showEditorGuide = false } =
-    params;
+  const {
+    canvas,
+    templateImage,
+    qrSource,
+    placement,
+    showEditorGuide = false,
+    maxCanvasDimension,
+  } = params;
 
   const naturalWidth =
     "naturalWidth" in templateImage && templateImage.naturalWidth > 0
@@ -211,11 +262,23 @@ export function renderQrTemplateToCanvas(
 
   if (!naturalWidth || !naturalHeight) return null;
 
-  if (canvas.width !== naturalWidth) {
-    canvas.width = naturalWidth;
+  let targetWidth = naturalWidth;
+  let targetHeight = naturalHeight;
+  if (
+    maxCanvasDimension &&
+    maxCanvasDimension > 0 &&
+    Math.max(naturalWidth, naturalHeight) > maxCanvasDimension
+  ) {
+    const scale = maxCanvasDimension / Math.max(naturalWidth, naturalHeight);
+    targetWidth = Math.max(1, Math.round(naturalWidth * scale));
+    targetHeight = Math.max(1, Math.round(naturalHeight * scale));
   }
-  if (canvas.height !== naturalHeight) {
-    canvas.height = naturalHeight;
+
+  if (canvas.width !== targetWidth) {
+    canvas.width = targetWidth;
+  }
+  if (canvas.height !== targetHeight) {
+    canvas.height = targetHeight;
   }
 
   const ctx = canvas.getContext("2d");

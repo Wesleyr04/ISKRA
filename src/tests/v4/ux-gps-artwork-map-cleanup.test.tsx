@@ -15,11 +15,40 @@ import {
 import { DEFAULT_CITY_MAPS } from "@/repositories/memory/in-memory-dominio.repository";
 
 describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de Voz", () => {
-  it("1. requestDeviceGeolocation diferencia PERMISSION_DENIED (code 1) de sinal fraco/timeout (code 2/3) com fallback enableHighAccuracy=false", async () => {
+  it("1. requestDeviceGeolocation invoca getCurrentPosition sincronamente (maximumAge: 0), valida HTTPS/Permissions-Policy e diferencia code 1/2/3", async () => {
+    // Confirma que next.config.ts libera geolocation=(self) (nunca geolocation=())
+    const nextConfigCode = fs.readFileSync(
+      path.join(process.cwd(), "next.config.ts"),
+      "utf8"
+    );
+    expect(nextConfigCode).toContain("geolocation=(self)");
+    expect(nextConfigCode).not.toContain("geolocation=()");
+
     const origGeo = navigator.geolocation;
+    const origSecure = window.isSecureContext;
     const calls: PositionOptions[] = [];
 
-    // Caso A: code === 1 -> erro imediato de permissão bloqueada (sem fallback)
+    // Caso 0: contexto HTTP não seguro -> aviso honesto de HTTPS sem acusar bloqueio do usuário
+    Object.defineProperty(window, "isSecureContext", {
+      configurable: true,
+      value: false,
+    });
+    const insecureOutcome = await requestDeviceGeolocation({ timeoutMs: 12000 });
+    expect(insecureOutcome.ok).toBe(false);
+    if (!insecureOutcome.ok) {
+      expect(insecureOutcome.kind).toBe("insecure_context");
+      expect(insecureOutcome.serverReason).toBe("unavailable");
+      expect(insecureOutcome.message).toMatch(/HTTPS/i);
+      expect(insecureOutcome.message).not.toMatch(/bloqueada/i);
+    }
+
+    Object.defineProperty(window, "isSecureContext", {
+      configurable: true,
+      value: true,
+    });
+
+    // Caso A: code === 1 por recusa real + verificação de invocação estritamente síncrona no tick atual
+    let calledSynchronously = false;
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
@@ -28,17 +57,21 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
           err?: PositionErrorCallback,
           opts?: PositionOptions
         ) => {
+          calledSynchronously = true;
           if (opts) calls.push(opts);
-          err?.({ code: 1, message: "Denied" } as GeolocationPositionError);
+          err?.({ code: 1, message: "User denied Geolocation" } as GeolocationPositionError);
         },
       },
     });
 
     try {
-      const denied = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      const deniedPromise = requestDeviceGeolocation({ timeoutMs: 12000 });
+      expect(calledSynchronously).toBe(true);
+      const denied = await deniedPromise;
       expect(denied.ok).toBe(false);
       if (!denied.ok) {
         expect(denied.kind).toBe("permission_denied");
+        expect(denied.serverReason).toBe("denied");
         expect(denied.message).toMatch(/ícone de cadeado/i);
         expect(denied.message).toMatch(/Chrome ou Safari/i);
       }
@@ -46,8 +79,31 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       expect(calls[0]).toMatchObject({
         enableHighAccuracy: true,
         timeout: 12000,
-        maximumAge: 30000,
+        maximumAge: 0,
       });
+
+      // Caso A2: erro de Permissions-Policy -> indisponibilidade técnica (nunca recusa do usuário)
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: {
+          getCurrentPosition: (
+            _ok: PositionCallback,
+            err?: PositionErrorCallback
+          ) => {
+            err?.({
+              code: 1,
+              message:
+                "Geolocation has been disabled in this document by permissions policy.",
+            } as GeolocationPositionError);
+          },
+        },
+      });
+      const policyErr = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      expect(policyErr.ok).toBe(false);
+      if (!policyErr.ok) {
+        expect(policyErr.kind).toBe("policy_blocked");
+        expect(policyErr.serverReason).toBe("unavailable");
+      }
 
       // Caso B: 1ª tentativa (highAccuracy) dá timeout (code 3) -> 2ª tentativa (enableHighAccuracy: false) consegue posição!
       calls.length = 0;
@@ -97,14 +153,19 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       expect(signalErr.ok).toBe(false);
       if (!signalErr.ok) {
         expect(signalErr.kind).toBe("signal_unavailable");
+        expect(signalErr.serverReason).toBe("unavailable");
         expect(signalErr.canRetry).toBe(true);
-        expect(signalErr.message).toMatch(/Sinal de GPS fraco/i);
+        expect(signalErr.message).toMatch(/Sinal de GPS indisponível/i);
       }
       expect(calls).toHaveLength(2);
     } finally {
       Object.defineProperty(navigator, "geolocation", {
         configurable: true,
         value: origGeo,
+      });
+      Object.defineProperty(window, "isSecureContext", {
+        configurable: true,
+        value: origSecure,
       });
     }
   });

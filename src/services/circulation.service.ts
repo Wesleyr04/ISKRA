@@ -39,7 +39,10 @@ import {
 } from "@/lib/circulation/vulgo";
 import { getServerSupabaseEnv } from "@/lib/env";
 import { getSaoPauloSeasonMonth } from "@/lib/dominio/season";
-import { resolvePublicSiteUrl } from "@/lib/site-url";
+import {
+  resolvePublicSiteUrl,
+  tryResolvePublicSiteUrl,
+} from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   CirculationRepository,
@@ -1204,6 +1207,87 @@ export async function listPublicArtworks(
     source: "supabase",
     artworks,
   };
+}
+
+export interface PostPublishArtworkReceipt {
+  readonly artwork_id: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly qr_code: string;
+  readonly qr_url: string;
+  readonly status: "published" | "pending";
+  readonly participant: {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+  };
+  readonly qr_downloads: {
+    readonly png: string;
+    readonly svg: string;
+  };
+  readonly review_notice: string | null;
+}
+
+const VALID_RECEIPT_SLUG_RE = /^[a-z0-9-]{2,140}$/;
+
+/**
+ * Reconstrói de forma segura os dados públicos do recibo pós-publicação (`/enviar?publicada=[slug]`)
+ * para que o artista não perca o QR Code nem as artes de divulgação ao atualizar a página.
+ * Nunca retorna PIN, `pin_hash` ou contatos privados.
+ */
+export async function getArtworkPostPublishReceiptBySlug(
+  rawSlug: string | undefined
+): Promise<PostPublishArtworkReceipt | null> {
+  const slug = rawSlug?.trim().toLowerCase() ?? "";
+  if (!VALID_RECEIPT_SLUG_RE.test(slug)) return null;
+
+  const siteUrl = tryResolvePublicSiteUrl() ?? "https://iskra-kappa.vercel.app";
+  const adminClient = createSupabaseAdminClient();
+
+  if (!adminClient) {
+    const preview = PREVIEW_PUBLIC_ARTWORKS.find((a) => a.slug === slug);
+    if (!preview) return null;
+    return {
+      artwork_id: preview.id,
+      slug: preview.slug,
+      title: preview.title,
+      qr_code: preview.qr_code,
+      qr_url: buildQrPublicUrl(preview.qr_code, siteUrl),
+      status: "published",
+      participant: preview.participant,
+      qr_downloads: {
+        png: `/api/artworks/${preview.id}/qr?format=png`,
+        svg: `/api/artworks/${preview.id}/qr?format=svg`,
+      },
+      review_notice: null,
+    };
+  }
+
+  try {
+    const repo = new SupabaseCirculationRepository(adminClient, siteUrl);
+    const found = await repo.findPostPublishReceiptBySlug(slug);
+    if (!found) return null;
+
+    return {
+      artwork_id: found.artwork_id,
+      slug: found.slug,
+      title: found.title,
+      qr_code: found.qr_code,
+      qr_url: buildQrPublicUrl(found.qr_code, siteUrl),
+      status: found.status,
+      participant: found.participant,
+      qr_downloads: {
+        png: `/api/artworks/${found.artwork_id}/qr?format=png`,
+        svg: `/api/artworks/${found.artwork_id}/qr?format=svg`,
+      },
+      review_notice:
+        found.status === "pending"
+          ? "Sua obra está em fila de moderação prévia, mas o QR Code já é permanente e pode ser baixado agora."
+          : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getPublicArtworkBySlug(slug: string): Promise<{

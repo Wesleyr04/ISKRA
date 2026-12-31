@@ -4,13 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HERO_WATER_CYCLE_INTERVAL_MS,
   HERO_WATER_FIRST_IMPACT_MS,
-  HERO_WATER_IMPACT_PAIRS,
-  HERO_WATER_MAX_CONCURRENT_STONES,
-  HERO_WATER_SECOND_STONE_OFFSET_MS,
   HeroWaterPortal,
 } from "@/components/ui/HeroWaterPortal";
 
-describe("RUÍDO v4.7.2 — HeroWaterPortal (pedra na água a cada 21s em CSS puro)", () => {
+describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional a vídeo 21s, sem ondas CSS nem ripple no clique)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -20,105 +17,86 @@ describe("RUÍDO v4.7.2 — HeroWaterPortal (pedra na água a cada 21s em CSS pu
     });
   });
 
-  it("dispara 1º impacto em 1,2s (Pedra 1 = 4 ondas 245%-280%, Pedra 2 = 3 ondas +1,6s), limpa DOM ao finalizar e repete a cada 21s alternando pares A/B/C", () => {
-    vi.useFakeTimers();
+  it("sem arquivo de vídeo renderiza apenas a fotografia limpa de água parada, sem <video>, sem anéis CSS e sem efeito ao clicar", () => {
+    const { container } = render(<HeroWaterPortal />);
 
-    const { container, unmount } = render(<HeroWaterPortal />);
-
-    // Base fotográfica de água parada sem Canvas 2D nem <video>
-    expect(container.querySelector("canvas")).toBeNull();
     expect(container.querySelector("video")).toBeNull();
+    expect(container.querySelector("canvas")).toBeNull();
+    expect(container.querySelector(".ruido-water-wave")).toBeNull();
+    expect(container.querySelector(".ruido-water-plunge")).toBeNull();
+
     const baseImg = screen.getByTestId("ruido-hero-water-still");
     expect(baseImg).toHaveAttribute("src", "/images/ruido-hero-water-still.jpg");
     expect(baseImg).toHaveClass("object-cover", "object-center");
 
-    // Antes de 1,2s nenhuma onda está montada
+    // Clicar no portal não dispara nenhum ripple/onda
+    fireEvent.click(screen.getByTestId("hero-water-portal"));
+    expect(container.querySelector(".ruido-water-wave")).toBeNull();
+    expect(container.querySelector(".ruido-water-plunge")).toBeNull();
+  });
+
+  it("com vídeo real opcional reproduz após 1,2s e repete a cada 21s, pausando em aba oculta e fazendo fallback em erro ou reduced-motion", () => {
+    vi.useFakeTimers();
+    const playSpy = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
+    const pauseSpy = vi
+      .spyOn(HTMLMediaElement.prototype, "pause")
+      .mockImplementation(() => {});
+
+    const { unmount } = render(
+      <HeroWaterPortal videoMp4Src="/videos/ruido-hero-water.mp4" />
+    );
+
+    const video = screen.getByTestId(
+      "ruido-hero-water-video"
+    ) as HTMLVideoElement;
+    expect(video).toHaveAttribute("poster", "/images/ruido-hero-water-still.jpg");
+    expect(video).toHaveAttribute("playsinline");
+    expect(video).toHaveAttribute("preload", "metadata");
+    expect(video.muted).toBe(true);
+
+    // Sinaliza carregamento pronto
+    fireEvent.canPlay(video);
+
+    // 1º disparo exatamente em 1,2s
     act(() => {
       vi.advanceTimersByTime(HERO_WATER_FIRST_IMPACT_MS - 100);
     });
-    expect(screen.queryAllByTestId("hero-water-plunge")).toHaveLength(0);
+    expect(playSpy).toHaveBeenCalledTimes(0);
 
-    // Em t = 1,2s dispara a Pedra 1 do Ciclo A ([34%, 38%]) com 4 ondas largas (245%..280%)
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    const plungesAfterFirst = screen.getAllByTestId("hero-water-plunge");
-    expect(plungesAfterFirst).toHaveLength(1);
-    expect(plungesAfterFirst[0]).toHaveStyle({
-      left: `${HERO_WATER_IMPACT_PAIRS[0][0].xPct}%`,
-      top: `${HERO_WATER_IMPACT_PAIRS[0][0].yPct}%`,
-    });
+    expect(playSpy).toHaveBeenCalledTimes(1);
 
-    const firstWaves = screen.getAllByTestId("hero-water-wave");
-    expect(firstWaves).toHaveLength(4);
-    for (const wave of firstWaves) {
-      const widthPct = Number.parseFloat(wave.style.width);
-      expect(widthPct).toBeGreaterThanOrEqual(240);
-      expect(widthPct).toBeLessThanOrEqual(280);
-    }
-
-    // Camada de cristas usa mix-blend-mode: screen para interferência construtiva real
-    expect(screen.getByTestId("hero-water-crests-layer")).toHaveClass(
-      "mix-blend-screen"
-    );
-
-    // Em +1,6s dispara a Pedra 2 do Ciclo A ([66%, 62%]) com 3 ondas -> total 7 ondas simultâneas
+    // 2º disparo exatamente 21s depois
     act(() => {
-      vi.advanceTimersByTime(HERO_WATER_SECOND_STONE_OFFSET_MS);
+      vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS);
     });
-    const plungesAfterSecond = screen.getAllByTestId("hero-water-plunge");
-    expect(plungesAfterSecond).toHaveLength(2);
-    expect(plungesAfterSecond[1]).toHaveStyle({
-      left: `${HERO_WATER_IMPACT_PAIRS[0][1].xPct}%`,
-      top: `${HERO_WATER_IMPACT_PAIRS[0][1].yPct}%`,
-    });
-    expect(screen.getAllByTestId("hero-water-wave")).toHaveLength(7);
+    expect(playSpy).toHaveBeenCalledTimes(2);
 
-    // Após o término das animações (~8.5s depois da Pedra 2), todos os nós de ondas são removidos do DOM (água quieta)
-    act(() => {
-      vi.advanceTimersByTime(9000);
-    });
-    expect(screen.queryAllByTestId("hero-water-plunge")).toHaveLength(0);
-    expect(screen.queryAllByTestId("hero-water-wave")).toHaveLength(0);
-
-    // Avança até exatamente 21000ms após o 1º impacto (já avançamos 1.6s + 9.0s = 10.6s desde o 1º impacto; faltam 10.4s)
-    act(() => {
-      vi.advanceTimersByTime(
-        HERO_WATER_CYCLE_INTERVAL_MS -
-          HERO_WATER_SECOND_STONE_OFFSET_MS -
-          9000
-      );
-    });
-    // Ciclo B ([62%, 34%]) disparou
-    const cycleBPlunges = screen.getAllByTestId("hero-water-plunge");
-    expect(cycleBPlunges).toHaveLength(1);
-    expect(cycleBPlunges[0]).toHaveStyle({
-      left: `${HERO_WATER_IMPACT_PAIRS[1][0].xPct}%`,
-      top: `${HERO_WATER_IMPACT_PAIRS[1][0].yPct}%`,
-    });
-
-    // Desmontagem limpa 100% dos timers sem vazamentos
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("pausa disparos quando document.visibilityState !== 'visible' e respeita prefers-reduced-motion: reduce", () => {
-    vi.useFakeTimers();
-
-    // Aba oculta: nenhum impacto acumula durante o ciclo
+    // Aba oculta não dispara novo ciclo
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       value: "hidden",
     });
-
-    const { unmount } = render(<HeroWaterPortal />);
+    fireEvent(document, new Event("visibilitychange"));
     act(() => {
-      vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS + 5000);
+      vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS);
     });
-    expect(screen.queryAllByTestId("hero-water-plunge")).toHaveLength(0);
-    unmount();
+    expect(playSpy).toHaveBeenCalledTimes(2);
 
-    // prefers-reduced-motion: reduce -> exibe apenas anel estático e 0 timers ativos
+    // Erro de vídeo faz fallback limpo para fotografia estática
+    fireEvent.error(video);
+    expect(screen.getByTestId("ruido-hero-water-still")).toBeInTheDocument();
+    expect(screen.queryByTestId("ruido-hero-water-video")).not.toBeInTheDocument();
+
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(pauseSpy).toHaveBeenCalled();
+
+    // prefers-reduced-motion: reduce renderiza apenas a foto limpa mesmo com vídeo configurado
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       value: "visible",
@@ -137,37 +115,8 @@ describe("RUÍDO v4.7.2 — HeroWaterPortal (pedra na água a cada 21s em CSS pu
         }) as unknown as MediaQueryList
     );
 
-    render(<HeroWaterPortal />);
-    expect(screen.getByTestId("hero-water-reduced-ring")).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS + 5000);
-    });
-    expect(screen.queryAllByTestId("hero-water-plunge")).toHaveLength(0);
-  });
-
-  it("suporta clique opcional no arco respeitando limite máximo de pedras simultâneas no DOM", () => {
-    vi.useFakeTimers();
-
-    render(<HeroWaterPortal />);
-    const portal = screen.getByTestId("hero-water-portal");
-    vi.spyOn(portal, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 244,
-      height: 366,
-      right: 244,
-      bottom: 366,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    // Dispara 6 cliques seguidos -> nunca ultrapassa HERO_WATER_MAX_CONCURRENT_STONES (4)
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(portal, { clientX: 60 + i * 20, clientY: 120 + i * 15 });
-    }
-    expect(screen.getAllByTestId("hero-water-plunge")).toHaveLength(
-      HERO_WATER_MAX_CONCURRENT_STONES
-    );
+    render(<HeroWaterPortal videoMp4Src="/videos/ruido-hero-water.mp4" />);
+    expect(screen.getByTestId("ruido-hero-water-still")).toBeInTheDocument();
+    expect(screen.queryByTestId("ruido-hero-water-video")).not.toBeInTheDocument();
   });
 });

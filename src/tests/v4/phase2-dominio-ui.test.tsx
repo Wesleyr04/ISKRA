@@ -179,7 +179,7 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
           cache: "no-store",
           body: JSON.stringify({
             mode: "without_location",
-            reason: "not_requested",
+            reason: "denied",
           }),
         })
       );

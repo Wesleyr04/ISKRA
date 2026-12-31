@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import * as React from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -8,11 +10,31 @@ import { OrbitHero } from "@/components/ui/orbit-cards-hero";
 import { listTopMoralArtworksForOrbit } from "@/services/circulation.service";
 import { listFeedEntries } from "@/services/feed.service";
 
+function resolveOptionalHeroWaterVideos(): {
+  mp4?: string;
+  webm?: string;
+} {
+  const videosDir = path.join(process.cwd(), "public", "videos");
+  const mp4Path = path.join(videosDir, "ruido-hero-water.mp4");
+  const webmPath = path.join(videosDir, "ruido-hero-water.webm");
+  return {
+    mp4: fs.existsSync(mp4Path) ? "/videos/ruido-hero-water.mp4" : undefined,
+    webm: fs.existsSync(webmPath) ? "/videos/ruido-hero-water.webm" : undefined,
+  };
+}
+
 async function HomeHeroSection() {
   await connection();
   const featuredArtworks = await listTopMoralArtworksForOrbit(3);
+  const heroVideos = resolveOptionalHeroWaterVideos();
 
-  return <OrbitHero featuredArtworks={featuredArtworks} />;
+  return (
+    <OrbitHero
+      featuredArtworks={featuredArtworks}
+      heroVideoMp4Src={heroVideos.mp4}
+      heroVideoWebmSrc={heroVideos.webm}
+    />
+  );
 }
 
 async function HomeFeedSection() {

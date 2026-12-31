@@ -19,6 +19,11 @@
   --accent-glow: rgba(111, 163, 184, 0.14);
   --accent-border: rgba(111, 163, 184, 0.35);
 
+  /* Token dedicado do alfinete — vermelho sólido desacoplado da paleta Ardósia */
+  --pin-color: #DC2626;
+  --pin-color-head: #B91C1C;
+  --pin-color-highlight: #EF4444;
+
   --iskra-accent: var(--accent);
 
   /* Mapeamento semântico unificado */
@@ -52,10 +57,11 @@
   --color-border-subtle: var(--border-subtle);
   --color-ring: var(--ring);
 
-  /* Tokens de marca RUÍDO (Ardósia Fria) */
+  /* Tokens de marca RUÍDO (Ardósia Fria) + alfinete dedicado */
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-muted: var(--accent-muted);
+  --color-pin: var(--pin-color);
 
   /* Aliases semânticos convertidos para o Dark Mode absoluto */
   --color-charcoal: var(--iskra-charcoal);

@@ -21,27 +21,24 @@ export interface ArtworkPinOverlayProps {
   readonly onPickPosition?: (coords: PinPointCoords) => void;
 }
 
-const DEFAULT_PIN_ACCENT = "#6FA3B8";
+export const SOLID_PIN_COLOR = "#DC2626";
+const PIN_HEAD_SHADE = "#B91C1C";
+const PIN_HEAD_HIGHLIGHT = "#EF4444";
 
 /**
- * SVG vetorial minimalista próprio do ISKRA:
- * mira editorial fina + ponto central com halo pulsante na cor do vulgo e
- * anel escuro de alto contraste (`#0b0b0b`) para leitura nítida sobre qualquer foto.
+ * Alfinete físico em vermelho sólido (desacoplado da paleta Ardósia da UI):
+ * cabeça vermelha sólida (`var(--pin-color, #DC2626)`) com volume discreto (`#B91C1C` / `#EF4444`),
+ * agulha metálica clara e contorno escuro `#0b0b0b` para legibilidade sobre qualquer obra.
+ * Sem halo pulsante nem efeito de onda/ripple.
  *
- * A ponta exata da marca termina em `(20, 40)` no `viewBox="0 0 40 40"`,
+ * A ponta exata da agulha termina em `(20, 40)` no `viewBox="0 0 40 40"`,
  * ancorada com `transform: translate(-50%, -100%)`.
  */
-function EditorialReticlePinSvg({
-  accentColor = DEFAULT_PIN_ACCENT,
+function SolidRedPinSvg({
   isOwn = false,
-  isDraft = false,
 }: {
-  readonly accentColor?: string;
   readonly isOwn?: boolean;
-  readonly isDraft?: boolean;
 }) {
-  const safeColor = accentColor || DEFAULT_PIN_ACCENT;
-
   return (
     <span
       className="relative block"
@@ -50,84 +47,67 @@ function EditorialReticlePinSvg({
         height: "clamp(36px, 7.5cqw, 48px)",
       }}
     >
-      {/* Halo discreto pulsante na cor do vulgo */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 animate-ping"
-        style={{
-          width: "44%",
-          height: "44%",
-          backgroundColor: safeColor,
-          animationDuration: isDraft ? "1.4s" : "2.6s",
-        }}
-      />
-
       <svg
         viewBox="0 0 40 40"
         fill="none"
         aria-hidden="true"
-        data-pin-accent={safeColor}
+        data-pin-color={SOLID_PIN_COLOR}
         className="relative block h-full w-full drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]"
       >
-        {/* Haste vertical fina terminando exatamente em (20, 40) */}
+        {/* Agulha fina terminando exatamente em (20, 39.5) */}
         <path
-          d="M20 22.5L20 39.2"
+          d="M20 22L20 39.4"
           stroke="#0b0b0b"
-          strokeWidth="3.2"
+          strokeWidth="3.4"
           strokeLinecap="round"
         />
         <path
-          d="M20 22.5L20 39"
+          d="M20 22L20 39.2"
           stroke="#f4f1ea"
-          strokeWidth="1.2"
+          strokeWidth="1.35"
           strokeLinecap="round"
         />
         {/* Ponto exato de ancoragem na superfície da imagem */}
-        <circle cx="20" cy="39.2" r="1.4" fill={safeColor} stroke="#0b0b0b" strokeWidth="0.9" />
-
-        {/* Anel externo de contraste escuro */}
         <circle
           cx="20"
-          cy="15"
-          r="9.8"
+          cy="39.2"
+          r="1.4"
+          fill="var(--pin-color, #DC2626)"
           stroke="#0b0b0b"
-          strokeWidth="3"
-          fill="#0b0b0b"
-          fillOpacity="0.48"
+          strokeWidth="0.9"
         />
 
-        {/* Mira editorial fina */}
+        {/* Contorno escuro externo para contraste sobre obras claras ou quentes */}
         <circle
           cx="20"
-          cy="15"
-          r="9.2"
-          stroke={isOwn ? "#f4f1ea" : safeColor}
-          strokeOpacity={isOwn ? "0.95" : "0.9"}
-          strokeWidth="1.35"
-        />
-        <path
-          d="M20 3.2V6.6M20 23.4V26.8M8.2 15H11.6M28.4 15H31.8"
-          stroke="#0b0b0b"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M20 3.5V6.5M20 23.5V26.5M8.5 15H11.5M28.5 15H31.5"
-          stroke="#f4f1ea"
-          strokeWidth="1.15"
-          strokeLinecap="round"
+          cy="14.5"
+          r="9.6"
+          fill={PIN_HEAD_SHADE}
+          stroke={isOwn ? "#f4f1ea" : "#0b0b0b"}
+          strokeWidth={isOwn ? "2" : "2.2"}
         />
 
-        {/* Ponto central na cor do vulgo com borda escura de alto contraste */}
+        {/* Cabeça sólida em vermelho puro (token --pin-color) */}
         <circle
           cx="20"
-          cy="15"
-          r="4.2"
-          fill={safeColor}
-          stroke="#0b0b0b"
-          strokeWidth="1.4"
+          cy="14.2"
+          r="8.2"
+          fill="var(--pin-color, #DC2626)"
         />
-        <circle cx="20" cy="15" r="1.25" fill="#f4f1ea" fillOpacity="0.9" />
+
+        {/* Volume superior discreto sólido */}
+        <circle
+          cx="17.8"
+          cy="11.8"
+          r="3.1"
+          fill={PIN_HEAD_HIGHLIGHT}
+        />
+        <circle
+          cx="17.2"
+          cy="11.2"
+          r="1.15"
+          fill="#FEE2E2"
+        />
       </svg>
     </span>
   );
@@ -143,10 +123,11 @@ function EditorialReticlePinSvg({
 export function ArtworkPinOverlay({
   pins,
   draftCoords = null,
-  draftColor = DEFAULT_PIN_ACCENT,
+  draftColor,
   pickingPosition = false,
   onPickPosition,
 }: ArtworkPinOverlayProps) {
+  void draftColor;
   const [openPinId, setOpenPinId] = React.useState<string | null>(null);
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -207,10 +188,7 @@ export function ArtworkPinOverlay({
               }}
               className="block p-0 transition-transform hover:scale-110 focus:outline-none cursor-pointer"
             >
-              <EditorialReticlePinSvg
-                accentColor={pin.participant_accent_color}
-                isOwn={pin.is_mine}
-              />
+              <SolidRedPinSvg isOwn={pin.is_mine} />
             </button>
 
             {isTooltipOpen && !pickingPosition ? (
@@ -253,7 +231,7 @@ export function ArtworkPinOverlay({
           }}
           className="pointer-events-none absolute"
         >
-          <EditorialReticlePinSvg accentColor={draftColor} isDraft />
+          <SolidRedPinSvg />
         </div>
       ) : null}
     </div>

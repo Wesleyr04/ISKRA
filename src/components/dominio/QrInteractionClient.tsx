@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
-import { requestDeviceGeolocation } from "@/lib/geo/client-geolocation";
+import {
+  requestDeviceGeolocation,
+  type GeoFailureServerReason,
+} from "@/lib/geo/client-geolocation";
 
 export interface QrInteractionClientProps {
   qrCode: string;
@@ -34,6 +37,7 @@ export function QrInteractionClient({
   const [geoError, setGeoError] = React.useState<{
     message: string;
     canRetry: boolean;
+    reason: GeoFailureServerReason;
   } | null>(null);
   const submittedRef = React.useRef(false);
 
@@ -76,44 +80,49 @@ export function QrInteractionClient({
     [artwork.slug, qrCode, router]
   );
 
-  const handleShareLocation = async () => {
+  // Invoca getCurrentPosition sincronamente dentro do onClick (zero `await` antes da chamada!)
+  const handleShareLocation = () => {
     if (busy || submittedRef.current) return;
 
     setGeoError(null);
     setBusy(true);
     setStatusNote("Buscando sua localização...");
 
-    const outcome = await requestDeviceGeolocation({
+    const geoPromise = requestDeviceGeolocation({
       timeoutMs: geolocationTimeoutMs,
     });
 
-    if (outcome.ok) {
-      setStatusNote("Localização confirmada. Abrindo a obra...");
-      await sendInteractionAndNavigate({
-        mode: "with_location",
-        latitude: outcome.latitude,
-        longitude: outcome.longitude,
-        accuracy_meters: outcome.accuracy_meters,
-      });
-      return;
-    }
+    void geoPromise.then(async (outcome) => {
+      if (outcome.ok) {
+        setStatusNote("Localização confirmada. Abrindo a obra...");
+        await sendInteractionAndNavigate({
+          mode: "with_location",
+          latitude: outcome.latitude,
+          longitude: outcome.longitude,
+          accuracy_meters: outcome.accuracy_meters,
+        });
+        return;
+      }
 
-    // Nunca avançar automaticamente sem GPS: mantém o visitante no controle com orientação clara
-    setStatusNote(null);
-    setGeoError({
-      message: outcome.message,
-      canRetry: outcome.canRetry,
+      // Em qualquer falha: nunca bloquear a obra nem avançar à força — mostra erro honesto e mantém "Continuar sem localização" registrando influência geral
+      setStatusNote(null);
+      setGeoError({
+        message: outcome.message,
+        canRetry: outcome.canRetry,
+        reason: outcome.serverReason,
+      });
+      setBusy(false);
     });
-    setBusy(false);
   };
 
   const handleContinueWithoutLocation = () => {
     if (busy || submittedRef.current) return;
+    const reason = geoError?.reason ?? "not_requested";
     setGeoError(null);
     setStatusNote("Abrindo a obra...");
     void sendInteractionAndNavigate({
       mode: "without_location",
-      reason: "not_requested",
+      reason,
     });
   };
 

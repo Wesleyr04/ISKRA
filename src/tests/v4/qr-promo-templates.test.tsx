@@ -1465,4 +1465,65 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     });
     expect(dragged).toEqual({ qrXRatio: 0.3, qrYRatio: 0.3 });
   });
+
+  it("13. Pós-publicação v4.7.3: scroll automático ao topo, bloco lateralizado (QR puro em 1º), recuperação após reload e botão 'Publicar outra obra' sem PIN no sessionStorage", async () => {
+    const scrollToSpy = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, templates: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+    const initialReceipt = {
+      artwork_id: "art-reload-1",
+      slug: "mural-na-paulista",
+      title: "Mural na Paulista",
+      qr_code: "QrReload1234",
+      qr_url: "https://iskra-kappa.vercel.app/q/QrReload1234",
+      status: "published",
+      participant: {
+        vulgo: "KORA",
+        vulgo_slug: "kora",
+        accent_color: "#6FA3B8",
+      },
+      qr_downloads: {
+        png: "/api/artworks/art-reload-1/qr?format=png",
+        svg: "/api/artworks/art-reload-1/qr?format=svg",
+      },
+      review_notice: null,
+    };
+
+    render(
+      <SendArtworkForm
+        neighborhoods={SEED_NEIGHBORHOODS}
+        qrTemplates={[]}
+        storageSource="supabase"
+        initialSubmitted={initialReceipt}
+        initialSubmittedSlug="mural-na-paulista"
+      />
+    );
+
+    // Tela pós-publicação reconstruída imediatamente após reload (com scroll ao topo)
+    expect(screen.getByTestId("post-publish-result")).toBeInTheDocument();
+    expect(screen.getByTestId("post-publish-lateral-grid")).toHaveClass(
+      "lg:grid-cols-[360px_1fr]"
+    );
+    expect(screen.getByTestId("pure-qr-panel")).toBeInTheDocument();
+    expect(screen.getByText(/1 · QR Code puro/i)).toBeInTheDocument();
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+
+    // Botão explícito "Publicar outra obra" limpa o estado e retorna ao formulário
+    fireEvent.click(
+      screen.getByRole("button", { name: /Publicar outra obra/i })
+    );
+    expect(screen.queryByTestId("post-publish-result")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Seu vulgo artístico/i)).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("ruido:last-published-artwork")).toBeNull();
+    expect(fetchSpy).toHaveBeenCalled();
+  });
 });

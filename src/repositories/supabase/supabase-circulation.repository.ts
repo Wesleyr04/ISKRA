@@ -21,6 +21,7 @@ import {
   DUPLICATE_IMAGE_HASH_MESSAGE,
 } from "@/domain/schemas/circulation.schema";
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
+import { resolveSafeVulgoColor } from "@/lib/circulation/vulgo-palette";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import { formatCityDisplayNameFromSlug } from "@/lib/dominio/ranking";
 import type {
@@ -953,6 +954,71 @@ export class SupabaseCirculationRepository implements CirculationRepository {
     return this.mapArtworkRowToPublicDTO(
       primary.data as unknown as JoinedArtworkRow
     );
+  }
+
+  /**
+   * Busca exclusivamente campos públicos não sensíveis de uma obra `published` ou `pending`
+   * para reconstrução segura da tela pós-publicação de `/enviar?publicada=[slug]` após reload.
+   * Nunca seleciona `pin_hash`, credenciais ou `artwork_contacts`.
+   */
+  async findPostPublishReceiptBySlug(slug: string): Promise<{
+    artwork_id: string;
+    slug: string;
+    title: string;
+    qr_code: string;
+    status: "published" | "pending";
+    participant: {
+      vulgo: string;
+      vulgo_slug: string;
+      accent_color: string;
+    };
+  } | null> {
+    const { data, error } = await this.client
+      .from("artworks")
+      .select(
+        "id, slug, title, qr_code, status, participants!inner(vulgo, vulgo_slug, accent_color)"
+      )
+      .eq("slug", slug)
+      .in("status", ["published", "pending"])
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+
+    const row = data as unknown as {
+      id: string;
+      slug: string;
+      title: string;
+      qr_code: string;
+      status: "published" | "pending";
+      participants:
+        | { vulgo: string; vulgo_slug: string; accent_color?: string | null }
+        | Array<{
+            vulgo: string;
+            vulgo_slug: string;
+            accent_color?: string | null;
+          }>;
+    };
+    const participant = Array.isArray(row.participants)
+      ? row.participants[0]
+      : row.participants;
+    if (!participant) return null;
+
+    return {
+      artwork_id: row.id,
+      slug: row.slug,
+      title: row.title,
+      qr_code: row.qr_code,
+      status: row.status,
+      participant: {
+        vulgo: participant.vulgo,
+        vulgo_slug: participant.vulgo_slug,
+        accent_color: resolveSafeVulgoColor(
+          participant.accent_color,
+          participant.vulgo_slug
+        ),
+      },
+    };
   }
 
   async findArtworkById(id: string): Promise<{

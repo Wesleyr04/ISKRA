@@ -115,15 +115,19 @@ describe("ISKRA — Segurança do Feed (admin-only), Alfinetes Vermelhos/Proporc
 
     const svgOwn = pinOwn.querySelector("svg");
     const svgOther = pinOther.querySelector("svg");
-    expect(svgOwn).toHaveAttribute("data-pin-accent", "#22c55e");
-    expect(svgOther).toHaveAttribute("data-pin-accent", "#a855f7");
+    // Alfinete sempre em vermelho sólido (#DC2626), desacoplado da paleta Ardósia e sem animate-ping
+    expect(svgOwn).toHaveAttribute("data-pin-color", "#DC2626");
+    expect(svgOther).toHaveAttribute("data-pin-color", "#DC2626");
     expect(pinOwn.innerHTML).toContain("#0b0b0b");
     expect(pinOther.innerHTML).toContain("#0b0b0b");
+    expect(pinOwn.innerHTML).not.toContain("animate-ping");
+    expect(pinOther.innerHTML).not.toContain("animate-ping");
 
-    // Alfinete em posicionamento (draft) também usa ponta inferior ancorada
+    // Alfinete em posicionamento (draft) também usa vermelho sólido e ponta ancorada
     const draft = screen.getByTestId("draft-pin-marker");
     expect(draft.style.transform).toBe("translate(-50%, -100%)");
-    expect(draft.querySelector("svg")).toHaveAttribute("data-pin-accent", "#6FA3B8");
+    expect(draft.querySelector("svg")).toHaveAttribute("data-pin-color", "#DC2626");
+    expect(draft.innerHTML).not.toContain("animate-ping");
   });
 
   it("3. Privacy-by-Design (LGPD): quantização hexagonal (~750 m), rejeição de (0,0)/NaN/fora do Brasil e zero lat/lng persistido ou exposto", async () => {
