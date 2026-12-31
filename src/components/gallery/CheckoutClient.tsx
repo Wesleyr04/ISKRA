@@ -324,7 +324,7 @@ export function CheckoutClient({
         </div>
 
         <p className="font-sans text-xs leading-relaxed text-muted-foreground">
-          Nenhum dado de cartão é armazenado pela ISKRA. Todos os valores são
+          Nenhum dado de cartão é armazenado pelo RUÍDO. Todos os valores são
           recalculados no servidor e processados pelo gateway oficial Paguezy.
         </p>
       </aside>

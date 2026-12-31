@@ -12,7 +12,7 @@ import {
 export const metadata: Metadata = {
   title: "Obras em Circulação",
   description:
-    "Explore todas as obras publicadas na ISKRA filtrando por estado, cidade e bairro ou ordenando por faíscas.",
+    "Explore todas as obras em propagação no RUÍDO filtrando por estado, cidade, bairro ou pesquisando artistas pelo vulgo.",
 };
 
 async function ObrasCirculationContent() {

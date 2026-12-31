@@ -115,15 +115,15 @@ describe("ISKRA dark redesign, isolated tabs, fluid layout and GlassFolder click
     ).toBeInTheDocument();
   });
 
-  it("renders About page with the complete ISKRA institutional manifesto", () => {
+  it("renders About page with the complete RUÍDO institutional manifesto", () => {
     render(<AboutPage />);
 
     expect(
-      screen.getByText(/Toda criação começa com uma faísca/i)
+      screen.getByText(/A rua é a superfície compartilhada/i)
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText(/ISKRA\. Um espaço para aquilo que desperta\./i).length
-    ).toBeGreaterThanOrEqual(2);
+      screen.getByText(/RUÍDO\. Só o movimento liberta a estátua\./i)
+    ).toBeInTheDocument();
   });
 
   it("switches print variants and opens zoom modal on artwork detail", () => {

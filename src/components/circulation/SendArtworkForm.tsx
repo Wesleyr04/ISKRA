@@ -903,7 +903,7 @@ export function SendArtworkForm({
           <p className="text-[11px] leading-relaxed text-[#8E8E93]">
             Anote ou copie seu PIN antes de enviar — por segurança, ele é
             protegido de forma irreversível e não pode ser consultado depois. Em
-            caso de perda, você pode solicitar a redefinição à equipe da ISKRA
+            caso de perda, você pode solicitar a redefinição à equipe do RUÍDO
             usando o contato privado informado abaixo.
           </p>
         </div>

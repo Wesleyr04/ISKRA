@@ -12,7 +12,7 @@ import { listPublicActiveQrTemplates } from "@/services/qr-templates.service";
 export const metadata: Metadata = {
   title: "Enviar Obra",
   description:
-    "Publique sua obra na ISKRA com vulgo protegido por PIN, escolha o território e baixe seu QR Code permanente em PNG e SVG.",
+    "Publique sua obra no RUÍDO com vulgo protegido por PIN, escolha o território e baixe seu QR Code permanente em PNG e SVG.",
 };
 
 async function SendArtworkContent() {

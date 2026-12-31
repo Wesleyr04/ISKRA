@@ -74,11 +74,11 @@ describe("ISKRA navigation and layout shell", () => {
     ).toHaveAttribute("href", "/enviar");
   });
 
-  it("renders minimalist footer with active routes, Converse conosco link, © 2026 ISKRA and no newsletter or legacy links", () => {
+  it("renders minimalist footer with active routes, Converse conosco link, © 2026 RUÍDO and no newsletter or legacy links", () => {
     render(<SiteFooter />);
 
     expect(
-      screen.getByText("Um espaço para aquilo que desperta.")
+      screen.getByText("Só o movimento liberta a estátua.")
     ).toBeInTheDocument();
 
     const footerNav = screen.getByRole("navigation", {
@@ -111,7 +111,7 @@ describe("ISKRA navigation and layout shell", () => {
     // Contato direto discreto e rodapé limpo
     expect(
       screen.getByRole("link", { name: /Converse conosco/i })
-    ).toHaveAttribute("href", "mailto:atelie@iskra.art.br");
-    expect(screen.getByText("© 2026 ISKRA")).toBeInTheDocument();
+    ).toHaveAttribute("href", "mailto:contato@ruido.art.br");
+    expect(screen.getByText("© 2026 RUÍDO")).toBeInTheDocument();
   });
 });

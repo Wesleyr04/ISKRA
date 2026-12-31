@@ -244,7 +244,7 @@ export function GalleryCatalogClient({
                   <div className="space-y-2 pt-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="type-meta text-muted-foreground">
-                        {col?.title ?? "Galeria ISKRA"} · {artwork.year}
+                        {col?.title ?? "Prints RUÍDO"} · {artwork.year}
                       </span>
 
                       {artwork.is_available ? (

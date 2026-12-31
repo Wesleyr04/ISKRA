@@ -21,7 +21,7 @@ import {
 export const metadata: Metadata = {
   title: "DOMÍNIO",
   description:
-    "Mapa territorial em 2 camadas (Brasil e Bairros), ranking mensal, influência geral, EXPANSÃO e Névoa de Guerra da ISKRA.",
+    "Mapa territorial em 2 camadas (Brasil e cidades), ranking mensal, propagação e Meu Mapa no RUÍDO.",
 };
 
 async function DominioPageContent() {

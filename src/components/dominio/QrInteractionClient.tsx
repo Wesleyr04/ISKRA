@@ -160,13 +160,12 @@ export function QrInteractionClient({
 
       <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#09090B] p-4 text-xs leading-relaxed text-[#8E8E93]">
         <p className="font-medium text-[#F5F5F7]">
-          Marcar onde esta obra está circulando?
+          Registre por onde este sinal passou.
         </p>
         <p>
-          A localização é <strong className="text-[#F5F5F7]">opcional</strong>.
-          Quando ativada, conta no mapa do{" "}
-          <strong className="text-[#F5F5F7]">DOMÍNIO</strong> e desbloqueia a
-          região no seu mapa.
+          Compartilhar sua localização marca este território na propagação da
+          obra no <strong className="text-[#F5F5F7]">DOMÍNIO</strong> e
+          desbloqueia a região no seu mapa.
         </p>
         <p className="inline-flex items-start gap-2 text-[11px] text-[#8E8E93]">
           <ShieldCheck

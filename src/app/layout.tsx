@@ -38,13 +38,32 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const RUIDO_DESCRIPTION =
+  "Só o movimento liberta a estátua. Meio físico-digital de propagação artística: conecte obras, interferências e territórios pela cidade.";
+
 export const metadata: Metadata = {
+  applicationName: "RUÍDO",
   title: {
-    default: "ISKRA — Galeria Contemporânea & Arquivo de Mídia",
-    template: "%s · ISKRA",
+    default: "RUÍDO — Só o movimento liberta a estátua.",
+    template: "%s · RUÍDO",
   },
-  description:
-    "Espaço cultural independente em estética dark minimalista: séries de obras em pastas interativas, áudios de ateliê, vídeo, fotografia e notas.",
+  description: RUIDO_DESCRIPTION,
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "RUÍDO",
+    title: "RUÍDO — Só o movimento liberta a estátua.",
+    description: RUIDO_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "RUÍDO — Só o movimento liberta a estátua.",
+    description: RUIDO_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

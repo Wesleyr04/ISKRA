@@ -8,7 +8,7 @@ import { getPublicPrintsCatalog } from "@/services/circulation.service";
 export const metadata: Metadata = {
   title: "Prints",
   description:
-    "Obras com tiragem de print habilitada na ISKRA, como extensão complementar da circulação artística.",
+    "Obras com edição impressa habilitada no RUÍDO, como extensão complementar da propagação artística.",
 };
 
 async function PrintsPageContent() {

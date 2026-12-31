@@ -19,12 +19,12 @@ describe("ISKRA design tokens and SVG brand system", () => {
 
   it("renders standalone geometric mark for light and dark backgrounds", () => {
     const { rerender } = render(<IskraMark tone="light" size={24} />);
-    const lightMark = screen.getByRole("img", { name: "Símbolo ISKRA" });
+    const lightMark = screen.getByRole("img", { name: "Símbolo RUÍDO" });
     expect(lightMark).toHaveAttribute("data-brand-tone", "light");
     expect(lightMark).toHaveAttribute("width", "24");
 
     rerender(<IskraMark tone="dark" size={32} />);
-    const darkMark = screen.getByRole("img", { name: "Símbolo ISKRA" });
+    const darkMark = screen.getByRole("img", { name: "Símbolo RUÍDO" });
     expect(darkMark).toHaveAttribute("data-brand-tone", "dark");
     expect(darkMark).toHaveAttribute("width", "32");
   });

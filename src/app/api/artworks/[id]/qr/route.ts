@@ -81,7 +81,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "image/png",
-        "Content-Disposition": `attachment; filename="iskra-qr-${slug}.png"`,
+        "Content-Disposition": `attachment; filename="ruido-qr-${slug}.png"`,
         "Cache-Control": "no-store",
       },
     });
@@ -92,7 +92,7 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Content-Disposition": `attachment; filename="iskra-qr-${slug}.svg"`,
+      "Content-Disposition": `attachment; filename="ruido-qr-${slug}.svg"`,
       "Cache-Control": "no-store",
     },
   });

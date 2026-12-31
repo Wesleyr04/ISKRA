@@ -26,7 +26,7 @@ import {
 export const metadata: Metadata = {
   title: "Fundação Visual & Design System",
   description:
-    "Referência viva da identidade visual, paleta, tipografia, logotipo SVG e componentes editoriais da ISKRA.",
+    "Referência viva da identidade visual, paleta, tipografia, logotipo SVG e componentes editoriais do RUÍDO.",
 };
 
 export default function DesignSystemPage() {
@@ -38,9 +38,9 @@ export default function DesignSystemPage() {
           <EditorialHeading
             as="h1"
             scale="display"
-            kicker="Etapa 2 · Fundação Visual & Design System"
-            title="A linguagem editorial da ISKRA."
-            subtitle="Sistema de cores neutras e naturais, hierarquia tipográfica calibrada, identidade SVG autoral e componentes reutilizáveis construídos para sustentar exploração cultural sem ruído."
+            kicker="Fundação Visual & Design System"
+            title="A linguagem editorial do RUÍDO."
+            subtitle="Sistema de cores escuras e neutras, hierarquia tipográfica calibrada, símbolo geométrico de interferência de ondas em SVG e componentes reutilizáveis."
           />
         </Container>
       </section>
@@ -63,10 +63,10 @@ export default function DesignSystemPage() {
                 amplas.
               </p>
               <div className="flex items-end gap-5 pt-2">
-                <IskraMark size={16} tone="dark" label="Símbolo ISKRA 16px" />
-                <IskraMark size={24} tone="dark" label="Símbolo ISKRA 24px" />
-                <IskraMark size={32} tone="dark" label="Símbolo ISKRA 32px" />
-                <IskraMark size={48} tone="dark" label="Símbolo ISKRA 48px" />
+                <IskraMark size={16} tone="dark" label="Símbolo RUÍDO 16px" />
+                <IskraMark size={24} tone="dark" label="Símbolo RUÍDO 24px" />
+                <IskraMark size={32} tone="dark" label="Símbolo RUÍDO 32px" />
+                <IskraMark size={48} tone="dark" label="Símbolo RUÍDO 48px" />
               </div>
             </div>
 
@@ -188,9 +188,9 @@ export default function DesignSystemPage() {
               </span>
               <EditorialProse className="mt-2">
                 <p>
-                  A ISKRA nasce como um espaço pessoal cuidadosamente organizado,
-                  no qual diferentes manifestações culturais convivem sem a
-                  urgência das vitrines comerciais ou dos portais convencionais.
+                  O RUÍDO nasce como meio físico-digital de propagação artística,
+                  conectando obras, intervenções e territórios pela cidade sem a
+                  lógica das vitrines comerciais ou redes sociais genéricas.
                 </p>
               </EditorialProse>
             </div>
@@ -278,7 +278,7 @@ export default function DesignSystemPage() {
                   <EditorialMeta
                     format="Processo"
                     category="Artes Visuais"
-                    author="Caderno ISKRA"
+                    author="Caderno RUÍDO"
                     date="14 DEZ 2026"
                     readingTime="3 min"
                   />
@@ -299,8 +299,8 @@ export default function DesignSystemPage() {
                   />
 
                   <EditorialQuote
-                    quote="Não pretendemos definir o que é arte, mas criar um espaço para observá-la, compartilhá-la, questioná-la e fazê-la circular."
-                    attribution="Manifesto ISKRA"
+                    quote="Só o movimento liberta a estátua."
+                    attribution="Manifesto RUÍDO"
                   />
                 </article>
               </div>

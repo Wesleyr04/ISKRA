@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -82,7 +80,7 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
 
   it("renderiza IskraLogo compact no tema escuro com alto contraste (#F5F5F7) para header mobile", () => {
     render(<IskraLogo variant="compact" tone="dark" size="sm" />);
-    const word = screen.getByText("ISKRA");
+    const word = screen.getByText("RUÍDO");
     expect(word).toHaveClass("text-[#F5F5F7]");
     expect(word).not.toHaveClass("text-paper");
   });
@@ -135,13 +133,13 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
     expect(screen.getByText("liberta a estátua.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Publique sua arte. Descubra outras. Faça parte do movimento."
+        "Lance a pedra. Espalhe o sinal. Atravesse outras obras."
       )
     ).toBeInTheDocument();
 
     // Apenas as 3 rotas reais no anel (com rótulo corrigido "Prints disponíveis")
     expect(screen.getByText("Obras")).toBeInTheDocument();
-    expect(screen.getByText("Acervo vivo")).toBeInTheDocument();
+    expect(screen.getByText("Em propagação")).toBeInTheDocument();
     expect(screen.getByText("Prints disponíveis")).toBeInTheDocument();
     expect(screen.getByText("Edições impressas")).toBeInTheDocument();
     expect(screen.getByText("Domínio")).toBeInTheDocument();
@@ -185,28 +183,14 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
 
-    // Vídeo em loop 2:3 no centro da órbita com recorte em arco, poster WebP e fontes WebM + MP4 otimizadas
-    const heroVideo = screen.getByTestId("orbit-hero-video") as HTMLVideoElement;
-    expect(heroVideo).toHaveAttribute("poster", "/assets/hero-picho-poster.webp");
-    expect(heroVideo).toHaveAttribute("autoplay");
-    expect(heroVideo).toHaveAttribute("loop");
-    expect(heroVideo).toHaveAttribute("playsinline");
-    expect(heroVideo.muted).toBe(true);
-    const sources = Array.from(heroVideo.querySelectorAll("source"));
-    expect(sources.map((s) => [s.getAttribute("src"), s.getAttribute("type")])).toEqual([
-      ["/assets/hero-picho-flicker.webm", "video/webm"],
-      ["/assets/hero-picho-flicker.mp4", "video/mp4"],
-    ]);
-
-    const assetsDir = path.join(process.cwd(), "public", "assets");
-    const mp4Size = fs.statSync(path.join(assetsDir, "hero-picho-flicker.mp4")).size;
-    const webmSize = fs.statSync(path.join(assetsDir, "hero-picho-flicker.webm")).size;
-    const posterSize = fs.statSync(path.join(assetsDir, "hero-picho-poster.webp")).size;
-    expect(mp4Size).toBeGreaterThan(10_000);
-    expect(mp4Size).toBeLessThanOrEqual(700 * 1024);
-    expect(webmSize).toBeGreaterThan(10_000);
-    expect(webmSize).toBeLessThanOrEqual(700 * 1024);
-    expect(posterSize).toBeGreaterThan(5_000);
+    // Portal central SVG puro + CSS de interferência de ondas (sem vídeo antigo da ISKRA)
+    expect(container.querySelector("video")).toBeNull();
+    const portalSvg = screen.getByTestId("ruido-hero-interference-portal");
+    expect(portalSvg.tagName.toLowerCase()).toBe("svg");
+    expect(portalSvg.querySelectorAll("circle").length).toBeGreaterThanOrEqual(
+      14
+    );
+    expect(portalSvg.textContent).toContain("RUÍDO");
   });
 
   it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {

@@ -373,7 +373,7 @@ export class AdminSetupService {
 
       await this.deps.repository.upsertActiveAdminProfile({
         userId: authResult.userId,
-        displayName: "Administrador ISKRA",
+        displayName: "Administrador RUÍDO",
       });
 
       // Verificação pós-upsert: se houve corrida simultânea resultando em > 1 admin, desativa este e aborta

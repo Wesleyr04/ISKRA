@@ -387,7 +387,7 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     expect(okRes.status).toBe(200);
     expect(okRes.headers.get("content-type")).toBe("image/png");
     expect(okRes.headers.get("content-disposition")).toContain(
-      `filename="iskra-qr-vigilia-na-barra-funda-${activeTpl.slug}.png"`
+      `filename="ruido-qr-vigilia-na-barra-funda-${activeTpl.slug}.png"`
     );
     const pngBytes = Buffer.from(await okRes.arrayBuffer());
     const outMeta = await sharp(pngBytes).metadata();

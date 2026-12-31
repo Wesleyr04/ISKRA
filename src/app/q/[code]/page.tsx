@@ -14,7 +14,7 @@ import { createProductionDominioService } from "@/services/dominio.service";
 export const metadata: Metadata = {
   title: "Leitura de QR Code",
   description:
-    "Confirme a leitura do QR Code da obra na ISKRA com opção de compartilhar localização para o DOMÍNIO.",
+    "Confirme a leitura do QR Code da obra no RUÍDO com opção de compartilhar localização para o DOMÍNIO.",
   robots: { index: false, follow: false },
 };
 
@@ -68,7 +68,7 @@ async function QrEntryContent({
       <QrUnavailableCard
         eyebrow="QR Code inválido"
         title="Código não reconhecido"
-        description="O código informado não corresponde a um QR Code válido da ISKRA."
+        description="O código informado não corresponde a um QR Code válido do RUÍDO."
       />
     );
   }

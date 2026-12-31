@@ -39,7 +39,7 @@ export function CartPageClient({ initialCart }: CartPageClientProps) {
           Sua sacola está vazia.
         </p>
         <p className="mx-auto max-w-md font-sans text-sm text-muted-foreground">
-          Explore a galeria de prints autorais da ISKRA para conhecer cada obra,
+          Explore a seleção de prints autorais do RUÍDO para conhecer cada obra,
           seu contexto artístico e edições disponíveis.
         </p>
         <div className="pt-2">

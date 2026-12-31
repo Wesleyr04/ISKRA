@@ -117,7 +117,7 @@ function QrTemplateCard({
   const triggerServerFallbackDownload = React.useCallback(() => {
     const link = document.createElement("a");
     link.href = serverFallbackHref;
-    link.download = `iskra-${artworkSlug}-${tpl.slug}.png`;
+    link.download = `ruido-${artworkSlug}-${tpl.slug}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -133,7 +133,7 @@ function QrTemplateCard({
     try {
       await exportQrTemplateCanvasToJpeg(
         canvas,
-        `iskra-${artworkSlug}-${tpl.slug}.jpg`,
+        `ruido-${artworkSlug}-${tpl.slug}.jpg`,
         0.95
       );
     } catch {

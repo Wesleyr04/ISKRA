@@ -103,8 +103,8 @@ export const ISKRA_PRIMARY_ACTION: IskraNavItem = {
 };
 
 export const ISKRA_BRAND_RATIONALE = {
-  symbolName: "A Fenda e o Ponto",
+  symbolName: "Interferência de Ondas",
   summary:
-    "Dois planos arquitetônicos deslocados se aproximam sem se fundir, abrindo uma diagonal de espaço livre. No centro exato dessa tensão surge um ponto geométrico — a faísca como ideia, encontro e abertura para aquilo que desperta.",
-  tagline: "ISKRA. Um espaço para aquilo que desperta.",
+    "Dois centros deslocados de anéis concêntricos se cruzam em traço fino: artistas lançam a pedra, obras se propagam pela superfície urbana e se atravessam sem destruir o sinal original.",
+  tagline: "RUÍDO. Só o movimento liberta a estátua.",
 } as const;

@@ -45,7 +45,7 @@ export function IskraLogo({
         data-brand-tone={tone}
         className={cn("inline-flex items-center", className)}
       >
-        <IskraMark tone={tone} size={markSize} label="ISKRA" />
+        <IskraMark tone={tone} size={markSize} label="RUÍDO" />
       </span>
     );
   }
@@ -57,7 +57,7 @@ export function IskraLogo({
         data-brand-tone={tone}
         className={cn("inline-flex items-center", className)}
       >
-        <IskraWordmark tone={tone} className={wordmarkHeight} label="ISKRA" />
+        <IskraWordmark tone={tone} className={wordmarkHeight} label="RUÍDO" />
       </span>
     );
   }
@@ -68,7 +68,7 @@ export function IskraLogo({
         data-brand-variant="compact"
         data-brand-tone={tone}
         className={cn("inline-flex items-center gap-2", className)}
-        aria-label="ISKRA"
+        aria-label="RUÍDO"
       >
         <IskraMark tone={tone} size={20} decorative />
         <span
@@ -81,7 +81,7 @@ export function IskraLogo({
                 : "text-[#171717]"
           )}
         >
-          ISKRA
+          RUÍDO
         </span>
       </span>
     );
@@ -93,7 +93,7 @@ export function IskraLogo({
         data-brand-variant="stacked"
         data-brand-tone={tone}
         className={cn("inline-flex flex-col items-start gap-3", className)}
-        aria-label="ISKRA"
+        aria-label="RUÍDO"
       >
         <IskraMark tone={tone} size={markSize + 10} decorative />
         <IskraWordmark tone={tone} className={wordmarkHeight} decorative />
@@ -106,7 +106,7 @@ export function IskraLogo({
       data-brand-variant="horizontal"
       data-brand-tone={tone}
       className={cn("inline-flex items-center gap-2.5", className)}
-      aria-label="ISKRA"
+      aria-label="RUÍDO"
     >
       <IskraMark tone={tone} size={markSize} decorative />
       <IskraWordmark tone={tone} className={wordmarkHeight} decorative />

@@ -88,7 +88,7 @@ export function IskraDarkFeed({ data }: IskraDarkFeedProps) {
               Galeria &amp; Arquivo Contemporâneo
             </p>
             <h1 className="mt-2 font-serif text-4xl leading-none tracking-tight text-[#F5F5F7] sm:text-5xl">
-              ISKRA
+              RUÍDO
             </h1>
           </div>
 

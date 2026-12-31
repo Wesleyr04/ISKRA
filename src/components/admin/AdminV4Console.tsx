@@ -626,7 +626,7 @@ export function AdminV4Console({
       <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-[11px] tracking-[0.18em] text-[#D0BD65] uppercase">
-            ISKRA v4.4 · Administração Auditada ({staff.role})
+            RUÍDO v4.7 · Administração Auditada ({staff.role})
           </p>
           <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#F5F5F7] sm:text-4xl">
             Central de Circulação &amp; Territórios
@@ -709,7 +709,7 @@ export function AdminV4Console({
       {/* Abas oficiais da Seção 11.3 */}
       <div
         role="tablist"
-        aria-label="Abas administrativas ISKRA"
+        aria-label="Abas administrativas RUÍDO"
         className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3"
       >
         {visibleTabs.map((tab) => {

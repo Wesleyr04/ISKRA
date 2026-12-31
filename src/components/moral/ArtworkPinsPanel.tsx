@@ -392,11 +392,16 @@ export function ArtworkPinsPanel({
           </button>
         </div>
 
-        {/* Contador + toggle discreto para revelar/ocultar alfinetes públicos */}
+        {/* Contador público de interferências + toggle discreto para revelar/ocultar sobreposições */}
         {state.hype > 0 ? (
           <button
             type="button"
             data-testid="toggle-salves-button"
+            title={
+              !showPinsLayer && !state.viewer_has_active_pin
+                ? "Interfira nesta obra para ver as sobreposições."
+                : undefined
+            }
             onClick={onTogglePinsLayer}
             aria-pressed={showPinsLayer}
             className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
@@ -406,11 +411,12 @@ export function ArtworkPinsPanel({
               aria-hidden="true"
             />
             {showPinsLayer ? (
-              <span>Ocultar alfinetes ({state.hype})</span>
+              <span>Ocultar interferências ({state.hype})</span>
             ) : (
               <span>
                 {state.hype}{" "}
-                {state.hype === 1 ? "alfinete" : "alfinetes"} · Ver salves
+                {state.hype === 1 ? "interferência" : "interferências"} · Ver
+                salves
               </span>
             )}
           </button>
@@ -423,7 +429,7 @@ export function ArtworkPinsPanel({
               className="size-3.5 shrink-0 text-[#8E8E93]"
               aria-hidden="true"
             />
-            <span>0 alfinetes</span>
+            <span>0 interferências</span>
           </p>
         )}
       </div>

@@ -9,7 +9,7 @@ import { galleryService } from "@/services/gallery.service";
 export const metadata: Metadata = {
   title: "Galeria",
   description:
-    "Catálogo de prints autorais da ISKRA organizados por coleções, com contexto artístico, técnica e informações de edição limitada.",
+    "Edições impressas autorais no RUÍDO organizadas por séries, com contexto artístico e técnica.",
 };
 
 export default function GalleryPage() {
@@ -24,7 +24,7 @@ export default function GalleryPage() {
             scale="display"
             kicker="Galeria · Prints Autorais"
             title="Obras para observar com calma — e eventualmente levar para casa."
-            subtitle="Extensão editorial dedicada exclusivamente a prints autorais da ISKRA. Cada obra apresenta primeiro sua técnica, tiragem e contexto criativo."
+            subtitle="Extensão editorial dedicada exclusivamente a prints autorais no RUÍDO. Cada obra apresenta primeiro sua técnica e contexto criativo."
           />
         </Container>
       </section>

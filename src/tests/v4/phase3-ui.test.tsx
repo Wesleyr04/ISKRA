@@ -80,7 +80,7 @@ describe("ISKRA v4.4 Fase 3 — UI (/prints, /admin 4 abas e Exportação Card S
   it("renders /prints catalog cleanly without checkout or payment gateway buttons", () => {
     render(<PrintsCatalogView prints={[SAMPLE_PRINT_ARTWORK]} />);
 
-    expect(screen.getByText("Tiragens disponíveis")).toBeInTheDocument();
+    expect(screen.getByText("Edições impressas")).toBeInTheDocument();
     expect(screen.getByText("Serigrafia Noturna")).toBeInTheDocument();
     expect(screen.getByText(/245,00/)).toBeInTheDocument();
     expect(

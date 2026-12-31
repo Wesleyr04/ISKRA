@@ -106,7 +106,7 @@ export function AdminSetupForm() {
               Configurar administrador
             </h1>
             <p className="text-xs leading-relaxed text-[#8E8E93]">
-              Defina o e-mail e a senha do primeiro administrador da ISKRA. Após
+              Defina o e-mail e a senha do primeiro administrador do RUÍDO. Após
               a ativação, esta página será encerrada permanentemente.
             </p>
           </div>
@@ -122,7 +122,7 @@ export function AdminSetupForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
-              placeholder="admin@iskra.art.br"
+              placeholder="admin@ruido.art.br"
               className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3.5 py-2.5 text-base text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none sm:text-sm"
             />
           </label>
@@ -203,7 +203,7 @@ export function AdminSetupForm() {
                 value={setupSecret}
                 onChange={(e) => setSetupSecret(e.target.value)}
                 disabled={loading}
-                placeholder="Valor configurado em ISKRA_ADMIN_SETUP_SECRET"
+                placeholder="Chave de ativação configurada no servidor"
                 className="w-full rounded-lg border border-white/15 bg-[#09090B] py-2.5 pr-20 pl-3.5 font-mono text-base text-[#F5F5F7] placeholder:text-[#8E8E93]/60 focus:border-white focus:outline-none sm:text-sm"
               />
               <button

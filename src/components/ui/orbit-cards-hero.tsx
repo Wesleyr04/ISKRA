@@ -62,7 +62,7 @@ const HERO_COPY = {
   kicker: "CRIE. CIRCULE. INTERAJA.",
   titleLine1: "Só o movimento",
   titleLine2: "liberta a estátua.",
-  subtitle: "Publique sua arte. Descubra outras. Faça parte do movimento.",
+  subtitle: "Lance a pedra. Espalhe o sinal. Atravesse outras obras.",
 } as const;
 
 const ROUTE_CARDS: readonly OrbitRouteCard[] = [
@@ -70,7 +70,7 @@ const ROUTE_CARDS: readonly OrbitRouteCard[] = [
     kind: "route",
     id: "obras",
     title: "Obras",
-    subtitle: "Acervo vivo",
+    subtitle: "Em propagação",
     href: "/obras",
     iconSvgPath:
       '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
@@ -197,7 +197,7 @@ function resolveTopThreeTiles(
       return {
         kind: "tile",
         id: `tile-${index}`,
-        title: "Obra do acervo ISKRA",
+        title: "Obra em propagação no RUÍDO",
         imageUrl: legacyUrl,
         href: "/obras",
         rank,
@@ -208,7 +208,7 @@ function resolveTopThreeTiles(
     return {
       kind: "tile",
       id: `tile-fallback-${index}`,
-      title: "Obra do acervo ISKRA",
+      title: "Obra em propagação no RUÍDO",
       imageUrl: FALLBACK_ARTWORK_TILES[index % FALLBACK_ARTWORK_TILES.length],
       href: "/obras",
       rank,
@@ -231,8 +231,9 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 }
 
 /**
- * OrbitHero — Hero editorial do ISKRA com introdução contida e cena 3D protagonista:
- * - 7 painéis curvos (4 rotas clicáveis + Top 3 obras com mais moral ou fallback na fase de testes);
+ * OrbitHero — Hero editorial do RUÍDO com portal central de interferência de ondas (SVG + CSS)
+ * e cena orbital 3D protagonista:
+ * - 6 painéis curvos (3 rotas clicáveis + Top 3 obras ou fallback na fase de testes);
  * - arraste horizontal por Pointer Events com inércia (`touch-action: pan-y` preservando scroll vertical);
  * - pausa suave ao passar o mouse no desktop e controles discretos abaixo da cena;
  * - proteção contra clique acidental durante arraste e montagem em `useEffect` (zero Hydration Mismatch).
@@ -240,11 +241,7 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 export function OrbitHero({
   featuredArtworks,
   artworks,
-  heroVideoWebmSrc = "/assets/hero-picho-flicker.webm",
-  heroVideoMp4Src = "/assets/hero-picho-flicker.mp4",
-  heroPosterSrc,
-  heroImageSrc = "/assets/hero-picho-poster.webp",
-  heroImageAlt = "Pixação ISKRA iluminada por poste urbano noturno com oscilação elétrica",
+  heroImageAlt = "Padrão de interferência de ondas concêntricas do RUÍDO",
   className,
 }: OrbitHeroProps) {
   const router = useRouter();
@@ -269,16 +266,6 @@ export function OrbitHero({
     () => JSON.parse(tilesSignature) as OrbitTileCard[],
     [tilesSignature]
   );
-
-  const safeHeroPosterSrc = isSafeImageSrc(heroPosterSrc ?? heroImageSrc)
-    ? (heroPosterSrc ?? heroImageSrc)
-    : "/assets/hero-picho-poster.webp";
-  const safeHeroWebmSrc = isSafeImageSrc(heroVideoWebmSrc)
-    ? heroVideoWebmSrc
-    : "/assets/hero-picho-flicker.webm";
-  const safeHeroMp4Src = isSafeImageSrc(heroVideoMp4Src)
-    ? heroVideoMp4Src
-    : "/assets/hero-picho-flicker.mp4";
 
   // Escala proporcional do `.iskra-world` via scale3d (preserva 100% do preserve-3d no desktop e no mobile)
   React.useEffect(() => {
@@ -580,7 +567,7 @@ export function OrbitHero({
 
   return (
     <section
-      aria-label="Apresentação ISKRA"
+      aria-label="Apresentação RUÍDO"
       className={cn(
         "relative w-full overflow-x-clip border-b border-white/10 bg-[#0c0c0c] pt-7 pb-8 text-[#f4f1ea] md:pt-12 md:pb-12",
         className
@@ -703,6 +690,36 @@ export function OrbitHero({
           opacity: 0.22;
           filter: brightness(0.45);
         }
+        @keyframes ruidoWaveDriftA {
+          0%, 100% {
+            transform: translate3d(0px, 0px, 0px) scale(1);
+          }
+          50% {
+            transform: translate3d(3px, -4px, 0px) scale(1.03);
+          }
+        }
+        @keyframes ruidoWaveDriftB {
+          0%, 100% {
+            transform: translate3d(0px, 0px, 0px) scale(1);
+          }
+          50% {
+            transform: translate3d(-4px, 3px, 0px) scale(1.035);
+          }
+        }
+        .ruido-wave-group-a {
+          transform-origin: 96px 146px;
+          animation: ruidoWaveDriftA 18s ease-in-out infinite;
+        }
+        .ruido-wave-group-b {
+          transform-origin: 152px 218px;
+          animation: ruidoWaveDriftB 22s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ruido-wave-group-a,
+          .ruido-wave-group-b {
+            animation: none;
+          }
+        }
       `}</style>
 
       {/* Abertura editorial centralizada mantendo a órbita protagonista na primeira dobra */}
@@ -724,8 +741,8 @@ export function OrbitHero({
         </p>
       </div>
 
-      {/* Links acessíveis / SEO das 4 rotas e das obras reais destacadas na órbita */}
-      <ul className="sr-only" aria-label="Atalhos da órbita ISKRA">
+      {/* Links acessíveis / SEO das rotas e das obras reais destacadas na órbita */}
+      <ul className="sr-only" aria-label="Atalhos da órbita RUÍDO">
         {ROUTE_CARDS.map((card) => (
           <li key={card.id}>
             <Link href={card.href}>
@@ -770,25 +787,103 @@ export function OrbitHero({
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Loop de vídeo central 2:3 em arco vertical no eixo Z = 0 */}
+          {/* Portal central 2:3 em arco vertical — Interferência de ondas (SVG puro + CSS) */}
           <div className="iskra-center-art relative overflow-hidden rounded-t-full border border-[#222222] bg-[#0b0b0b]">
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="auto"
-              poster={safeHeroPosterSrc}
+            <svg
+              viewBox="0 0 244 366"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
               aria-label={heroImageAlt}
-              data-testid="orbit-hero-video"
-              className="h-full w-full object-cover opacity-85 transition-opacity duration-500 hover:opacity-100"
+              data-testid="ruido-hero-interference-portal"
+              className="block h-full w-full"
             >
-              <source src={safeHeroWebmSrc} type="video/webm" />
-              <source src={safeHeroMp4Src} type="video/mp4" />
-            </video>
+              <defs>
+                <radialGradient
+                  id="ruidoPortalAtmosphere"
+                  cx="50%"
+                  cy="44%"
+                  r="64%"
+                >
+                  <stop offset="0%" stopColor="#19191d" stopOpacity="0.92" />
+                  <stop offset="52%" stopColor="#101013" stopOpacity="0.96" />
+                  <stop offset="100%" stopColor="#09090b" stopOpacity="1" />
+                </radialGradient>
+                <radialGradient
+                  id="ruidoFocalGlow"
+                  cx="50%"
+                  cy="50%"
+                  r="50%"
+                >
+                  <stop offset="0%" stopColor="#ff4d2e" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#ff4d2e" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              <rect width="244" height="366" fill="url(#ruidoPortalAtmosphere)" />
+
+              {/* Brilho focal muito discreto no ponto de interferência */}
+              <circle cx="124" cy="182" r="96" fill="url(#ruidoFocalGlow)" />
+
+              {/* Conjunto de ondas A — centro deslocado superior esquerdo */}
+              <g className="ruido-wave-group-a">
+                {[14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182, 196, 210, 224].map(
+                  (r, idx) => (
+                    <circle
+                      key={`wave-a-${r}`}
+                      cx="96"
+                      cy="146"
+                      r={r}
+                      stroke="#f4f1ea"
+                      strokeWidth={idx < 3 ? "0.95" : "0.75"}
+                      strokeOpacity={Math.max(0.06, 0.24 - idx * 0.011)}
+                    />
+                  )
+                )}
+                <circle cx="96" cy="146" r="2.2" fill="#f4f1ea" fillOpacity="0.55" />
+              </g>
+
+              {/* Conjunto de ondas B — centro deslocado inferior direito (padrão moiré) */}
+              <g className="ruido-wave-group-b">
+                {[14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182, 196, 210, 224].map(
+                  (r, idx) => (
+                    <circle
+                      key={`wave-b-${r}`}
+                      cx="152"
+                      cy="218"
+                      r={r}
+                      stroke={idx < 2 ? "#ff4d2e" : "#d4d4d8"}
+                      strokeWidth={idx < 2 ? "1" : "0.75"}
+                      strokeOpacity={
+                        idx < 2
+                          ? 0.42 - idx * 0.12
+                          : Math.max(0.055, 0.22 - idx * 0.01)
+                      }
+                    />
+                  )
+                )}
+                <circle cx="152" cy="218" r="2.6" fill="#ff4d2e" fillOpacity="0.88" />
+              </g>
+
+              {/* Assinatura extremamente sutil integrada ao padrão de ondas */}
+              <text
+                x="122"
+                y="334"
+                textAnchor="middle"
+                fill="#f4f1ea"
+                fillOpacity="0.16"
+                style={{
+                  fontFamily: "var(--font-ibm-mono), ui-monospace, monospace",
+                  fontSize: "10px",
+                  letterSpacing: "0.42em",
+                }}
+              >
+                RUÍDO
+              </text>
+            </svg>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0b]/60 via-transparent to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0b]/70 via-transparent to-transparent"
             />
           </div>
 

@@ -29,15 +29,15 @@ export function PrintsCatalogView({ prints }: PrintsCatalogViewProps) {
     <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-12 space-y-10">
       <header className="max-w-2xl space-y-3 border-b border-white/[0.08] pb-7">
         <p className="font-mono text-[11px] tracking-[0.2em] text-[#D0BD65] uppercase">
-          ISKRA · Prints Autorais
+          RUÍDO · Prints Autorais
         </p>
         <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
-          Tiragens disponíveis
+          Edições impressas
         </h1>
         <p className="text-sm leading-relaxed text-[#8E8E93]">
-          A comercialização integra a ISKRA como extensão complementar da
-          circulação artística. Apenas obras publicadas e habilitadas pela
-          administração aparecem nesta seleção.
+          A comercialização integra o RUÍDO como extensão complementar da
+          propagação artística. Apenas obras publicadas e habilitadas pela
+          curadoria aparecem nesta seleção.
         </p>
       </header>
 

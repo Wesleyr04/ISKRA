@@ -62,7 +62,7 @@ export async function executeCheckoutServerSide(
       ok: false,
       code: "SUPABASE_NOT_CONFIGURED",
       message:
-        "Pedido não criado: configure primeiro o projeto Supabase exclusivo da ISKRA em .env.local para persistência transacional e baixa atômica de estoque.",
+        "Pedido não criado: configure primeiro o projeto Supabase exclusivo do RUÍDO em .env.local para persistência transacional e baixa atômica de estoque.",
     };
   }
 

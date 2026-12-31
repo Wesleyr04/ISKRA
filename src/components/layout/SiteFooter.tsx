@@ -17,7 +17,7 @@ const FOOTER_NAV_ITEMS = [
   { label: "Publicar", href: "/enviar" },
 ] as const;
 
-const DEFAULT_CONTACT_HREF = "mailto:atelie@iskra.art.br";
+const DEFAULT_CONTACT_HREF = "mailto:contato@ruido.art.br";
 
 function resolveSafeContactHref(): string {
   const raw = process.env.NEXT_PUBLIC_CONTACT_URL?.trim();
@@ -41,11 +41,11 @@ export function SiteFooter({ className }: SiteFooterProps) {
     >
       <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8 md:py-12">
         <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
-          {/* Esquerda: Logo + ISKRA + frase curta */}
+          {/* Esquerda: Logo + RUÍDO + frase curta */}
           <div className="space-y-3">
             <IskraLogo variant="horizontal" tone="dark" size="md" />
             <p className="max-w-xs font-serif text-lg leading-snug text-[#f4f1ea]/85">
-              Um espaço para aquilo que desperta.
+              Só o movimento liberta a estátua.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
         <div className="my-7 h-px w-full bg-white/[0.08]" />
 
         <p className="font-mono text-[11px] tracking-[0.12em] text-[#8E8E93] uppercase">
-          © 2026 ISKRA
+          © 2026 RUÍDO
         </p>
       </div>
     </footer>

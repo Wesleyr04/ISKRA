@@ -7,9 +7,9 @@ import { getCurrentStaffSession } from "@/services/auth.service";
 import { listFeedEntries } from "@/services/feed.service";
 
 export const metadata: Metadata = {
-  title: "Feed — Acervo em fluxo",
+  title: "Registros — Acervo em fluxo",
   description:
-    "Bancada editorial do ISKRA com vídeos locais, indicações comentadas, processos e notas em visualização Índice + Leitor ou Prancha.",
+    "Bancada editorial do RUÍDO com registros de rua, processos de ateliê, referências sonoras e notas.",
 };
 
 async function FeedBenchLoader({

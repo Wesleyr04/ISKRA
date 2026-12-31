@@ -30,18 +30,18 @@ export async function generateMetadata({
     if (!profile) {
       return {
         title: "Vulgo não encontrado",
-        description: "Perfil artístico não localizado no acervo do ISKRA.",
+        description: "Perfil artístico não localizado no RUÍDO.",
       };
     }
 
     return {
       title: `${profile.vulgo} · Vulgo`,
-      description: `${formatArtworksCount(profile.artworksCount)} · ${formatDominatedCount(profile.dominatedNeighborhoodsCount)} no ISKRA.`,
+      description: `${formatArtworksCount(profile.artworksCount)} · ${formatDominatedCount(profile.dominatedNeighborhoodsCount)} no RUÍDO.`,
     };
   } catch {
     return {
       title: "Vulgo",
-      description: "Portfólio público de obras publicadas no ISKRA.",
+      description: "Portfólio público de obras em propagação no RUÍDO.",
     };
   }
 }

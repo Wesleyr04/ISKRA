@@ -56,7 +56,7 @@ export const archivalShippingProvider: ShippingProvider = {
     return {
       provider: "iskra_archival_base",
       serviceCode: "archival_standard",
-      serviceLabel: "Envio em cilindro arquivístico rígido (base ISKRA)",
+      serviceLabel: "Envio em cilindro arquivístico rígido (base RUÍDO)",
       priceCents: region.cents + extraTubeCents,
       estimatedBusinessDays: region.days,
     };

@@ -98,7 +98,7 @@ export async function requireStaffRole(
   if (!session.supabaseConfigured) {
     throw new AuthGuardError(
       "NOT_CONFIGURED",
-      "Projeto Supabase exclusivo do ISKRA ainda não configurado no ambiente (.env.local)."
+      "Projeto Supabase exclusivo do RUÍDO ainda não configurado no ambiente (.env.local)."
     );
   }
 

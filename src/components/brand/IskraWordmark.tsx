@@ -13,7 +13,7 @@ export function IskraWordmark({
   tone = "dark",
   className,
   decorative = false,
-  label = "ISKRA",
+  label = "RUÍDO",
 }: IskraWordmarkProps) {
   const textColor =
     tone === "dark"
@@ -24,7 +24,7 @@ export function IskraWordmark({
 
   return (
     <svg
-      viewBox="0 0 108 30"
+      viewBox="0 0 112 30"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role={decorative ? undefined : "img"}
@@ -45,7 +45,7 @@ export function IskraWordmark({
           fontWeight: 400,
         }}
       >
-        ISKRA
+        RUÍDO
       </text>
     </svg>
   );

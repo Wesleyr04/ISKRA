@@ -1045,7 +1045,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
     // Abre modo de cravar alfinete (formulário começa recolhido)
     expect(screen.queryByTestId("pin-composer-form")).not.toBeInTheDocument();
     expect(screen.getByTestId("artwork-hype-count")).toHaveTextContent(
-      "0 alfinetes"
+      "0 interferências"
     );
     fireEvent.click(screen.getByRole("button", { name: /^Alfinetar$/i }));
 
@@ -1074,7 +1074,7 @@ describe("ISKRA v4.6 — Fase 3: Testes Obrigatórios 1 a 21 (Alfinetes, Coleç�
 
     await waitFor(() => {
       expect(screen.getByTestId("toggle-salves-button")).toHaveTextContent(
-        "Ocultar alfinetes (1)"
+        "Ocultar interferências (1)"
       );
     });
     expect(

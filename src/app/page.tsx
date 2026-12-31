@@ -35,7 +35,7 @@ export default function HomePage() {
           <div className="mb-6 flex items-end justify-between gap-4 md:mb-8">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#d9483b]">
-                FEED · ACERVO EM FLUXO
+                REGISTROS · EM PROPAGAÇÃO
               </p>
               <h2 className="mt-2 font-serif text-3xl font-normal text-[#f4f1ea] md:text-4xl">
                 Acervo em fluxo
@@ -72,9 +72,9 @@ export default function HomePage() {
                 DOMÍNIO: acompanhe o território
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#f4f1ea]/60">
-                A camada competitiva do Iskra agora vive em seu próprio espaço.
+                A camada territorial do RUÍDO agora vive em seu próprio espaço.
                 Abra o mapa para ver quais regiões estão ativas e como cada obra
-                soma presença no mês.
+                se propaga no mês.
               </p>
             </div>
 

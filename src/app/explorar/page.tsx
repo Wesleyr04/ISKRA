@@ -9,7 +9,7 @@ import { editorialService } from "@/services/editorial.service";
 export const metadata: Metadata = {
   title: "Explorar",
   description:
-    "Descubra publicações, artistas, projetos, exposições, coleções, referências e categorias culturais da ISKRA.",
+    "Descubra publicações, artistas, projetos, exposições, coleções e referências culturais no RUÍDO.",
 };
 
 export default function ExplorePage() {
@@ -24,7 +24,7 @@ export default function ExplorePage() {
             as="h1"
             scale="display"
             kicker="Ambiente de descoberta"
-            title="Explorar o universo ISKRA"
+            title="Explorar o universo RUÍDO"
             subtitle="Publicações em múltiplos formatos, artistas, projetos culturais, exposições, coleções e referências reunidos por afinidade."
           />
         </Container>

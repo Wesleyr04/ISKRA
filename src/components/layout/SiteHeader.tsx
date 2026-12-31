@@ -50,10 +50,10 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
           <Link
             href="/"
-            aria-label="ISKRA — Ir para a página inicial"
+            aria-label="RUÍDO — Ir para a página inicial"
             className="font-mono text-sm tracking-[0.25em] uppercase text-white"
           >
-            ISKRA
+            RUÍDO
           </Link>
 
           <nav
@@ -98,10 +98,10 @@ export function SiteHeader({ className }: SiteHeaderProps) {
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-[#0c0c0c]/85 px-5 backdrop-blur-md md:hidden">
         <Link
           href="/"
-          aria-label="ISKRA — Página inicial"
+          aria-label="RUÍDO — Página inicial"
           className="font-mono text-xs tracking-[0.25em] uppercase text-white"
         >
-          ISKRA
+          RUÍDO
         </Link>
         <div className="flex items-center gap-2">
           <Link

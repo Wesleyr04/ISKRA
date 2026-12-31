@@ -68,7 +68,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
       <aside className="flex flex-col justify-between border-b border-white/[0.08] bg-[#0D0D10] px-6 py-6 text-[#F5F5F7] lg:min-h-screen lg:border-r lg:border-b-0">
         <div className="space-y-8">
           <div className="flex items-center justify-between border-b border-white/[0.08] pb-5">
-            <Link href="/admin" aria-label="Painel Administrativo ISKRA">
+            <Link href="/admin" aria-label="Painel Administrativo RUÍDO">
               <IskraLogo variant="horizontal" tone="dark" size="sm" />
             </Link>
             <span className="rounded bg-[#D0BD65] px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.14em] text-[#09090B] uppercase">
@@ -76,7 +76,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
             </span>
           </div>
 
-          <nav aria-label="Navegação administrativa ISKRA v4" className="space-y-1.5">
+          <nav aria-label="Navegação administrativa RUÍDO" className="space-y-1.5">
             <p className="px-3 pb-1 font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] uppercase">
               Circulação v4.4
             </p>

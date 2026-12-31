@@ -11,12 +11,17 @@ export interface IskraMarkProps {
   label?: string;
 }
 
+/**
+ * Símbolo geométrico do RUÍDO:
+ * dois centros deslocados de anéis concêntricos em traço fino que se cruzam
+ * (interferência de ondas), com ponto focal discreto na cor de acento.
+ */
 export function IskraMark({
   tone = "dark",
   size = 26,
   className,
   decorative = false,
-  label = "Símbolo ISKRA",
+  label = "Símbolo RUÍDO",
 }: IskraMarkProps) {
   const primaryColor =
     tone === "dark"
@@ -27,7 +32,7 @@ export function IskraMark({
 
   const accentColor =
     tone === "dark"
-      ? "#FFFFFF"
+      ? "#ff4d2e"
       : tone === "monochrome"
         ? "currentColor"
         : "#A64D36";
@@ -46,9 +51,60 @@ export function IskraMark({
       data-brand-part="mark"
       className={cn("shrink-0", className)}
     >
-      <path d="M2 2H22.5L13 11.5H2V2Z" fill={primaryColor} />
-      <path d="M30 30H9.5L19 20.5H30V30Z" fill={primaryColor} />
-      <circle cx="16" cy="16" r="3.4" fill={accentColor} />
+      {/* Centro esquerdo — onda em propagação */}
+      <circle
+        cx="12.5"
+        cy="16"
+        r="10.5"
+        stroke={primaryColor}
+        strokeOpacity="0.34"
+        strokeWidth="1.1"
+      />
+      <circle
+        cx="12.5"
+        cy="16"
+        r="6.8"
+        stroke={primaryColor}
+        strokeOpacity="0.68"
+        strokeWidth="1.15"
+      />
+      <circle
+        cx="12.5"
+        cy="16"
+        r="3.2"
+        stroke={primaryColor}
+        strokeOpacity="0.95"
+        strokeWidth="1.2"
+      />
+
+      {/* Centro direito — interferência construtiva */}
+      <circle
+        cx="19.5"
+        cy="16"
+        r="10.5"
+        stroke={primaryColor}
+        strokeOpacity="0.34"
+        strokeWidth="1.1"
+      />
+      <circle
+        cx="19.5"
+        cy="16"
+        r="6.8"
+        stroke={primaryColor}
+        strokeOpacity="0.68"
+        strokeWidth="1.15"
+      />
+      <circle
+        cx="19.5"
+        cy="16"
+        r="3.2"
+        stroke={accentColor}
+        strokeOpacity="0.95"
+        strokeWidth="1.2"
+      />
+
+      {/* Ponto de impacto / encontro */}
+      <circle cx="16" cy="16" r="1.6" fill={accentColor} />
     </svg>
   );
 }

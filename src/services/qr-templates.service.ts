@@ -580,7 +580,7 @@ export class QrTemplatesService {
         buffer: composed.buffer,
         width: composed.width,
         height: composed.height,
-        filename: `iskra-qr-${artwork.slug}-${template.slug}.png`,
+        filename: `ruido-qr-${artwork.slug}-${template.slug}.png`,
       };
     } catch (err) {
       if (err instanceof QrTemplatesServiceError) throw err;

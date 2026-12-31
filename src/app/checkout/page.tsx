@@ -11,7 +11,7 @@ import { isPaguezyConfigured } from "@/services/payment/paguezy.provider";
 
 export const metadata: Metadata = {
   title: "Checkout",
-  description: "Finalização segura de aquisição de prints autorais ISKRA.",
+  description: "Finalização segura de aquisição de prints autorais no RUÍDO.",
   robots: { index: false, follow: false },
 };
 

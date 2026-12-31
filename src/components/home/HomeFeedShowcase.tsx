@@ -55,12 +55,12 @@ export function HomeFeedShowcase({
               ACERVO EM FLUXO
             </p>
             <h3 className="font-serif text-3xl font-normal leading-tight text-[#f4f1ea] sm:text-4xl">
-              Nenhum registro publicado no feed ainda.
+              A superfície ainda está em silêncio.
             </h3>
             <p className="max-w-lg text-sm leading-relaxed text-[#f4f1ea]/65">
-              Vídeos locais, indicações comentadas, processos de ateliê e notas
-              editoriais aparecem aqui em altura fixa, sempre apontando para a
-              bancada completa em /feed.
+              Registros de rua, processos de ateliê, referências sonoras e notas
+              editoriais aparecem aqui, apontando para a bancada completa em
+              /feed.
             </p>
           </div>
 
@@ -88,7 +88,7 @@ export function HomeFeedShowcase({
                     REGISTRO 0{slot + 2}
                   </span>
                   <p className="text-xs text-[#f4f1ea]/35">
-                    Aguardando novas entradas no fluxo editorial.
+                    Aguardando próximo sinal no fluxo editorial.
                   </p>
                 </div>
                 <Bookmark

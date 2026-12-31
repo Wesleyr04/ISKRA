@@ -15,7 +15,7 @@ import type {
 import type { ContentRepository } from "@/repositories/contracts/content.repository";
 
 /**
- * Repositório demonstrativo estruturado da ISKRA (`is_demo: true`).
+ * Repositório demonstrativo estruturado do RUÍDO (`is_demo: true`).
  *
  * Regras de integridade aplicadas (Seção 11):
  * - Todo item está explicitamente identificado com `is_demo: true`.
@@ -31,8 +31,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/artworks/obra-01.jpg",
     alt: "Composição botânica sobre fundo noturno profundo com tulipas listradas, íris azul e papoulas vermelhas em vaso de bronze.",
     caption: "Vigília Botânica Nº I — prova em pigmento mineral sobre algodão 308g.",
-    credit: "Acervo local ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Acervo local RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "image",
     is_demo: true,
   },
@@ -41,8 +41,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/artworks/obra-02.jpg",
     alt: "Abstração vertical intensa com planos em amarelo indiano, laranja queimado e massa espessa verde-esmeralda.",
     caption: "Fulgor Mineral — detalhe de raspagem a espátula sobre superfície quente.",
-    credit: "Acervo local ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Acervo local RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "image",
     is_demo: true,
   },
@@ -51,8 +51,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/artworks/obra-03.jpg",
     alt: "Paisagem campestre sob luz quente com árvores altas, caminho de terra e rebanho em repouso.",
     caption: "Pastoral do Meio-Dia — estudo de temperatura luminosa em algodão sem alvejantes.",
-    credit: "Acervo local ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Acervo local RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "image",
     is_demo: true,
   },
@@ -61,8 +61,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/artworks/obra-04.jpg",
     alt: "Prancha naturalista sobre amplo fundo marfim apresentando três aves pousadas em ramo de folhas verdes.",
     caption: "Estudo Ornitológico III — setenta por cento da folha preservada em silêncio marfim.",
-    credit: "Acervo local ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Acervo local RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "image",
     is_demo: true,
   },
@@ -71,8 +71,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/artworks/obra-05.jpg",
     alt: "Cena figurativa alegórica em bosque denso com vestes drapeadas em azul-prússia, ocre e verde-musgo.",
     caption: "Vigília no Bosque — estudo de drapeado e camadas translúcidas em 350g.",
-    credit: "Acervo local ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Acervo local RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "image",
     is_demo: true,
   },
@@ -81,8 +81,8 @@ const MEDIA: Record<string, MediaAsset> = {
     src: "/feed/bastidores-atelie.mp4",
     alt: "Registro em vídeo silencioso da luz da manhã sobre a mesa de pigmentos e têmpera fresca no ateliê.",
     caption: "Luz da manhã sobre a bancada de pigmentos — registro contínuo de processo.",
-    credit: "Caderno de ateliê ISKRA · Demonstração",
-    license_info: "Mídia local do repositório ISKRA (provisória/demo)",
+    credit: "Caderno de ateliê RUÍDO · Demonstração",
+    license_info: "Mídia local do repositório RUÍDO (provisória/demo)",
     kind: "video",
     is_demo: true,
   },
@@ -92,15 +92,15 @@ const AUTHORS = {
   redacao: {
     id: "author-iskra-editorial",
     slug: "redacao-iskra",
-    name: "Caderno ISKRA",
+    name: "Caderno RUÍDO",
     role_title: "Curadoria & Direção Editorial",
-    bio: "Registros editoriais, pesquisa visual, referências culturais e ensaios produzidos no espaço independente ISKRA.",
+    bio: "Registros editoriais, pesquisa visual, referências culturais e ensaios produzidos no espaço independente RUÍDO.",
     is_demo: true,
   },
   atelie: {
     id: "author-iskra-atelie",
     slug: "atelie-iskra",
-    name: "Ateliê ISKRA",
+    name: "Ateliê RUÍDO",
     role_title: "Pesquisa Pictórica & Edições",
     bio: "Caderno de bancada dedicado a pigmentos, papéis de algodão, processos de impressão e prints autorais.",
     is_demo: true,
@@ -161,19 +161,19 @@ const ARTISTS: readonly Artist[] = [
   {
     id: "artist-demo-atelier-iskra",
     slug: "atelie-iskra",
-    name: "Ateliê ISKRA (Núcleo Autoral)",
+    name: "Ateliê RUÍDO (Núcleo Autoral)",
     discipline: "Pintura, Gravura Digital & Edições em Algodão",
     location: "São Paulo, Brasil",
     short_bio:
-      "Núcleo de pesquisa visual e impressão autoral da plataforma ISKRA, dedicado à relação entre pigmento, suporte de algodão e temporalidade lenta.",
+      "Núcleo de pesquisa visual e impressão autoral da plataforma RUÍDO, dedicado à relação entre pigmento, suporte de algodão e temporalidade lenta.",
     biography: [
-      "O núcleo autoral da ISKRA investiga como a imagem contemporânea pode recuperar peso material fora do ritmo acelerado das telas.",
+      "O núcleo autoral do RUÍDO investiga como a imagem contemporânea pode recuperar peso material fora do ritmo acelerado das telas.",
       "Os trabalhos reúnem referências de gabinetes de curiosidades, pranchas naturalistas, pintura atmosférica e processos de prova em papéis de algodão sem alvejantes ópticos.",
       "Esta ficha integra o conjunto demonstrativo inicial da plataforma e será expandida com os artistas e projetos convidados na curadoria real.",
     ],
     portrait_media: MEDIA.obra05,
     external_links: [
-      { label: "Explorar Galeria ISKRA", url: "/galeria" },
+      { label: "Explorar Galeria RUÍDO", url: "/galeria" },
     ],
     related_project_slugs: ["caderno-botanico-tiragem", "mapoteca-aberta"],
     is_demo: true,
@@ -185,9 +185,9 @@ const ARTISTS: readonly Artist[] = [
     discipline: "Publicações Independentes & Tipografia Experimental",
     location: "Belo Horizonte, Brasil",
     short_bio:
-      "Exemplo fictício de perfil curatorial para demonstrar como artistas, oficinas gráficas e pesquisadores são apresentados na ISKRA.",
+      "Exemplo fictício de perfil curatorial para demonstrar como artistas, oficinas gráficas e pesquisadores são apresentados no RUÍDO.",
     biography: [
-      "Perfil demonstrativo criado exclusivamente para ilustrar a arquitetura de descoberta da ISKRA — sem atribuição a artistas ou coletivos reais.",
+      "Perfil demonstrativo criado exclusivamente para ilustrar a arquitetura de descoberta do RUÍDO — sem atribuição a artistas ou coletivos reais.",
       "Na versão em produção, este espaço reunirá artistas plásticos, fotógrafos, arquitetos, cineastas, músicos e editores independentes descobertos ou entrevistados pela curadoria.",
     ],
     portrait_media: MEDIA.obra04,
@@ -232,7 +232,7 @@ const PROJECTS: readonly CulturalProject[] = [
       "Série de encontros informais em torno da mesa de provas para examinar texturas de algodão, erros férteis de cor e obras fora do vidro.",
     description: [
       "Mais do que uma abertura comercial, a Mapoteca Aberta propõe um tempo de conversa sobre ofício: observar a gramatura de 350g, a barba do papel e os testes que precedem uma tiragem.",
-      "Os registros e anotações colhidos nessas tardes alimentam diretamente os ensaios e notas do feed editorial da ISKRA.",
+      "Os registros e anotações colhidos nessas tardes alimentam diretamente os ensaios e notas do feed editorial do RUÍDO.",
     ],
     cover_media: MEDIA.obra03,
     related_artist_slugs: ["atelie-iskra"],
@@ -278,7 +278,7 @@ const REFERENCES: readonly CulturalReference[] = [
     slug: "revistas-impressas-independentes-arquitetura-editorial",
     title: "Cadernos Impressos de Arte e Grids Assimétricos",
     reference_type: "publication",
-    creator_name: "Referência Editorial ISKRA",
+    creator_name: "Referência Editorial RUÍDO",
     year: "Contemporâneo",
     curatorial_note:
       "Publicações que tratam margem, ritmo de virada de página e silêncio visual como parte inseparável do texto.",
@@ -638,7 +638,7 @@ const POSTS: readonly Post[] = [
         layout_variant: "wide",
         content_text:
           "A margem generosa não separa o leitor da imagem — ela cria a distância exata para que a imagem possa respirar e existir sem competir por atenção.",
-        secondary_text: "Caderno editorial ISKRA",
+        secondary_text: "Caderno editorial RUÍDO",
       },
       {
         id: "b-01-5",
@@ -703,7 +703,7 @@ const POSTS: readonly Post[] = [
         layout_variant: "wide",
         media: MEDIA.obra01,
         caption: "01 · Sombra densa — absorção de claridade oblíqua sem reflexo especular.",
-        credit: "Acervo ISKRA · Demonstração",
+        credit: "Acervo RUÍDO · Demonstração",
       },
       {
         id: "b-02-3",
@@ -796,7 +796,7 @@ const POSTS: readonly Post[] = [
     title: "Contra a pressa das vitrines: notas para quem só veio olhar",
     subtitle: "Nota editorial de publicação própria no feed principal",
     excerpt:
-      "Quase tudo na rede empurra o visitante para uma decisão em dois segundos. A ISKRA propõe exatamente o metabolismo oposto: habitar um parágrafo e uma imagem sem urgência.",
+      "Quase tudo na rede empurra o visitante para uma decisão em dois segundos. O RUÍDO propõe exatamente o metabolismo oposto: habitar um parágrafo e uma imagem sem urgência.",
     author: AUTHORS.redacao,
     category: CATEGORIES[2],
     tags: [TAGS[5], TAGS[7]],
@@ -836,7 +836,7 @@ const POSTS: readonly Post[] = [
     status: "published",
     title: "Conversa de bancada: sobre cadernos costurados, margem e erro fértil",
     subtitle:
-      "Roteiro demonstrativo de formato Entrevista — ilustrando a diagramação de perguntas, respostas e citações na ISKRA.",
+      "Roteiro demonstrativo de formato Entrevista — ilustrando a diagramação de perguntas, respostas e citações no RUÍDO.",
     excerpt:
       "Como o formato de entrevista convive no feed com ensaios e processos: ritmo dialógico, respiro tipográfico e links diretos para projetos relacionados.",
     author: AUTHORS.redacao,
@@ -924,7 +924,7 @@ const POSTS: readonly Post[] = [
         position: 2,
         block_type: "reference_link",
         layout_variant: "default",
-        content_text: "Explorar o projeto Caderno Botânico na ISKRA",
+        content_text: "Explorar o projeto Caderno Botânico no RUÍDO",
         secondary_text: "Exemplo de interligação entre Descoberta e Projeto Cultural.",
         external_url: "/projetos/caderno-botanico-tiragem",
       },
@@ -995,7 +995,7 @@ const POSTS: readonly Post[] = [
     status: "published",
     title: "Vigília no Bosque: sobre a tiragem em 350g e a lentidão da observação",
     subtitle:
-      "Apresentação contextualizada de edição limitada em formato 50 × 70 cm disponível na Galeria ISKRA.",
+      "Apresentação contextualizada de edição limitada em formato 50 × 70 cm disponível na Galeria RUÍDO.",
     excerpt:
       "Como o formato amplo em Museum Etching 350g revela microcamadas de azul-prússia e musgo que permanecem invisíveis em telas pequenas.",
     author: AUTHORS.atelie,
@@ -1015,7 +1015,7 @@ const POSTS: readonly Post[] = [
         block_type: "paragraph",
         layout_variant: "default",
         content_text:
-          "Na ISKRA, uma edição só entra na galeria depois de habitar o caderno de pesquisa. Vigília no Bosque nasceu do estudo de drapeados tratados como arquitetura silenciosa no interior de uma clareira fechada.",
+          "No RUÍDO, uma edição só entra na galeria depois de habitar o caderno de pesquisa. Vigília no Bosque nasceu do estudo de drapeados tratados como arquitetura silenciosa no interior de uma clareira fechada.",
       },
       {
         id: "b-08-2",
@@ -1032,7 +1032,7 @@ const POSTS: readonly Post[] = [
         layout_variant: "default",
         artwork_slug: "vigilia-no-bosque",
         content_text:
-          "Consulte ficha técnica completa, contexto artístico e disponibilidade da edição na Galeria ISKRA.",
+          "Consulte ficha técnica completa, contexto artístico e disponibilidade da edição na Galeria RUÍDO.",
       },
     ],
     related_artist_slugs: ["atelie-iskra"],
@@ -1068,7 +1068,7 @@ const EDITORIAL_NOTES: readonly EditorialNote[] = [
     id: "en-03",
     note_kind: "curatorial",
     published_at: "2026-12-09",
-    body: "A galeria da ISKRA segue o princípio inverso das lojas convencionais: cada print carrega primeiro sua história e seu processo.",
+    body: "A galeria do RUÍDO segue o princípio inverso das lojas convencionais: cada print carrega primeiro sua história e seu processo.",
     related_artwork_slug: "vigilia-no-bosque",
     is_demo: true,
   },
@@ -1083,7 +1083,7 @@ const EDITORIAL_NOTES: readonly EditorialNote[] = [
     id: "en-05",
     note_kind: "reflection",
     published_at: "2026-12-03",
-    body: "Toda criação começa com uma faísca — às vezes é uma linha de livro, outras vezes um erro inesperado na espátula.",
+    body: "Toda criação começa com um gesto que rompe a superfície — às vezes é uma linha de livro, outras vezes um erro inesperado na espátula.",
     related_post_slug: "quando-interromper-uma-pintura",
     is_demo: true,
   },

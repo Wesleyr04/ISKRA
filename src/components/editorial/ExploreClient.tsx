@@ -199,7 +199,7 @@ export function ExploreClient({
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="relative lg:col-span-6">
             <label htmlFor="explore-search" className="sr-only">
-              Buscar no universo ISKRA
+              Buscar no universo RUÍDO
             </label>
             <Search
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"

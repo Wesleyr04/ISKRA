@@ -9,7 +9,7 @@ import { ISKRA_BRAND_RATIONALE } from "@/lib/design-tokens";
 export const metadata: Metadata = {
   title: "Sobre",
   description:
-    "Manifesto, propósito editorial, conceito e identidade da ISKRA — um espaço para aquilo que desperta.",
+    "Manifesto, propósito editorial, conceito físico de interferência e identidade do RUÍDO — Só o movimento liberta a estátua.",
 };
 
 const EDITORIAL_PRINCIPLES = [
@@ -17,7 +17,7 @@ const EDITORIAL_PRINCIPLES = [
     number: "01",
     title: "Primeiro a experiência e a descoberta",
     description:
-      "A comercialização de prints autorais integra o universo da ISKRA como extensão natural da expressão artística, nunca como protagonismo da interface.",
+      "A comercialização de prints autorais integra o universo do RUÍDO como extensão natural da expressão artística, nunca como protagonismo da interface.",
   },
   {
     number: "02",
@@ -48,9 +48,9 @@ export default function AboutPage() {
           <EditorialHeading
             as="h1"
             scale="display"
-            kicker="Sobre a ISKRA · Faísca"
-            title="Um espaço para aquilo que desperta."
-            subtitle="ISKRA significa faísca — o surgimento de uma ideia, uma inquietação, uma descoberta ou um impulso criativo que encontra lugar para existir."
+            kicker="Sobre o RUÍDO · Interferência"
+            title="Só o movimento liberta a estátua."
+            subtitle="O RUÍDO nasce do princípio físico da interferência de ondas: artistas lançam a pedra, obras se propagam pelo espaço urbano e se atravessam sem destruir o sinal original."
           />
         </Container>
       </section>
@@ -63,36 +63,27 @@ export default function AboutPage() {
         <Container width="reading" className="space-y-8">
           <Divider label="Manifesto" />
           <h2 id="manifesto-heading" className="sr-only">
-            Manifesto institucional ISKRA
+            Manifesto institucional RUÍDO
           </h2>
 
           <div className="space-y-6 font-serif text-2xl leading-[1.45] text-charcoal sm:text-[1.75rem]">
             <p>
-              Toda criação começa com uma faísca. Uma ideia, uma imagem, uma
-              inquietação. Algo que surge, provoca e encontra espaço para
-              existir.
+              A rua é a superfície compartilhada. Cada artista lança uma pedra,
+              e cada obra se propaga como onda — visual ou sonora — a partir do
+              ponto de impacto.
             </p>
             <p>
-              Acreditamos na arte como linguagem, encontro e possibilidade. Na
-              liberdade de experimentar, na força das perspectivas individuais e
-              na potência das trocas coletivas.
+              Quando duas ondas se encontram, elas interferem uma na outra: se
+              sobrepõem, se reforçam ou se atenuam, sem destruir o sinal
+              original, que segue se movendo depois do encontro.
             </p>
             <p>
-              Somos interessados pelo que é criado, pelo que ainda está sendo
-              descoberto e por tudo aquilo que desafia as fronteiras entre
-              disciplinas, linguagens e ideias.
-            </p>
-            <p>
-              Aqui, diferentes expressões convivem. Artistas encontram espaço,
-              trabalhos encontram olhares e conversas encontram caminhos
-              inesperados.
-            </p>
-            <p>
-              Não pretendemos definir o que é arte, mas criar um espaço para
-              observá-la, compartilhá-la, questioná-la e fazê-la circular.
+              O RUÍDO não é o lugar onde as obras ficam paradas; é o meio pelo
+              qual elas se movimentam, alcançam outros territórios e provocam
+              consequências.
             </p>
             <p className="pt-2 text-oxide">
-              <strong>ISKRA. Um espaço para aquilo que desperta.</strong>
+              <strong>RUÍDO. Só o movimento liberta a estátua.</strong>
             </p>
           </div>
         </Container>
@@ -134,10 +125,9 @@ export default function AboutPage() {
                 {ISKRA_BRAND_RATIONALE.summary}
               </p>
               <p>
-                Idealizada como projeto cultural independente, a ISKRA é
-                mantida e curada em São Paulo, combinando pesquisa visual,
-                arquivo aberto de referências e edições limitadas de prints
-                autorais.
+                Idealizado como projeto cultural independente, o RUÍDO conecta
+                obras físicas e digitais, registros de rua, territórios e
+                edições impressas.
               </p>
             </EditorialProse>
           </div>
@@ -146,17 +136,17 @@ export default function AboutPage() {
             <Divider label="Contato & Colaboração" />
             <EditorialProse>
               <p>
-                A ISKRA está aberta a indicações de artistas, sugestões de
-                temas, exposições, publicações independentes, portfólios e
-                propostas editoriais.
+                O RUÍDO está aberto a indicações de artistas, sugestões de
+                temas, intervenções, publicações independentes e propostas
+                editoriais.
               </p>
               <p>
-                Para conversar com a curadoria, escreva para{" "}
+                Para conversar conosco, escreva para{" "}
                 <a
-                  href="mailto:atelie@iskra.art.br"
+                  href="mailto:contato@ruido.art.br"
                   className="text-oxide underline decoration-oxide/40 underline-offset-4 hover:text-charcoal"
                 >
-                  atelie@iskra.art.br
+                  contato@ruido.art.br
                 </a>
                 .
               </p>

@@ -86,11 +86,11 @@ describe("ISKRA — Tiles OSM Dark sem API Key, Obra Limpa + Um Salve (GPS) e Se
 
     // Botão discreto com contador e "Ver salves"
     const toggleBtn = screen.getByTestId("toggle-salves-button");
-    expect(toggleBtn).toHaveTextContent("2 alfinetes · Ver salves");
+    expect(toggleBtn).toHaveTextContent("2 interferências · Ver salves");
 
     // Ativa camada de alfinetes públicos
     fireEvent.click(toggleBtn);
-    expect(toggleBtn).toHaveTextContent("Ocultar alfinetes (2)");
+    expect(toggleBtn).toHaveTextContent("Ocultar interferências (2)");
     expect(screen.getByTestId("pin-marker-pin-salve-1")).toBeInTheDocument();
     expect(screen.getByTestId("pin-marker-pin-salve-2")).toBeInTheDocument();
 

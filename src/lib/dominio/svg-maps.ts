@@ -250,7 +250,7 @@ export function buildShareableDominioCardSvg(params: {
     `  </svg>`,
     `  <line x1="72" y1="1030" x2="888" y2="1030" stroke="rgba(255,255,255,0.10)" />`,
     `  <text x="72" y="1078" fill="#F5F5F7" font-family="ui-monospace, monospace" font-size="18">${escapeXml(footerMeta)}</text>`,
-    `  <text x="72" y="1120" fill="#8E8E93" font-family="ui-monospace, monospace" font-size="14" letter-spacing="2">ISKRA · CIRCULAÇÃO ARTÍSTICA TERRITORIAL</text>`,
+    `  <text x="72" y="1120" fill="#8E8E93" font-family="ui-monospace, monospace" font-size="14" letter-spacing="2">RUÍDO · PROPAGAÇÃO ARTÍSTICA TERRITORIAL</text>`,
     `</svg>`,
   ].join("\n");
 }

@@ -9,7 +9,7 @@ import { getCartFromServerCookie } from "@/actions/commerce.actions";
 
 export const metadata: Metadata = {
   title: "Sacola",
-  description: "Itens selecionados na Galeria ISKRA.",
+  description: "Itens selecionados no RUÍDO.",
   robots: { index: false, follow: false },
 };
 

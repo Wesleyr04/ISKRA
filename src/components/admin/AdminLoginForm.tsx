@@ -36,7 +36,7 @@ export function AdminLoginForm({
 
     if (!supabaseConfigured) {
       setError(
-        "Configure primeiro as variáveis do projeto Supabase exclusivo do ISKRA em .env.local."
+        "Configure primeiro as variáveis do projeto Supabase em .env.local."
       );
       return;
     }
@@ -180,7 +180,7 @@ export function AdminLoginForm({
             <input
               type="email"
               autoComplete="email"
-              placeholder="curadoria@iskra.art.br"
+              placeholder="curadoria@ruido.art.br"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={!supabaseConfigured || loading}
@@ -311,7 +311,7 @@ export function AdminLoginForm({
             href="/"
             className="font-mono text-[11px] tracking-[0.14em] text-[#8E8E93] uppercase hover:text-[#F5F5F7]"
           >
-            ← Voltar para a ISKRA pública
+            ← Voltar para o RUÍDO público
           </Link>
         </div>
       </div>

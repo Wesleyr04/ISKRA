@@ -443,7 +443,7 @@ export function FeedEntryModal({
                 maxLength={140}
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
-                placeholder="Ex.: Ateliê ISKRA, Revista ZUM, Autor..."
+                placeholder="Ex.: Ateliê RUÍDO, Revista ZUM, Autor..."
                 className="w-full rounded-none border border-[#222222] bg-[#0b0b0b] px-3.5 py-2.5 text-sm text-[#f4f1ea] placeholder:text-[#f4f1ea]/30 focus:border-[#f4f1ea]/50 focus:outline-none"
               />
             </div>

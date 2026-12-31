@@ -8,7 +8,7 @@ export interface VulgoColorOption {
  * Validada no backend e no banco de dados (impede cores escuras ou ilegíveis).
  */
 export const VULGO_COLOR_PALETTE: readonly VulgoColorOption[] = [
-  { hex: "#d9483b", label: "Vermelho Iskra" },
+  { hex: "#d9483b", label: "Vermelho Ruído" },
   { hex: "#22c55e", label: "Verde" },
   { hex: "#a855f7", label: "Roxo" },
   { hex: "#eab308", label: "Amarelo" },

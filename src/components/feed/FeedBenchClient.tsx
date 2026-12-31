@@ -758,7 +758,7 @@ export function FeedBenchClient({
 
                     <div className="flex items-center justify-between border-t border-[#222222] pt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f4f1ea]/45">
                       <span className="truncate max-w-[65%]">
-                        {entry.source_name ?? "ISKRA"}
+                        {entry.source_name ?? "RUÍDO"}
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {formatFeedShortDate(entry.created_at)}

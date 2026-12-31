@@ -77,7 +77,7 @@ export function DominioMapSvg({
     const link = document.createElement("a");
     const safeKey = mapDef.key.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase();
     link.href = url;
-    link.download = `iskra-dominio-${safeKey}-${month || "card"}.svg`;
+    link.download = `ruido-dominio-${safeKey}-${month || "card"}.svg`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -12,7 +12,7 @@ import { createProductionMoralService } from "@/services/moral.service";
 
 export const metadata: Metadata = {
   title: "Obra",
-  description: "Visualização digital de obra publicada na ISKRA.",
+  description: "Visualização digital de obra em propagação no RUÍDO.",
 };
 
 async function ArtworkPageContent({

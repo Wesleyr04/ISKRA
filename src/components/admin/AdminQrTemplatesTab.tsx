@@ -157,7 +157,7 @@ function QrPlacementPreview({
       redraw(false);
       await exportQrTemplateCanvasToJpeg(
         canvas,
-        exportFilename || "iskra-qr-preview.jpg",
+        exportFilename || "ruido-qr-preview.jpg",
         0.95
       );
     } finally {
@@ -1035,7 +1035,7 @@ export function AdminQrTemplatesTab() {
                 qrSizeRatio={qrSizeRatio}
                 qrQuietZone={qrQuietZone}
                 interactive
-                exportFilename={`${name.trim() || "iskra-template"}-teste.jpg`}
+                exportFilename={`${name.trim() || "ruido-template"}-teste.jpg`}
                 onChangePosition={(nx, ny) => {
                   setQrXRatio(nx);
                   setQrYRatio(ny);
@@ -1179,7 +1179,7 @@ export function AdminQrTemplatesTab() {
                         : tpl.qrQuietZone
                     }
                     interactive={isEditing}
-                    exportFilename={`iskra-${tpl.slug}-teste.jpg`}
+                    exportFilename={`ruido-${tpl.slug}-teste.jpg`}
                     onChangePosition={(nx, ny) =>
                       setEditDraft((prev) =>
                         prev ? { ...prev, qr_x_ratio: nx, qr_y_ratio: ny } : prev

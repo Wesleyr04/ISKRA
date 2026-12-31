@@ -98,7 +98,7 @@ export function CirculationHomeClient({
       <section className="flex flex-col gap-3 border-b border-white/10 pb-5 md:flex-row md:items-end md:justify-between md:pb-7">
         <div className="max-w-2xl space-y-1.5 md:space-y-2.5">
           <p className="font-mono text-[10px] tracking-[0.22em] text-[#ff4d2e] uppercase md:text-[11px]">
-            Circulação Artística · Brasil
+            Propagação · Brasil
           </p>
           <h1 className="text-2xl font-light leading-[1.12] tracking-tight text-white sm:text-4xl">
             Obras em circulação
