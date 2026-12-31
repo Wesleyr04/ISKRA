@@ -7,7 +7,7 @@ import {
   HeroWaterPortal,
 } from "@/components/ui/HeroWaterPortal";
 
-describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional a vídeo 21s, sem ondas CSS nem ripple no clique)", () => {
+describe("RUÍDO v4.7.3 — HeroWaterPortal (vídeo real de impacto em ciclo 21s + fallback fotográfico)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -17,7 +17,7 @@ describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional
     });
   });
 
-  it("sem arquivo de vídeo renderiza apenas a fotografia limpa de água parada, sem <video>, sem anéis CSS e sem efeito ao clicar", () => {
+  it("sem fonte de vídeo renderiza apenas a fotografia limpa de água parada, sem <video>, sem anéis CSS e sem efeito ao clicar", () => {
     const { container } = render(<HeroWaterPortal />);
 
     expect(container.querySelector("video")).toBeNull();
@@ -29,13 +29,11 @@ describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional
     expect(baseImg).toHaveAttribute("src", "/images/ruido-hero-water-still.jpg");
     expect(baseImg).toHaveClass("object-cover", "object-center");
 
-    // Clicar no portal não dispara nenhum ripple/onda
     fireEvent.click(screen.getByTestId("hero-water-portal"));
     expect(container.querySelector(".ruido-water-wave")).toBeNull();
-    expect(container.querySelector(".ruido-water-plunge")).toBeNull();
   });
 
-  it("com vídeo real opcional reproduz após 1,2s e repete a cada 21s, pausando em aba oculta e fazendo fallback em erro ou reduced-motion", () => {
+  it("com vídeo real usa muted/playsInline/preload='auto'/poster sem loop, dispara 1,2s após loadeddata, reseta currentTime=0 em cada ciclo de 21s, pausa no onEnded e faz console.warn em erro de play()", async () => {
     vi.useFakeTimers();
     const playSpy = vi
       .spyOn(HTMLMediaElement.prototype, "play")
@@ -45,7 +43,10 @@ describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional
       .mockImplementation(() => {});
 
     const { unmount } = render(
-      <HeroWaterPortal videoMp4Src="/videos/ruido-hero-water.mp4" />
+      <HeroWaterPortal
+        videoMp4Src="/videos/ruido-hero-water.mp4"
+        videoWebmSrc="/videos/ruido-hero-water.webm"
+      />
     );
 
     const video = screen.getByTestId(
@@ -53,50 +54,71 @@ describe("RUÍDO v4.7.3 — HeroWaterPortal (fotografia limpa + suporte opcional
     ) as HTMLVideoElement;
     expect(video).toHaveAttribute("poster", "/images/ruido-hero-water-still.jpg");
     expect(video).toHaveAttribute("playsinline");
-    expect(video).toHaveAttribute("preload", "metadata");
+    expect(video).toHaveAttribute("preload", "auto");
+    expect(video).not.toHaveAttribute("loop");
     expect(video.muted).toBe(true);
 
-    // Sinaliza carregamento pronto
-    fireEvent.canPlay(video);
+    // Dispara evento `loadeddata` inicial
+    fireEvent.loadedData(video);
 
-    // 1º disparo exatamente em 1,2s
+    // 1º disparo exatamente em 1,2s após `loadeddata`
     act(() => {
       vi.advanceTimersByTime(HERO_WATER_FIRST_IMPACT_MS - 100);
     });
     expect(playSpy).toHaveBeenCalledTimes(0);
 
-    act(() => {
+    video.currentTime = 4.5;
+    await act(async () => {
       vi.advanceTimersByTime(100);
     });
+    expect(video.currentTime).toBe(0);
     expect(playSpy).toHaveBeenCalledTimes(1);
 
-    // 2º disparo exatamente 21s depois
-    act(() => {
+    // Ao terminar (`onEnded`), pausa e volta ao frame inicial (currentTime = 0)
+    video.currentTime = 9.0;
+    fireEvent.ended(video);
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(video.currentTime).toBe(0);
+
+    // 2º disparo exatamente 21000ms depois
+    video.currentTime = 3.2;
+    await act(async () => {
       vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS);
     });
+    expect(video.currentTime).toBe(0);
     expect(playSpy).toHaveBeenCalledTimes(2);
 
-    // Aba oculta não dispara novo ciclo
+    // Em falha de play() em ambiente não-produção, registra console.warn sem quebrar
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    playSpy.mockRejectedValueOnce(new Error("Autoplay blocked"));
+    await act(async () => {
+      vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS);
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[RUÍDO:HeroWaterPortal] Falha ao reproduzir vídeo:",
+      expect.any(Error)
+    );
+
+    // Aba oculta pausa e não dispara novo ciclo
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       value: "hidden",
     });
     fireEvent(document, new Event("visibilitychange"));
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(HERO_WATER_CYCLE_INTERVAL_MS);
     });
-    expect(playSpy).toHaveBeenCalledTimes(2);
+    expect(playSpy).toHaveBeenCalledTimes(3);
 
-    // Erro de vídeo faz fallback limpo para fotografia estática
+    // Erro de rede no vídeo faz fallback limpo para fotografia estática
     fireEvent.error(video);
     expect(screen.getByTestId("ruido-hero-water-still")).toBeInTheDocument();
     expect(screen.queryByTestId("ruido-hero-water-video")).not.toBeInTheDocument();
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
-    expect(pauseSpy).toHaveBeenCalled();
 
-    // prefers-reduced-motion: reduce renderiza apenas a foto limpa mesmo com vídeo configurado
+    // prefers-reduced-motion: reduce bloqueia vídeo e renderiza apenas a foto limpa
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       value: "visible",

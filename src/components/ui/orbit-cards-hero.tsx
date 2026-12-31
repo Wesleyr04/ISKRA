@@ -4,7 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { HeroWaterPortal } from "@/components/ui/HeroWaterPortal";
+import {
+  HERO_WATER_VIDEO_MP4_SRC,
+  HERO_WATER_VIDEO_WEBM_SRC,
+  HeroWaterPortal,
+} from "@/components/ui/HeroWaterPortal";
 import { cn } from "@/lib/utils";
 
 export interface OrbitFeaturedArtwork {
@@ -243,8 +247,8 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 export function OrbitHero({
   featuredArtworks,
   artworks,
-  heroVideoWebmSrc,
-  heroVideoMp4Src,
+  heroVideoWebmSrc = HERO_WATER_VIDEO_WEBM_SRC,
+  heroVideoMp4Src = HERO_WATER_VIDEO_MP4_SRC,
   heroImageAlt = "Superfície de água noturna em repouso no portal central do RUÍDO",
   className,
 }: OrbitHeroProps) {

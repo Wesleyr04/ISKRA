@@ -4,15 +4,17 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export const HERO_WATER_STILL_SRC = "/images/ruido-hero-water-still.jpg";
+export const HERO_WATER_VIDEO_MP4_SRC = "/videos/ruido-hero-water.mp4";
+export const HERO_WATER_VIDEO_WEBM_SRC = "/videos/ruido-hero-water.webm";
 export const HERO_WATER_FIRST_IMPACT_MS = 1200;
 export const HERO_WATER_CYCLE_INTERVAL_MS = 21000;
 
 export interface HeroWaterPortalProps {
   readonly alt?: string;
   readonly imageSrc?: string;
-  /** Vídeo opcional (.mp4) localizado em `public/videos/ruido-hero-water.mp4` (passado apenas quando existente). */
+  /** Vídeo (.mp4) em `public/videos/ruido-hero-water.mp4`. */
   readonly videoMp4Src?: string;
-  /** Vídeo opcional (.webm) localizado em `public/videos/ruido-hero-water.webm` (passado apenas quando existente). */
+  /** Vídeo (.webm) em `public/videos/ruido-hero-water.webm`. */
   readonly videoWebmSrc?: string;
   readonly className?: string;
 }
@@ -33,7 +35,8 @@ function getReducedMotionSnapshot(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Bloqueia apenas quando `prefers-reduced-motion` for explicitamente `reduce`
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
 }
 
 function getReducedMotionServerSnapshot(): boolean {
@@ -42,14 +45,12 @@ function getReducedMotionServerSnapshot(): boolean {
 
 /**
  * Portal central em arco vertical do Hero RUÍDO (v4.7.3):
- * - Fotografia limpa de superfície de água noturna parada (`ruido-hero-water-still.jpg`)
- *   com `object-cover object-center` e vinheta suave para o preto fosco `#0c0c0c`.
- * - Zero ondas fake em CSS, zero `radial-gradient` de anéis artificiais e zero efeito de clique.
- * - Suporte real opcional para vídeo silencioso (`public/videos/ruido-hero-water.{mp4,webm}`):
- *   - Quando o arquivo existe e carrega sem erro: reproduz uma vez após `1,2s` e repete
- *     exatamente a cada `21s` (`21000ms`), permanecendo pausado no quadro calmo nos intervalos
- *     e pausando com aba oculta (`document.visibilityState !== "visible"`) ou `prefers-reduced-motion`.
- *   - Quando o arquivo não existe ou falha: renderiza apenas a fotografia limpa sem erro 404.
+ * - Fotografia calma de superfície de água noturna (`ruido-hero-water-still.jpg`) como `poster` e fallback;
+ * - Vídeo silencioso de física real de interferência (`ruido-hero-water.{mp4,webm}`) com
+ *   `muted`, `playsInline`, `preload="auto"` e sem `loop` nativo;
+ * - Dispara `currentTime = 0` + `await video.play()` `1,2s` após `loadeddata` (ou se já carregado em cache)
+ *   e repete exatamente a cada `21s` (`21000ms`), pausando em `currentTime = 0` no `onEnded`
+ *   e quando `document.visibilityState !== "visible"` ou `prefers-reduced-motion: reduce`.
  */
 export function HeroWaterPortal({
   alt = "Superfície de água noturna em repouso no portal central do RUÍDO",
@@ -60,7 +61,7 @@ export function HeroWaterPortal({
 }: HeroWaterPortalProps) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const [videoFailed, setVideoFailed] = React.useState(false);
-  const [videoReady, setVideoReady] = React.useState(false);
+  const [loadedDataReady, setLoadedDataReady] = React.useState(false);
   const reducedMotion = React.useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
@@ -70,7 +71,7 @@ export function HeroWaterPortal({
   const hasVideoSource = Boolean((videoWebmSrc || videoMp4Src) && !videoFailed);
   const shouldUseVideo = hasVideoSource && !reducedMotion;
 
-  const triggerVideoPlayback = React.useCallback(() => {
+  const playCycleOnce = React.useCallback(async () => {
     const video = videoRef.current;
     if (!video) return;
     if (
@@ -79,28 +80,53 @@ export function HeroWaterPortal({
     ) {
       return;
     }
+
     try {
+      // Garante mudo na propriedade DOM (fix conhecido do React para autoplay em Safari/iOS)
+      video.muted = true;
+      video.defaultMuted = true;
       video.currentTime = 0;
-      const playPromise = video.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {
-          // Navegadores com autoplay restrito permanecem no poster estático sem erro
-        });
+      await video.play();
+    } catch (err) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[RUÍDO:HeroWaterPortal] Falha ao reproduzir vídeo:", err);
       }
-    } catch {
-      // Ignora erro síncrono de mídia em ambientes sem suporte completo
     }
   }, []);
 
-  // Reproduz o vídeo real após 1,2s e repete exatamente a cada 21s (quando pronto)
+  // Garante captura mesmo quando o vídeo já estava em cache (readyState >= 2) antes da hidratação
   React.useEffect(() => {
-    if (!shouldUseVideo || !videoReady) return undefined;
+    if (!shouldUseVideo) return undefined;
+    const video = videoRef.current;
+    if (!video) return undefined;
+
+    video.muted = true;
+    video.defaultMuted = true;
+
+    const handleLoadedData = () => {
+      setLoadedDataReady(true);
+    };
+
+    if (video.readyState >= 2) {
+      const immediate = setTimeout(handleLoadedData, 0);
+      return () => clearTimeout(immediate);
+    }
+
+    video.addEventListener("loadeddata", handleLoadedData, { once: true });
+    return () => {
+      video.removeEventListener("loadeddata", handleLoadedData);
+    };
+  }, [shouldUseVideo, videoMp4Src, videoWebmSrc]);
+
+  // Agenda 1º impacto 1,2s após `loadeddata` inicial e repete exatamente a cada 21s (21000ms)
+  React.useEffect(() => {
+    if (!shouldUseVideo || !loadedDataReady) return undefined;
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
     const firstTimer = setTimeout(() => {
-      triggerVideoPlayback();
+      void playCycleOnce();
       intervalId = setInterval(() => {
-        triggerVideoPlayback();
+        void playCycleOnce();
       }, HERO_WATER_CYCLE_INTERVAL_MS);
     }, HERO_WATER_FIRST_IMPACT_MS);
 
@@ -119,7 +145,7 @@ export function HeroWaterPortal({
       }
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [shouldUseVideo, videoReady, triggerVideoPlayback]);
+  }, [shouldUseVideo, loadedDataReady, playCycleOnce]);
 
   return (
     <div
@@ -137,8 +163,8 @@ export function HeroWaterPortal({
           poster={imageSrc}
           muted
           playsInline
-          preload="metadata"
-          onCanPlay={() => setVideoReady(true)}
+          preload="auto"
+          onLoadedData={() => setLoadedDataReady(true)}
           onEnded={() => {
             const video = videoRef.current;
             if (video) {
@@ -152,12 +178,12 @@ export function HeroWaterPortal({
           }}
           onError={() => {
             setVideoFailed(true);
-            setVideoReady(false);
+            setLoadedDataReady(false);
           }}
           className="block h-full w-full object-cover object-center"
         >
-          {videoWebmSrc ? <source src={videoWebmSrc} type="video/webm" /> : null}
           {videoMp4Src ? <source src={videoMp4Src} type="video/mp4" /> : null}
+          {videoWebmSrc ? <source src={videoWebmSrc} type="video/webm" /> : null}
         </video>
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
