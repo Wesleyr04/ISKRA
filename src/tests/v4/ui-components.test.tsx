@@ -183,14 +183,15 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
 
-    // Portal central em arco com fotografia atmosférica de interferência em água escura (sem vídeo antigo nem SVG vazio)
+    // Portal central em arco com superfície de água noturna parada + HeroWaterPortal (zero vídeo/Canvas 2D)
     expect(container.querySelector("video")).toBeNull();
-    const archPhoto = screen.getByTestId(
-      "ruido-hero-arch-photo"
+    expect(container.querySelector("canvas")).toBeNull();
+    const waterPhoto = screen.getByTestId(
+      "ruido-hero-water-still"
     ) as HTMLImageElement;
-    expect(archPhoto.tagName.toLowerCase()).toBe("img");
-    expect(archPhoto).toHaveAttribute("src", "/images/ruido-hero-arch.jpg");
-    expect(archPhoto).toHaveClass("object-cover", "object-center");
+    expect(waterPhoto.tagName.toLowerCase()).toBe("img");
+    expect(waterPhoto).toHaveAttribute("src", "/images/ruido-hero-water-still.jpg");
+    expect(waterPhoto).toHaveClass("object-cover", "object-center");
   });
 
   it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {

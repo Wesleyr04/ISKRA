@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { HeroWaterPortal } from "@/components/ui/HeroWaterPortal";
 import { cn } from "@/lib/utils";
 
 export interface OrbitFeaturedArtwork {
@@ -606,7 +607,8 @@ export function OrbitHero({
           border: 1px solid rgba(148, 197, 216, 0.14);
           background: #0b0b0b;
           overflow: hidden;
-          pointer-events: none;
+          pointer-events: auto;
+          cursor: pointer;
         }
         .iskra-ringwrap {
           position: absolute;
@@ -690,24 +692,6 @@ export function OrbitHero({
           opacity: 0.22;
           filter: brightness(0.45);
         }
-        @keyframes ruidoArchBreath {
-          0% {
-            transform: scale(1);
-          }
-          100% {
-            transform: scale(1.03);
-          }
-        }
-        .ruido-arch-photo {
-          transform-origin: 50% 50%;
-          animation: ruidoArchBreath 18s ease-in-out infinite alternate;
-          will-change: transform;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .ruido-arch-photo {
-            animation: none;
-          }
-        }
       `}</style>
 
       {/* Abertura editorial centralizada mantendo a órbita protagonista na primeira dobra */}
@@ -775,28 +759,11 @@ export function OrbitHero({
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Portal central 2:3 em arco vertical — Fotografia atmosférica de interferência em água escura */}
-          <div className="iskra-center-art relative overflow-hidden rounded-t-full border border-[rgba(148,197,216,0.14)] bg-[#0b0b0b]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/ruido-hero-arch.jpg"
-              alt={heroImageAlt}
-              data-testid="ruido-hero-arch-photo"
-              loading="eager"
-              decoding="async"
-              draggable={false}
-              className="ruido-arch-photo block h-full w-full object-cover object-center"
-            />
-            {/* Vinheta radial e fusão na base para o preto fosco do hero */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  "radial-gradient(ellipse at 50% 42%, rgba(12,12,12,0) 38%, rgba(12,12,12,0.55) 82%, rgba(12,12,12,0.88) 100%), linear-gradient(to top, #0c0c0c 0%, rgba(12,12,12,0.42) 26%, rgba(12,12,12,0) 56%)",
-              }}
-            />
-          </div>
+          {/* Portal central 2:3 em arco vertical — Água noturna + impacto de pedra a cada 21s */}
+          <HeroWaterPortal
+            alt={heroImageAlt}
+            shouldIgnoreClick={() => hasDraggedRef.current}
+          />
 
           {/* Anel 3D inclinado em perspectiva com 3 rotas + Top 3 obras */}
           <div className="iskra-ringwrap">
