@@ -7,6 +7,7 @@ import {
   BookmarkCheck,
   Eye,
   EyeOff,
+  HelpCircle,
   MapPin,
   Pin,
   PinOff,
@@ -70,6 +71,7 @@ export function ArtworkPinsPanel({
   const [busy, setBusy] = React.useState(false);
   const [collectionBusy, setCollectionBusy] = React.useState(false);
   const [collectionAuthOpen, setCollectionAuthOpen] = React.useState(false);
+  const [showInterferenceHint, setShowInterferenceHint] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [geoRetryAvailable, setGeoRetryAvailable] = React.useState(false);
   const [geoPermissionHint, setGeoPermissionHint] =
@@ -347,17 +349,25 @@ export function ArtworkPinsPanel({
       aria-label="Alfinetes, salves e coleção da obra"
       className="rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3.5 space-y-3"
     >
-      {/* Barra principal de ações: Alfinetar + Salvar na coleção + Ver salves */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Barra principal de ações em 2 linhas equilibradas (mobile-first) */}
+      <div className="space-y-2.5">
+        {/* Linha 1: ALFINETAR (destaque) + Salvar na coleção (discreto) dividindo a largura sem truncar em 360-390px */}
+        <div
+          data-testid="artwork-primary-actions-row"
+          className={
+            !isComposing
+              ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1.18fr)] gap-2 sm:grid-cols-2"
+              : "flex items-center gap-2"
+          }
+        >
           {!isComposing ? (
             state.viewer_is_author ? (
-              <div className="flex items-center gap-2 text-[11px] text-[#8E8E93]">
-                <span>Sua obra ({state.viewer_vulgo})</span>
+              <div className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#09090B] px-3 py-2 text-[11px] text-[#8E8E93]">
+                <span className="truncate">Sua obra ({state.viewer_vulgo})</span>
                 <button
                   type="button"
                   onClick={handleSwitchParticipant}
-                  className="font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#94C5D8] cursor-pointer"
+                  className="shrink-0 font-mono text-[10px] text-[#F5F5F7]/80 underline underline-offset-4 hover:text-[#94C5D8] cursor-pointer"
                 >
                   Trocar
                 </button>
@@ -367,10 +377,12 @@ export function ArtworkPinsPanel({
                 type="button"
                 disabled={busy}
                 onClick={handleRemovePin}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] disabled:opacity-50 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] disabled:opacity-50 cursor-pointer"
               >
                 <PinOff className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{busy ? "Retirando..." : "Retirar meu alfinete"}</span>
+                <span className="truncate">
+                  {busy ? "Retirando..." : "Retirar meu alfinete"}
+                </span>
               </button>
             ) : (
               <button
@@ -383,7 +395,7 @@ export function ArtworkPinsPanel({
                   setCollectionAuthOpen(false);
                   onOpenComposer();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#6FA3B8] px-3.5 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-[#0c0c0c] uppercase transition-colors hover:bg-[#94C5D8] disabled:opacity-50 cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#6FA3B8] px-3 py-2 font-mono text-[11px] font-medium tracking-[0.1em] text-[#0c0c0c] uppercase transition-colors hover:bg-[#94C5D8] disabled:opacity-50 cursor-pointer"
               >
                 <Pin className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Alfinetar</span>
@@ -398,7 +410,7 @@ export function ArtworkPinsPanel({
             disabled={collectionBusy}
             onClick={() => void handleToggleCollection(false)}
             aria-pressed={inCollection}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 font-mono text-[11px] transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2 py-2 font-mono text-[10.5px] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 sm:px-3 sm:text-[11px] ${
               inCollection
                 ? "border-[#f4f1ea]/40 bg-white/10 text-[#f4f1ea]"
                 : "border-white/10 bg-transparent text-[#8E8E93] hover:border-white/30 hover:text-[#f4f1ea]"
@@ -419,46 +431,73 @@ export function ArtworkPinsPanel({
           </button>
         </div>
 
-        {/* Contador público de interferências + toggle discreto para revelar/ocultar sobreposições */}
+        {/* Linha 2: Controle de interferências em largura total (w-full centralizado) */}
         {state.hype > 0 ? (
-          <button
-            type="button"
-            data-testid="toggle-salves-button"
-            title={
-              !showPinsLayer && !state.viewer_has_active_pin
-                ? "Interfira nesta obra para ver as sobreposições."
-                : undefined
-            }
-            onClick={onTogglePinsLayer}
-            aria-pressed={showPinsLayer}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
-          >
-            <MapPin
-              className="size-3.5 shrink-0 text-[var(--pin-color,#DC2626)]"
-              aria-hidden="true"
-            />
-            {showPinsLayer ? (
-              <span>Ocultar interferências ({state.hype})</span>
-            ) : (
-              <span>
-                {state.hype}{" "}
-                {state.hype === 1 ? "interferência" : "interferências"} · Ver
-                salves
-              </span>
-            )}
-          </button>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              data-testid="toggle-salves-button"
+              title="Marcas deixadas por quem passou por aqui."
+              onClick={onTogglePinsLayer}
+              aria-pressed={showPinsLayer}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#16161A] px-3 py-2 font-mono text-[11px] text-[#F5F5F7] transition-colors hover:border-white/40 cursor-pointer tabular-nums"
+            >
+              <MapPin
+                className="size-3.5 shrink-0 text-[var(--pin-color,#DC2626)]"
+                aria-hidden="true"
+              />
+              {showPinsLayer ? (
+                <span>Ocultar interferências ({state.hype})</span>
+              ) : (
+                <span>
+                  {state.hype}{" "}
+                  {state.hype === 1 ? "interferência" : "interferências"} · Ver
+                  salves
+                </span>
+              )}
+            </button>
+            <p className="text-center text-[11px] text-[#8E8E93]">
+              Marcas deixadas por quem passou por aqui.
+            </p>
+          </div>
         ) : (
-          <p
-            data-testid="artwork-hype-count"
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#8E8E93] tabular-nums"
-          >
-            <MapPin
-              className="size-3.5 shrink-0 text-[#8E8E93]"
-              aria-hidden="true"
-            />
-            <span>0 interferências</span>
-          </p>
+          <div className="flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-[#09090B]/60 px-3 py-1.5">
+            <p
+              data-testid="artwork-hype-count"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#8E8E93] tabular-nums"
+            >
+              <MapPin
+                className="size-3.5 shrink-0 text-[#8E8E93]"
+                aria-hidden="true"
+              />
+              <span>0 interferências</span>
+            </p>
+            <button
+              type="button"
+              aria-label="O que são interferências?"
+              aria-expanded={showInterferenceHint}
+              title="Marcas deixadas por quem passou por aqui."
+              onClick={() => setShowInterferenceHint((prev) => !prev)}
+              className="inline-flex items-center text-[#8E8E93]/80 transition-colors hover:text-[#F5F5F7] cursor-pointer"
+            >
+              <HelpCircle className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
         )}
+
+        {showInterferenceHint && state.hype === 0 ? (
+          <p className="text-center text-[11px] text-[#8E8E93]">
+            Marcas deixadas por quem passou por aqui.
+          </p>
+        ) : null}
+
+        {/* Micro-dica direta para visitantes novos (1 frase) */}
+        <p
+          data-testid="artwork-actions-hint"
+          className="text-center text-[11px] leading-snug text-[#8E8E93]/90"
+        >
+          Alfinetar marca sua presença na obra. Salvar guarda na sua coleção.
+        </p>
       </div>
 
       {/* Mini-form inline discreto quando visitante sem sessão clica em "Salvar na coleção" */}

@@ -7,6 +7,8 @@ import { AdminV4Console } from "@/components/admin/AdminV4Console";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import { DominioClient } from "@/components/dominio/DominioClient";
 import { DominioHexMap } from "@/components/dominio/DominioHexMap";
+import { FeedBenchClient } from "@/components/feed/FeedBenchClient";
+import { CollectionClient } from "@/components/moral/CollectionClient";
 import {
   DEFAULT_URBAN_GEO_MAX_AGE_MS,
   DEFAULT_URBAN_GEO_TIMEOUT_MS,
@@ -486,5 +488,82 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       "href",
       `/api/artworks/${encodeURIComponent(sampleArtwork.id)}/qr?format=svg`
     );
+  });
+
+  it("5. Mobile UX e micro-guias: ações da obra em 2 linhas alinhadas (w-full interferências) + subtítulos de 1 linha em Domínio, Registros e Coleção", () => {
+    const artwork = PREVIEW_PUBLIC_ARTWORKS[0];
+    render(
+      <ArtworkDetailView
+        artwork={artwork}
+        initialPinsState={{
+          artwork_id: artwork.id,
+          hype: 3,
+          viewer_authenticated: false,
+          viewer_vulgo: null,
+          viewer_is_author: false,
+          viewer_has_unlocked: true,
+          viewer_has_active_pin: false,
+          viewer_active_pin_id: null,
+          viewer_in_collection: false,
+          pins: [],
+        }}
+      />
+    );
+
+    // Linha 1: grid equilibrado dividindo Alfinetar + Salvar na coleção sem truncar em mobile 360-390px
+    expect(screen.getByTestId("artwork-primary-actions-row")).toHaveClass(
+      "grid",
+      "sm:grid-cols-2"
+    );
+    // Linha 2: botão de interferências ocupa largura total centralizada
+    const interferenceBtn = screen.getByTestId("toggle-salves-button");
+    expect(interferenceBtn).toHaveClass("w-full", "justify-center");
+    // Micro-explicações curtas (1 frase)
+    expect(screen.getByTestId("artwork-actions-hint")).toHaveTextContent(
+      "Alfinetar marca sua presença na obra. Salvar guarda na sua coleção."
+    );
+    expect(
+      screen.getByText("Marcas deixadas por quem passou por aqui.")
+    ).toBeInTheDocument();
+
+    // Subtítulo de 1 linha em Registros (/feed)
+    render(<FeedBenchClient initialEntries={[]} />);
+    expect(
+      screen.getByText("Obras que você encontrou e interagiu.")
+    ).toBeInTheDocument();
+
+    // Subtítulo de 1 linha em Coleção (/colecao)
+    render(<CollectionClient initialCollection={null} />);
+    expect(screen.getByText("Obras salvas por você.")).toBeInTheDocument();
+
+    // Subtítulo de 1 linha em Domínio (/dominio)
+    const emptyOverview = computeDominioOverview({
+      month: "2027-01",
+      scope: "br",
+      scans: [],
+      participants: [],
+      neighborhoods: [...SEED_NEIGHBORHOODS],
+      cityMaps: [...DEFAULT_CITY_MAPS],
+      source: "preview",
+    });
+    render(
+      <DominioClient
+        initialOverview={emptyOverview}
+        initialPassport={{
+          month: "2027-01",
+          unlocked_state_codes: [],
+          unlocked_neighborhood_ids: [],
+          states_unlocked_count: 0,
+          total_states: 27,
+          neighborhoods_unlocked_count: 0,
+          source: "preview",
+        }}
+        availableMonths={["2027-01"]}
+        neighborhoods={SEED_NEIGHBORHOODS}
+      />
+    );
+    expect(
+      screen.getByText("Mapa das obras e territórios ativos na rua.")
+    ).toBeInTheDocument();
   });
 });

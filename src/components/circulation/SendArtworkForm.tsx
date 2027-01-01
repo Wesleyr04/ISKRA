@@ -858,62 +858,56 @@ export function SendArtworkForm({
           </div>
         ) : null}
 
-        {/* Bloco lateralizado: Coluna 1 SEMPRE com QR Code puro em 1.º lugar; Coluna 2 com artes de apoio opcionais */}
-        <div
-          data-testid="post-publish-lateral-grid"
-          className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_1fr]"
-        >
-          {/* 1.º lugar obrigatório: QR Code puro */}
-          <div
-            data-testid="pure-qr-panel"
-            className="flex flex-col items-center gap-4 border border-white/10 bg-[#09090B] p-6"
-          >
-            <p className="self-start font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
-              1 · QR Code puro (permanente)
-            </p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={activeSubmitted.qr_downloads.svg}
-              alt={`QR Code permanente ${activeSubmitted.qr_code}`}
-              className="size-48 rounded-lg bg-white p-2"
-            />
-            <p className="font-mono text-xs text-[#8E8E93] break-all text-center">
-              {activeSubmitted.qr_url}
-            </p>
+        {/* Bloco único horizontal (carrossel/snap): Slide 1 = QR Code puro; Slides seguintes = Artes prontas */}
+        <ArtworkQrKitSection
+          artworkId={activeSubmitted.artwork_id}
+          artworkSlug={activeSubmitted.slug}
+          artworkTitle={resolvedTitle}
+          qrUrl={activeSubmitted.qr_url}
+          templates={qrTemplates}
+          forceLiveFetch
+          layout="carousel"
+          pureQrSlide={
+            <article
+              data-testid="pure-qr-panel"
+              className="flex w-[86%] max-w-[340px] shrink-0 snap-center flex-col items-center justify-between gap-4 border border-white/15 bg-[#09090B] p-5 sm:w-[340px] sm:snap-start sm:p-6"
+            >
+              <div className="flex w-full flex-col items-center gap-4">
+                <p className="self-start font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+                  1 · QR Code puro (permanente)
+                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={activeSubmitted.qr_downloads.svg}
+                  alt={`QR Code permanente ${activeSubmitted.qr_code}`}
+                  className="size-48 rounded-lg bg-white p-2"
+                />
+                <p className="font-mono text-xs text-[#8E8E93] break-all text-center">
+                  {activeSubmitted.qr_url}
+                </p>
+              </div>
 
-            <div className="flex flex-wrap justify-center gap-3">
-              <a
-                href={activeSubmitted.qr_downloads.png}
-                download
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-mono text-xs font-medium text-[#09090B] uppercase"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                <span>Baixar PNG</span>
-              </a>
-              <a
-                href={activeSubmitted.qr_downloads.svg}
-                download
-                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-4 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                <span>Baixar SVG</span>
-              </a>
-            </div>
-          </div>
-
-          {/* 2.º lugar lateralizado: Artes de apoio opcionais isoladas individualmente */}
-          <div className="min-w-0 border border-white/10 bg-[#09090B] p-5 sm:p-6">
-            <ArtworkQrKitSection
-              artworkId={activeSubmitted.artwork_id}
-              artworkSlug={activeSubmitted.slug}
-              artworkTitle={resolvedTitle}
-              qrUrl={activeSubmitted.qr_url}
-              templates={qrTemplates}
-              forceLiveFetch
-              layout="lateral"
-            />
-          </div>
-        </div>
+              <div className="flex w-full flex-wrap justify-center gap-2.5">
+                <a
+                  href={activeSubmitted.qr_downloads.png}
+                  download
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-3.5 py-2 font-mono text-xs font-medium text-[#09090B] uppercase"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>Baixar PNG</span>
+                </a>
+                <a
+                  href={activeSubmitted.qr_downloads.svg}
+                  download
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-white/20 bg-[#16161A] px-3.5 py-2 font-mono text-xs text-[#F5F5F7] uppercase hover:border-white"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>Baixar SVG</span>
+                </a>
+              </div>
+            </article>
+          }
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs">
           <Link
@@ -936,10 +930,28 @@ export function SendArtworkForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8"
-    >
+    <div className="space-y-8">
+      <header
+        data-testid="send-artwork-intro-header"
+        className="mx-auto max-w-2xl space-y-2"
+      >
+        <p className="font-mono text-[11px] tracking-[0.18em] text-[#8E8E93] uppercase">
+          Publicação Direta · Sem Cadastro Tradicional
+        </p>
+        <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
+          Colocar obra em circulação
+        </h1>
+        <p className="text-sm leading-relaxed text-[#8E8E93] sm:text-base">
+          Escolha seu vulgo e PIN, informe o território de origem, envie de 1 a
+          3 imagens (mais áudio opcional) e baixe imediatamente o QR Code
+          permanente da sua obra.
+        </p>
+      </header>
+
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8"
+      >
       {storageSource === "preview" ? (
         <div
           role="note"
@@ -1517,5 +1529,6 @@ export function SendArtworkForm({
             : "Enviar obra e gerar QR Code"}
       </button>
     </form>
+    </div>
   );
 }

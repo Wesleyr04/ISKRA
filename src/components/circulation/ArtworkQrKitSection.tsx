@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Download, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  RefreshCw,
+} from "lucide-react";
 import type { PublicQrPromoTemplateDTO } from "@/domain/types/qr-templates";
 import {
   exportQrTemplateCanvasToJpeg,
@@ -29,8 +35,13 @@ export interface ArtworkQrKitSectionProps {
    * quando `templates` chega vazio (ex.: vindo do Router Cache).
    */
   readonly autoRefreshWhenEmpty?: boolean;
-  /** Modo de disposição: `"lateral"` para a coluna ao lado do QR puro em `/enviar`. */
-  readonly layout?: "default" | "lateral";
+  /** Modo de disposição: `"lateral"` para a coluna ao lado do QR puro em `/enviar`, ou `"carousel"` para bloco único unificado. */
+  readonly layout?: "default" | "lateral" | "carousel";
+  /**
+   * Slide 1 (QR Code Puro) quando renderizado no bloco único horizontal (carrossel/snap)
+   * da tela pós-publicação.
+   */
+  readonly pureQrSlide?: React.ReactNode;
 }
 
 type FetchPhase = "idle" | "loading" | "loaded" | "error";
@@ -45,6 +56,7 @@ interface QrTemplateCardProps {
   readonly artworkSlug: string;
   readonly artworkTitle: string;
   readonly qrUrl?: string;
+  readonly carouselMode?: boolean;
 }
 
 /**
@@ -59,6 +71,7 @@ function QrTemplateCard({
   artworkSlug,
   artworkTitle,
   qrUrl,
+  carouselMode = false,
 }: QrTemplateCardProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = React.useRef<HTMLImageElement | null>(null);
@@ -207,7 +220,11 @@ function QrTemplateCard({
       key={tpl.id}
       data-artwork-id={artworkId}
       data-testid={`qr-kit-card-${tpl.slug}`}
-      className="flex min-w-[230px] snap-start flex-col justify-between gap-3 rounded-none border border-[#222222] bg-[#111111] p-3.5 sm:min-w-0"
+      className={
+        carouselMode
+          ? "flex w-[86%] max-w-[340px] shrink-0 snap-center flex-col justify-between gap-3 rounded-none border border-[#222222] bg-[#111111] p-4 sm:w-[320px] sm:snap-start"
+          : "flex min-w-[230px] snap-start flex-col justify-between gap-3 rounded-none border border-[#222222] bg-[#111111] p-3.5 sm:min-w-0"
+      }
     >
       <div className="space-y-2.5">
         <div
@@ -310,6 +327,7 @@ export function ArtworkQrKitSection({
   forceLiveFetch = false,
   autoRefreshWhenEmpty = false,
   layout = "default",
+  pureQrSlide,
 }: ArtworkQrKitSectionProps) {
   const [fetchedTemplates, setFetchedTemplates] = React.useState<
     PublicQrPromoTemplateDTO[] | null
@@ -318,6 +336,8 @@ export function ArtworkQrKitSection({
     forceLiveFetch ? "loading" : "idle"
   );
   const [attemptCounter, setAttemptCounter] = React.useState(0);
+  const [activeSlideIndex, setActiveSlideIndex] = React.useState(0);
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
 
   const shouldFetch =
     forceLiveFetch || (autoRefreshWhenEmpty && templates.length === 0);
@@ -361,6 +381,203 @@ export function ArtworkQrKitSection({
 
   const activeTemplates =
     fetchedTemplates !== null ? fetchedTemplates : templates;
+
+  const isUnifiedCarousel = Boolean(pureQrSlide) || layout === "carousel";
+
+  const scrollToSlide = React.useCallback((index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const child = track.children.item(index) as HTMLElement | null;
+    if (!child) return;
+    setActiveSlideIndex(index);
+    const left = Math.max(0, child.offsetLeft - track.offsetLeft);
+    if (typeof track.scrollTo === "function") {
+      try {
+        track.scrollTo({ left, behavior: "smooth" });
+      } catch {
+        track.scrollLeft = left;
+      }
+    } else {
+      track.scrollLeft = left;
+    }
+  }, []);
+
+  const handleTrackScroll = React.useCallback(() => {
+    const track = trackRef.current;
+    if (!track || track.children.length === 0) return;
+    const viewportCenter = track.scrollLeft + track.clientWidth / 2;
+    let closestIndex = 0;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < track.children.length; i += 1) {
+      const child = track.children.item(i) as HTMLElement | null;
+      if (!child) continue;
+      const childCenter =
+        child.offsetLeft - track.offsetLeft + child.offsetWidth / 2;
+      const dist = Math.abs(childCenter - viewportCenter);
+      if (dist < closestDistance) {
+        closestDistance = dist;
+        closestIndex = i;
+      }
+    }
+    setActiveSlideIndex(closestIndex);
+  }, []);
+
+  // Modo unificado pós-publicação: QR Puro (Slide 1) + Artes de Divulgação (Slides 2..N) em carrossel horizontal
+  if (isUnifiedCarousel) {
+    const hasStatusSlide =
+      activeTemplates.length === 0 &&
+      forceLiveFetch &&
+      (phase === "loading" || phase === "error");
+    const totalSlides =
+      (pureQrSlide ? 1 : 0) + activeTemplates.length + (hasStatusSlide ? 1 : 0);
+    const clampedIndex = Math.min(activeSlideIndex, Math.max(0, totalSlides - 1));
+
+    return (
+      <section
+        aria-label="QR Code e artes de divulgação"
+        data-testid="post-publish-unified-carousel"
+        className="space-y-4"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p
+            data-testid="post-publish-carousel-hint"
+            className="text-xs leading-relaxed text-[#f4f1ea]/75"
+          >
+            Baixe o QR puro ou arraste para o lado para usar artes prontas para
+            colar e divulgar.
+          </p>
+
+          {totalSlides > 1 ? (
+            <div
+              data-testid="post-publish-carousel-controls"
+              className="flex shrink-0 items-center justify-between gap-2 sm:justify-end"
+            >
+              <span className="font-mono text-[10px] tracking-[0.14em] text-[#8E8E93] tabular-nums">
+                {clampedIndex + 1} / {totalSlides}
+              </span>
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Slide anterior"
+                  disabled={clampedIndex <= 0}
+                  onClick={() => scrollToSlide(Math.max(0, clampedIndex - 1))}
+                  className="inline-flex size-8 items-center justify-center rounded-none border border-white/15 bg-[#09090B] text-[#f4f1ea] transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] disabled:opacity-35 cursor-pointer"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Próximo slide"
+                  disabled={clampedIndex >= totalSlides - 1}
+                  onClick={() =>
+                    scrollToSlide(Math.min(totalSlides - 1, clampedIndex + 1))
+                  }
+                  className="inline-flex size-8 items-center justify-center rounded-none border border-white/15 bg-[#09090B] text-[#f4f1ea] transition-colors hover:border-[#6FA3B8] hover:text-[#94C5D8] disabled:opacity-35 cursor-pointer"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Trilha horizontal única: Slide 1 = QR Code puro; Slides seguintes = Artes prontas */}
+        <div
+          ref={trackRef}
+          onScroll={handleTrackScroll}
+          data-testid="post-publish-carousel-track"
+          className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth"
+        >
+          {pureQrSlide}
+
+          {activeTemplates.map((tpl) => (
+            <QrTemplateCard
+              key={tpl.id}
+              tpl={tpl}
+              artworkId={artworkId}
+              artworkSlug={artworkSlug}
+              artworkTitle={artworkTitle}
+              qrUrl={qrUrl}
+              carouselMode
+            />
+          ))}
+
+          {activeTemplates.length === 0 &&
+          forceLiveFetch &&
+          phase === "loading" ? (
+            <div
+              role="status"
+              className="flex w-[86%] max-w-[340px] shrink-0 snap-center flex-col items-center justify-center gap-2 border border-[#222222] bg-[#09090B] p-6 text-center sm:w-[320px] sm:snap-start"
+            >
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+                Artes de divulgação
+              </p>
+              <p className="font-mono text-xs text-[#f4f1ea]/55">
+                Carregando artes de divulgação...
+              </p>
+            </div>
+          ) : null}
+
+          {activeTemplates.length === 0 &&
+          forceLiveFetch &&
+          phase === "error" ? (
+            <div
+              role="alert"
+              className="flex w-[86%] max-w-[340px] shrink-0 snap-center flex-col items-center justify-center gap-3 border border-[#222222] bg-[#09090B] p-6 text-center sm:w-[320px] sm:snap-start"
+            >
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+                Artes de divulgação
+              </p>
+              <p className="text-xs leading-relaxed text-[#f4f1ea]/65">
+                Não foi possível carregar as artes de divulgação agora.
+              </p>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="inline-flex items-center gap-2 rounded-none border border-[#222222] bg-[#111111] px-3.5 py-2 font-mono text-[11px] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:bg-[#6FA3B8] hover:text-[#0c0c0c] cursor-pointer"
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Tentar novamente</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Bolinhas indicadoras clicáveis */}
+        {totalSlides > 1 ? (
+          <div
+            role="tablist"
+            aria-label="Selecionar item do kit QR"
+            data-testid="post-publish-carousel-dots"
+            className="flex items-center justify-center gap-2 pt-1"
+          >
+            {Array.from({ length: totalSlides }).map((_, idx) => {
+              const isActive = idx === clampedIndex;
+              const label =
+                idx === 0
+                  ? "QR Code puro"
+                  : (activeTemplates[idx - 1]?.name ?? `Arte ${idx}`);
+              return (
+                <button
+                  key={`dot-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Ir para ${label}`}
+                  onClick={() => scrollToSlide(idx)}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    isActive
+                      ? "w-6 bg-[#6FA3B8]"
+                      : "w-2 bg-white/25 hover:bg-white/45"
+                  }`}
+                />
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
 
   const wrapperClass =
     layout === "lateral"

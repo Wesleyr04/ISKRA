@@ -1135,10 +1135,10 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
       screen.getByRole("link", { name: /Baixar SVG/i })
     ).toHaveAttribute("href", "/api/artworks/art-live-1/qr?format=svg");
 
-    // E o refresh ao vivo exibe imediatamente "Artes de divulgação" + cartão lambe1 + botão "Baixar arte (PNG)"
+    // E o refresh ao vivo exibe imediatamente o bloco unificado (QR puro + Artes de divulgação) com lambe1
     await waitFor(() => {
       expect(
-        screen.getByRole("region", { name: "Artes de divulgação" })
+        screen.getByRole("region", { name: /artes de divulgação/i })
       ).toBeInTheDocument();
       expect(screen.getByText("lambe1")).toBeInTheDocument();
     });
@@ -1466,17 +1466,34 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     expect(dragged).toEqual({ qrXRatio: 0.3, qrYRatio: 0.3 });
   });
 
-  it("13. Pós-publicação v4.7.3: scroll automático ao topo, bloco lateralizado (QR puro em 1º), recuperação após reload e botão 'Publicar outra obra' sem PIN no sessionStorage", async () => {
+  it("13. Pós-publicação: oculta introdução, unifica QR puro + Artes em carrossel horizontal com indicadores, recupera após reload e limpa estado ao clicar em 'Publicar outra obra'", async () => {
     const scrollToSpy = vi
       .spyOn(window, "scrollTo")
       .mockImplementation(() => {});
+    const templateFixture = {
+      id: "tpl-carousel-1",
+      name: "Lambe Rua",
+      slug: "lambe-rua",
+      description: "Pronto para impressão",
+      imageUrl: "https://example.supabase.co/storage/v1/object/public/iskra-media-public/qr-templates/lambe.png",
+      imageWidth: 1080,
+      imageHeight: 1350,
+      qrXRatio: 0.3,
+      qrYRatio: 0.5,
+      qrSizeRatio: 0.4,
+      qrQuietZone: true,
+      displayOrder: 0,
+    };
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, templates: [] }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
+        new Response(
+          JSON.stringify({ ok: true, templates: [templateFixture] }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        )
       );
 
     const initialReceipt = {
@@ -1501,27 +1518,50 @@ describe("ISKRA v4.6 — Artes de Divulgação do QR Code (/admin + Kit QR sharp
     render(
       <SendArtworkForm
         neighborhoods={SEED_NEIGHBORHOODS}
-        qrTemplates={[]}
+        qrTemplates={[templateFixture]}
         storageSource="supabase"
         initialSubmitted={initialReceipt}
         initialSubmittedSlug="mural-na-paulista"
       />
     );
 
-    // Tela pós-publicação reconstruída imediatamente após reload (com scroll ao topo)
+    // Introdução de publicação fica 100% oculta no estado de sucesso
+    expect(
+      screen.queryByTestId("send-artwork-intro-header")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Colocar obra em circulação/i)
+    ).not.toBeInTheDocument();
+
+    // Carrossel único horizontal com Slide 1 (QR Puro) + Slides seguintes (Templates) e indicadores
     expect(screen.getByTestId("post-publish-result")).toBeInTheDocument();
-    expect(screen.getByTestId("post-publish-lateral-grid")).toHaveClass(
-      "lg:grid-cols-[360px_1fr]"
+    expect(
+      screen.getByTestId("post-publish-unified-carousel")
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("post-publish-carousel-hint")).toHaveTextContent(
+      "Baixe o QR puro ou arraste para o lado para usar artes prontas para colar e divulgar."
+    );
+    expect(screen.getByTestId("post-publish-carousel-track")).toHaveClass(
+      "overflow-x-auto",
+      "snap-x",
+      "snap-mandatory"
     );
     expect(screen.getByTestId("pure-qr-panel")).toBeInTheDocument();
-    expect(screen.getByText(/1 · QR Code puro/i)).toBeInTheDocument();
+    expect(screen.getByTestId("qr-kit-card-lambe-rua")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("post-publish-carousel-controls")
+    ).toHaveTextContent("1 / 2");
+    expect(
+      screen.getByTestId("post-publish-carousel-dots")
+    ).toBeInTheDocument();
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
 
-    // Botão explícito "Publicar outra obra" limpa o estado e retorna ao formulário
+    // Botão explícito "Publicar outra obra" limpa o estado e volta a exibir introdução + formulário
     fireEvent.click(
       screen.getByRole("button", { name: /Publicar outra obra/i })
     );
     expect(screen.queryByTestId("post-publish-result")).not.toBeInTheDocument();
+    expect(screen.getByTestId("send-artwork-intro-header")).toBeInTheDocument();
     expect(screen.getByLabelText(/Seu vulgo artístico/i)).toBeInTheDocument();
     expect(window.sessionStorage.getItem("ruido:last-published-artwork")).toBeNull();
     expect(fetchSpy).toHaveBeenCalled();

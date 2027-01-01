@@ -141,9 +141,7 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
             Acessar minha Coleção
           </h1>
           <p className="text-xs leading-relaxed text-[#8E8E93]">
-            Sua Coleção pessoal reúne as obras que você salvou diretamente pelo
-            botão de marcador, preservando imagem limpa, descrição, materiais e
-            ficha técnica.
+            Obras salvas por você.
           </p>
         </div>
 
@@ -233,10 +231,12 @@ export function CollectionClient({ initialCollection }: CollectionClientProps) {
           <h1 className="font-serif text-4xl tracking-tight text-[#F5F5F7] sm:text-5xl">
             Obras na sua Coleção
           </h1>
-          <p className="font-mono text-xs text-[#8E8E93]">
-            {collection.total_items}{" "}
-            {collection.total_items === 1 ? "obra salva" : "obras salvas"} ·
-            curadoria pessoal independente de alfinetes e Moral
+          <p className="text-sm text-[#8E8E93]">
+            Obras salvas por você.{" "}
+            <span className="font-mono text-xs text-[#8E8E93]/80">
+              ({collection.total_items}{" "}
+              {collection.total_items === 1 ? "obra salva" : "obras salvas"})
+            </span>
           </p>
         </div>
 

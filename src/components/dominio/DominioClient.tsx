@@ -300,9 +300,7 @@ export function DominioClient({
             Força territorial em tempo real
           </h1>
           <p className="text-sm leading-relaxed text-[#8E8E93]">
-            Acompanhe o DOMÍNIO em cada estado, cidade e bairro a partir das
-            leituras de QR Code com localização compartilhada. Leituras sem GPS
-            validado somam na influência geral, sem atribuição territorial.
+            Mapa das obras e territórios ativos na rua.
           </p>
         </div>
 

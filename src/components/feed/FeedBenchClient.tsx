@@ -275,19 +275,24 @@ export function FeedBenchClient({
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-3.5 md:px-6">
           {/* Linha 1: Título editorial + Busca instantânea + Alternador + Ação Staff */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-baseline justify-between gap-4 lg:justify-start">
-              <div className="flex items-baseline gap-3">
-                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
-                  FEED
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-baseline justify-between gap-4 lg:justify-start">
+                <div className="flex items-baseline gap-3">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#6FA3B8]">
+                    REGISTROS
+                  </span>
+                  <h1 className="font-serif text-xl font-normal tracking-tight text-[#f4f1ea] sm:text-2xl">
+                    Acervo em fluxo
+                  </h1>
+                </div>
+                <span className="font-mono text-[11px] tabular-nums text-[#f4f1ea]/45">
+                  {entries.length}{" "}
+                  {entries.length === 1 ? "registro" : "registros"}
                 </span>
-                <h1 className="font-serif text-xl font-normal tracking-tight text-[#f4f1ea] sm:text-2xl">
-                  Acervo em fluxo
-                </h1>
               </div>
-              <span className="font-mono text-[11px] tabular-nums text-[#f4f1ea]/45">
-                {entries.length}{" "}
-                {entries.length === 1 ? "registro" : "registros"}
-              </span>
+              <p className="text-xs text-[#f4f1ea]/60">
+                Obras que você encontrou e interagiu.
+              </p>
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
