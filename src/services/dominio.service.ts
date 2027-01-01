@@ -55,6 +55,7 @@ export interface DominioServiceDeps {
   readonly networkSaltSecret: string;
   readonly maxForcePerArtworkPerMonth: number;
   readonly geolocationMaxAccuracyMeters: number;
+  readonly geolocationBoundaryToleranceMeters?: number;
   readonly source: "supabase" | "preview";
 }
 
@@ -77,6 +78,7 @@ export function createProductionDominioService(): DominioService | null {
     networkSaltSecret: env.networkSaltSecret,
     maxForcePerArtworkPerMonth: env.maxForcePerArtworkPerMonth,
     geolocationMaxAccuracyMeters: env.geolocationMaxAccuracyMeters,
+    geolocationBoundaryToleranceMeters: env.geolocationBoundaryToleranceMeters,
     source: "supabase",
   });
 }
@@ -196,11 +198,13 @@ export class DominioService {
           locationStatus = "unavailable";
         } else {
           // Coordenadas usadas APENAS em memória para resolver a geometria mais específica
-          // e quantizar em célula hexagonal (~750 m); lat/lng exatas são descartadas aqui.
+          // (com margem urbana configurável no PostGIS) e quantizar em célula hexagonal (~750 m);
+          // lat/lng exatas são descartadas aqui.
           const resolved =
             await this.deps.repository.resolveTerritoryFromCoordinates(
               rawLat,
-              rawLng
+              rawLng,
+              this.deps.geolocationBoundaryToleranceMeters ?? 75
             );
 
           if (resolved && resolved.location_scope !== "general") {

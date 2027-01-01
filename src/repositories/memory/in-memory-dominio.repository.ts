@@ -239,30 +239,85 @@ export class InMemoryDominioRepository implements DominioRepository {
 
   async resolveTerritoryFromCoordinates(
     latitude: number,
-    longitude: number
+    longitude: number,
+    toleranceMeters = 75
   ): Promise<ResolvedTerritory | null> {
     const rank = { neighborhood: 1, city: 2, state: 3 };
-    const matches = this.boundaries
-      .filter((b) => {
-        if (!b.active) return false;
-        if (b.territory_type === "neighborhood") {
-          const nb = b.neighborhood_id
-            ? this.coreRepo.neighborhoods.get(b.neighborhood_id)
-            : undefined;
-          if (!nb || !nb.active) return false;
-        }
-        const [minLng, minLat, maxLng, maxLat] = b.bbox;
-        return (
-          longitude >= minLng &&
-          longitude <= maxLng &&
-          latitude >= minLat &&
-          latitude <= maxLat
-        );
-      })
-      .sort((a, b) => rank[a.territory_type] - rank[b.territory_type]);
+    const safeTolerance = Math.min(150, Math.max(0, toleranceMeters));
+    const latMargin = safeTolerance / 111_320;
+    const lngMargin =
+      safeTolerance /
+      Math.max(10_000, 111_320 * Math.cos((latitude * Math.PI) / 180));
 
-    if (matches.length === 0) return null;
-    const top = matches[0];
+    const activeBoundaries = this.boundaries.filter((b) => {
+      if (!b.active) return false;
+      if (b.territory_type === "neighborhood") {
+        const nb = b.neighborhood_id
+          ? this.coreRepo.neighborhoods.get(b.neighborhood_id)
+          : undefined;
+        if (!nb || !nb.active) return false;
+      }
+      return true;
+    });
+
+    const candidates: Array<{
+      boundary: GeoPolygonBoundary;
+      exact: boolean;
+      distanceSq: number;
+    }> = [];
+
+    for (const b of activeBoundaries) {
+      const [minLng, minLat, maxLng, maxLat] = b.bbox;
+      const isExact =
+        longitude >= minLng &&
+        longitude <= maxLng &&
+        latitude >= minLat &&
+        latitude <= maxLat;
+
+      if (isExact) {
+        candidates.push({ boundary: b, exact: true, distanceSq: 0 });
+        continue;
+      }
+
+      if (
+        safeTolerance > 0 &&
+        longitude >= minLng - lngMargin &&
+        longitude <= maxLng + lngMargin &&
+        latitude >= minLat - latMargin &&
+        latitude <= maxLat + latMargin
+      ) {
+        const dLat =
+          latitude < minLat
+            ? minLat - latitude
+            : latitude > maxLat
+              ? latitude - maxLat
+              : 0;
+        const dLng =
+          longitude < minLng
+            ? minLng - longitude
+            : longitude > maxLng
+              ? longitude - maxLng
+              : 0;
+        candidates.push({
+          boundary: b,
+          exact: false,
+          distanceSq: dLat * dLat + dLng * dLng,
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+
+    // Mesma ordenação do PostGIS: especificidade (bairro > cidade > estado), exato antes de margem, menor distância
+    candidates.sort((a, b) => {
+      const rankDiff =
+        rank[a.boundary.territory_type] - rank[b.boundary.territory_type];
+      if (rankDiff !== 0) return rankDiff;
+      if (a.exact !== b.exact) return a.exact ? -1 : 1;
+      return a.distanceSq - b.distanceSq;
+    });
+
+    const top = candidates[0].boundary;
     return {
       location_scope: top.territory_type,
       detected_neighborhood_id: top.neighborhood_id,

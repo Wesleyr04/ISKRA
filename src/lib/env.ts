@@ -55,6 +55,12 @@ const serverEnvSchema = publicEnvSchema.extend({
     .min(1000)
     .max(30000)
     .default(10000),
+  ISKRA_GEOLOCATION_BOUNDARY_TOLERANCE_METERS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(150)
+    .default(75),
 });
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -128,6 +134,8 @@ export function getServerSupabaseEnv() {
       nonEmpty(process.env.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS) ?? "500",
     ISKRA_GEOLOCATION_TIMEOUT_MS:
       nonEmpty(process.env.ISKRA_GEOLOCATION_TIMEOUT_MS) ?? "10000",
+    ISKRA_GEOLOCATION_BOUNDARY_TOLERANCE_METERS:
+      nonEmpty(process.env.ISKRA_GEOLOCATION_BOUNDARY_TOLERANCE_METERS) ?? "75",
   });
 
   const resolvedSiteUrl =
@@ -151,6 +159,7 @@ export function getServerSupabaseEnv() {
       adminSetupSecret: undefined,
       geolocationMaxAccuracyMeters: 500,
       geolocationTimeoutMs: 10000,
+      geolocationBoundaryToleranceMeters: 75,
     };
   }
 
@@ -173,6 +182,8 @@ export function getServerSupabaseEnv() {
     geolocationMaxAccuracyMeters:
       parsed.data.ISKRA_GEOLOCATION_MAX_ACCURACY_METERS,
     geolocationTimeoutMs: parsed.data.ISKRA_GEOLOCATION_TIMEOUT_MS,
+    geolocationBoundaryToleranceMeters:
+      parsed.data.ISKRA_GEOLOCATION_BOUNDARY_TOLERANCE_METERS,
   };
 }
 

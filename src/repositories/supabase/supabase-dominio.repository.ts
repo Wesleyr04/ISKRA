@@ -147,12 +147,30 @@ export class SupabaseDominioRepository implements DominioRepository {
 
   async resolveTerritoryFromCoordinates(
     latitude: number,
-    longitude: number
+    longitude: number,
+    toleranceMeters = 75
   ): Promise<ResolvedTerritory | null> {
-    const { data, error } = await this.client.rpc("resolve_territory_from_point", {
+    const safeTolerance = Math.min(150, Math.max(0, Math.round(toleranceMeters)));
+    let { data, error } = await this.client.rpc("resolve_territory_from_point", {
       p_lat: latitude,
       p_lng: longitude,
+      p_tolerance_meters: safeTolerance,
     });
+
+    // Compatibilidade segura caso a migration 202701010001 ainda não tenha sido aplicada no remoto
+    if (
+      error &&
+      (error.code === "PGRST202" ||
+        error.code === "42883" ||
+        /p_tolerance_meters/i.test(error.message ?? ""))
+    ) {
+      const fallback = await this.client.rpc("resolve_territory_from_point", {
+        p_lat: latitude,
+        p_lng: longitude,
+      });
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       throw new Error(`Erro ao resolver território PostGIS: ${error.message}`);

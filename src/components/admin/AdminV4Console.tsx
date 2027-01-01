@@ -6,6 +6,7 @@ import {
   Activity,
   Check,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Film,
@@ -111,6 +112,12 @@ export function AdminV4Console({
   const [editingPrintId, setEditingPrintId] = React.useState<string | null>(
     null
   );
+  const [expandedQrArtworkId, setExpandedQrArtworkId] = React.useState<
+    string | null
+  >(null);
+  const [copiedQrArtworkId, setCopiedQrArtworkId] = React.useState<
+    string | null
+  >(null);
   const [printForm, setPrintForm] = React.useState<{
     available: boolean;
     priceReais: string;
@@ -620,6 +627,26 @@ export function AdminV4Console({
 
   const visibleTabs = tabs.filter((t) => !t.adminOnly || isAdmin);
 
+  const handleCopyQrLink = async (artwork: AdminArtworkRow) => {
+    const qrPath = `/q/${artwork.qr_code}`;
+    const fullUrl =
+      typeof window !== "undefined" && window.location?.origin
+        ? `${window.location.origin}${qrPath}`
+        : qrPath;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedQrArtworkId(artwork.id);
+      setTimeout(() => {
+        setCopiedQrArtworkId((curr) => (curr === artwork.id ? null : curr));
+      }, 2200);
+    } catch {
+      setFeedback({
+        type: "error",
+        text: `Não foi possível copiar automaticamente. Link QR: ${fullUrl}`,
+      });
+    }
+  };
+
   return (
     <div className="space-y-8 text-[#F5F5F7]">
       {/* Cabeçalho Administrativo */}
@@ -793,6 +820,8 @@ export function AdminV4Console({
               {filteredArtworks.map((artwork) => {
                 const badge = STATUS_BADGE[artwork.status];
                 const isEditingPrint = editingPrintId === artwork.id;
+                const isQrExpanded = expandedQrArtworkId === artwork.id;
+                const isQrCopied = copiedQrArtworkId === artwork.id;
 
                 return (
                   <article
@@ -914,6 +943,38 @@ export function AdminV4Console({
                           </button>
                         ) : null}
 
+                        {artwork.status !== "deleted" ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyQrLink(artwork)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#6FA3B8]/35 bg-[#6FA3B8]/10 px-3 py-1.5 font-mono text-[11px] text-[#94C5D8] uppercase hover:bg-[#6FA3B8]/20 cursor-pointer"
+                            >
+                              {isQrCopied ? (
+                                <>
+                                  <Check className="size-3.5" /> Link copiado
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="size-3.5" /> Copiar link QR
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedQrArtworkId((curr) =>
+                                  curr === artwork.id ? null : artwork.id
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white/40 cursor-pointer"
+                            >
+                              <QrCode className="size-3.5" /> QR Rua
+                            </button>
+                          </>
+                        ) : null}
+
                         {isAdmin ? (
                           <button
                             type="button"
@@ -942,6 +1003,53 @@ export function AdminV4Console({
                         ) : null}
                       </div>
                     </div>
+
+                    {/* Operação Física: QR Code rastreável de rua (/q/[qr_code]) */}
+                    {isQrExpanded && artwork.status !== "deleted" ? (
+                      <div
+                        data-testid={`admin-qr-panel-${artwork.id}`}
+                        className="flex flex-col gap-4 rounded-lg border border-[#6FA3B8]/30 bg-black/50 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="size-24 shrink-0 overflow-hidden rounded-md border border-white/15 bg-white p-1.5">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={`/api/artworks/${encodeURIComponent(artwork.id)}/qr?format=svg`}
+                              alt={`QR Code de ${artwork.title}`}
+                              className="size-full object-contain"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="font-mono text-[10px] tracking-[0.14em] text-[#94C5D8] uppercase">
+                              QR Code de Rua · Rastreamento DOMÍNIO
+                            </p>
+                            <p className="font-mono text-xs text-[#F5F5F7]">
+                              /q/{artwork.qr_code}
+                            </p>
+                            <p className="text-[11px] text-[#8E8E93]">
+                              Use este QR em lambes, adesivos ou materiais impressos para registrar leituras reais na rua.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <a
+                            href={`/api/artworks/${encodeURIComponent(artwork.id)}/qr?format=png`}
+                            download={`ruido-qr-${artwork.slug}.png`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white px-3 py-1.5 font-mono text-[11px] font-medium text-[#09090B] uppercase hover:opacity-90"
+                          >
+                            <Download className="size-3.5" /> Baixar PNG
+                          </a>
+                          <a
+                            href={`/api/artworks/${encodeURIComponent(artwork.id)}/qr?format=svg`}
+                            download={`ruido-qr-${artwork.slug}.svg`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3 py-1.5 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white/45"
+                          >
+                            <Download className="size-3.5" /> Baixar SVG
+                          </a>
+                        </div>
+                      </div>
+                    ) : null}
 
                     {/* Editor inline de Print (Seção 10 — sem checkout/Paguezy) */}
                     {isEditingPrint && isAdmin ? (

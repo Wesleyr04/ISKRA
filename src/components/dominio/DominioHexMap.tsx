@@ -43,6 +43,15 @@ export function DominioHexMap({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const mapRef = React.useRef<import("leaflet").Map | null>(null);
   const hexLayerRef = React.useRef<import("leaflet").LayerGroup | null>(null);
+  const polygonsByCellRef = React.useRef<
+    Map<
+      string,
+      {
+        polygon: import("leaflet").Polygon;
+        isTied: boolean;
+      }
+    >
+  >(new Map());
 
   const [selectedCellId, setSelectedCellId] = React.useState<string | null>(
     null
@@ -61,6 +70,7 @@ export function DominioHexMap({
   // Inicializa instância Leaflet uma única vez no cliente
   React.useEffect(() => {
     let cancelled = false;
+    const polygonsMap = polygonsByCellRef.current;
 
     async function initMap() {
       if (typeof window === "undefined" || !containerRef.current) return;
@@ -101,12 +111,14 @@ export function DominioHexMap({
         mapRef.current.remove();
         mapRef.current = null;
         hexLayerRef.current = null;
+        polygonsMap.clear();
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sincroniza centro da cidade e polígonos hexagonais sempre que a cidade ou células mudarem
+  // Sincroniza centro da cidade e polígonos hexagonais somente quando a cidade ou células mudarem
+  // (evita destruir camadas e resetar o zoom ao tocar/selecionar uma célula no mobile)
   React.useEffect(() => {
     let cancelled = false;
 
@@ -120,6 +132,7 @@ export function DominioHexMap({
         if (cancelled || !mapRef.current || !hexLayerRef.current) return;
 
         layer.clearLayers();
+        polygonsByCellRef.current.clear();
         const allLatLngs: Array<[number, number]> = [];
 
         for (const cell of hexCells) {
@@ -130,7 +143,6 @@ export function DominioHexMap({
             allLatLngs.push(v);
           }
 
-          const isSelected = cell.cell_id === selectedCellId;
           const isTied = cell.is_tied;
           const leaderColor = cell.leader?.accent_color ?? "#6FA3B8";
 
@@ -142,8 +154,8 @@ export function DominioHexMap({
 
           const polygon = L.polygon(vertices, {
             color: strokeColor,
-            opacity: isSelected ? 1 : 0.9,
-            weight: isSelected ? 2.4 : isTied ? 1.8 : 1.5,
+            opacity: 0.9,
+            weight: isTied ? 1.8 : 1.5,
             fillColor,
             fillOpacity,
           });
@@ -159,6 +171,7 @@ export function DominioHexMap({
           });
 
           polygon.addTo(layer);
+          polygonsByCellRef.current.set(cell.cell_id, { polygon, isTied });
         }
 
         if (allLatLngs.length > 0) {
@@ -180,7 +193,18 @@ export function DominioHexMap({
     return () => {
       cancelled = true;
     };
-  }, [cityCenter.lat, cityCenter.lng, hexCells, mapReady, selectedCellId]);
+  }, [cityCenter.lat, cityCenter.lng, hexCells, mapReady]);
+
+  // Atualiza apenas a espessura/opacidade da borda do polígono selecionado (zero reconstrução de camadas)
+  React.useEffect(() => {
+    for (const [cellId, entry] of polygonsByCellRef.current.entries()) {
+      const isSelected = cellId === selectedCellId;
+      entry.polygon.setStyle({
+        opacity: isSelected ? 1 : 0.9,
+        weight: isSelected ? 2.4 : entry.isTied ? 1.8 : 1.5,
+      });
+    }
+  }, [selectedCellId, hexCells]);
 
   return (
     <section

@@ -7,8 +7,11 @@ import { ArrowRight, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
 import {
+  DEFAULT_URBAN_GEO_MAX_AGE_MS,
+  inspectGeolocationPermissionState,
   requestDeviceGeolocation,
   type GeoFailureServerReason,
+  type GeolocationPermissionStatus,
 } from "@/lib/geo/client-geolocation";
 
 export interface QrInteractionClientProps {
@@ -39,7 +42,20 @@ export function QrInteractionClient({
     canRetry: boolean;
     reason: GeoFailureServerReason;
   } | null>(null);
+  const [permissionHint, setPermissionHint] =
+    React.useState<GeolocationPermissionStatus | null>(null);
   const submittedRef = React.useRef(false);
+
+  // Diagnóstico passivo e não-bloqueante do estado de permissão (sem nunca chamar getCurrentPosition no mount)
+  React.useEffect(() => {
+    let active = true;
+    void inspectGeolocationPermissionState().then((state) => {
+      if (active) setPermissionHint(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const sendInteractionAndNavigate = React.useCallback(
     async (
@@ -90,10 +106,12 @@ export function QrInteractionClient({
 
     const geoPromise = requestDeviceGeolocation({
       timeoutMs: geolocationTimeoutMs,
+      maximumAgeMs: DEFAULT_URBAN_GEO_MAX_AGE_MS,
     });
 
     void geoPromise.then(async (outcome) => {
       if (outcome.ok) {
+        setPermissionHint("granted");
         setStatusNote("Localização confirmada. Abrindo a obra...");
         await sendInteractionAndNavigate({
           mode: "with_location",
@@ -104,6 +122,9 @@ export function QrInteractionClient({
         return;
       }
 
+      if (outcome.permissionState) {
+        setPermissionHint(outcome.permissionState);
+      }
       // Em qualquer falha: nunca bloquear a obra nem avançar à força — mostra erro honesto e mantém "Continuar sem localização" registrando influência geral
       setStatusNote(null);
       setGeoError({
@@ -192,6 +213,17 @@ export function QrInteractionClient({
         <p role="status" className="font-mono text-xs text-[#D0BD65]">
           {statusNote}
         </p>
+      ) : null}
+
+      {permissionHint === "denied" && !geoError ? (
+        <div
+          role="note"
+          className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3 text-xs leading-relaxed text-[#F5F5F7]"
+        >
+          A localização está marcada como bloqueada neste navegador. Libere no
+          ícone de cadeado ao lado do endereço antes de tentar novamente, ou
+          siga sem localização.
+        </div>
       ) : null}
 
       {geoError ? (

@@ -213,16 +213,35 @@ export class SupabaseMoralRepository implements MoralRepository {
 
   async resolveTerritoryFromCoordinates(
     latitude: number,
-    longitude: number
+    longitude: number,
+    toleranceMeters = 75
   ): Promise<ResolvedTerritory | null> {
     try {
-      const { data, error } = await this.client.rpc(
+      const safeTolerance = Math.min(
+        150,
+        Math.max(0, Math.round(toleranceMeters))
+      );
+      let { data, error } = await this.client.rpc(
         "resolve_territory_from_point",
         {
           p_lat: latitude,
           p_lng: longitude,
+          p_tolerance_meters: safeTolerance,
         }
       );
+      if (
+        error &&
+        (error.code === "PGRST202" ||
+          error.code === "42883" ||
+          /p_tolerance_meters/i.test(error.message ?? ""))
+      ) {
+        const fallback = await this.client.rpc("resolve_territory_from_point", {
+          p_lat: latitude,
+          p_lng: longitude,
+        });
+        data = fallback.data;
+        error = fallback.error;
+      }
       if (error || !Array.isArray(data) || data.length === 0) return null;
       const row = data[0] as {
         location_scope: LocationScope;

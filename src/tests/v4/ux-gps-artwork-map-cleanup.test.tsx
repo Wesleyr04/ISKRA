@@ -3,19 +3,30 @@ import path from "node:path";
 import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { AdminV4Console } from "@/components/admin/AdminV4Console";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import { DominioClient } from "@/components/dominio/DominioClient";
 import { DominioHexMap } from "@/components/dominio/DominioHexMap";
-import { requestDeviceGeolocation } from "@/lib/geo/client-geolocation";
+import {
+  DEFAULT_URBAN_GEO_MAX_AGE_MS,
+  DEFAULT_URBAN_GEO_TIMEOUT_MS,
+  inspectGeolocationPermissionState,
+  requestDeviceGeolocation,
+} from "@/lib/geo/client-geolocation";
 import { computeDominioOverview } from "@/lib/dominio/ranking";
 import {
+  InMemoryCirculationRepository,
+  InMemoryCirculationStorage,
   PREVIEW_PUBLIC_ARTWORKS,
   SEED_NEIGHBORHOODS,
 } from "@/repositories/memory/in-memory-circulation.repository";
-import { DEFAULT_CITY_MAPS } from "@/repositories/memory/in-memory-dominio.repository";
+import {
+  DEFAULT_CITY_MAPS,
+  InMemoryDominioRepository,
+} from "@/repositories/memory/in-memory-dominio.repository";
 
 describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de Voz", () => {
-  it("1. requestDeviceGeolocation invoca getCurrentPosition sincronamente (maximumAge: 0), valida HTTPS/Permissions-Policy e diferencia code 1/2/3", async () => {
+  it("1. requestDeviceGeolocation invoca getCurrentPosition sincronamente (timeout: 10000, maximumAge: 15000), valida HTTPS/Permissions-Policy e diferencia code 1/2/3 e permissions.query", async () => {
     // Confirma que next.config.ts libera geolocation=(self) (nunca geolocation=())
     const nextConfigCode = fs.readFileSync(
       path.join(process.cwd(), "next.config.ts"),
@@ -26,6 +37,7 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
 
     const origGeo = navigator.geolocation;
     const origSecure = window.isSecureContext;
+    const origPermissions = navigator.permissions;
     const calls: PositionOptions[] = [];
 
     // Caso 0: contexto HTTP não seguro -> aviso honesto de HTTPS sem acusar bloqueio do usuário
@@ -33,7 +45,7 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       configurable: true,
       value: false,
     });
-    const insecureOutcome = await requestDeviceGeolocation({ timeoutMs: 12000 });
+    const insecureOutcome = await requestDeviceGeolocation();
     expect(insecureOutcome.ok).toBe(false);
     if (!insecureOutcome.ok) {
       expect(insecureOutcome.kind).toBe("insecure_context");
@@ -46,6 +58,15 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       configurable: true,
       value: true,
     });
+
+    // Simula navigator.permissions.query retornando 'denied'
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: {
+        query: async () => ({ state: "denied" as PermissionState }),
+      },
+    });
+    expect(await inspectGeolocationPermissionState()).toBe("denied");
 
     // Caso A: code === 1 por recusa real + verificação de invocação estritamente síncrona no tick atual
     let calledSynchronously = false;
@@ -65,22 +86,38 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
     });
 
     try {
-      const deniedPromise = requestDeviceGeolocation({ timeoutMs: 12000 });
+      const deniedPromise = requestDeviceGeolocation();
       expect(calledSynchronously).toBe(true);
       const denied = await deniedPromise;
       expect(denied.ok).toBe(false);
       if (!denied.ok) {
         expect(denied.kind).toBe("permission_denied");
         expect(denied.serverReason).toBe("denied");
+        expect(denied.permissionState).toBe("denied");
         expect(denied.message).toMatch(/ícone de cadeado/i);
         expect(denied.message).toMatch(/Chrome ou Safari/i);
       }
       expect(calls).toHaveLength(1);
       expect(calls[0]).toMatchObject({
         enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 0,
+        timeout: DEFAULT_URBAN_GEO_TIMEOUT_MS,
+        maximumAge: DEFAULT_URBAN_GEO_MAX_AGE_MS,
       });
+
+      // Caso A1: permissions.query === 'granted' mas code === 1 (GPS do sistema operacional desligado)
+      Object.defineProperty(navigator, "permissions", {
+        configurable: true,
+        value: {
+          query: async () => ({ state: "granted" as PermissionState }),
+        },
+      });
+      const osBlocked = await requestDeviceGeolocation();
+      expect(osBlocked.ok).toBe(false);
+      if (!osBlocked.ok) {
+        expect(osBlocked.kind).toBe("permission_denied");
+        expect(osBlocked.permissionState).toBe("granted");
+        expect(osBlocked.message).toMatch(/Localização do dispositivo/i);
+      }
 
       // Caso A2: erro de Permissions-Policy -> indisponibilidade técnica (nunca recusa do usuário)
       Object.defineProperty(navigator, "geolocation", {
@@ -98,7 +135,7 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
           },
         },
       });
-      const policyErr = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      const policyErr = await requestDeviceGeolocation();
       expect(policyErr.ok).toBe(false);
       if (!policyErr.ok) {
         expect(policyErr.kind).toBe("policy_blocked");
@@ -127,7 +164,7 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
         },
       });
 
-      const recovered = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      const recovered = await requestDeviceGeolocation();
       expect(recovered.ok).toBe(true);
       expect(calls).toHaveLength(2);
       expect(calls[0]?.enableHighAccuracy).toBe(true);
@@ -149,7 +186,7 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
         },
       });
 
-      const signalErr = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      const signalErr = await requestDeviceGeolocation();
       expect(signalErr.ok).toBe(false);
       if (!signalErr.ok) {
         expect(signalErr.kind).toBe("signal_unavailable");
@@ -166,6 +203,10 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
       Object.defineProperty(window, "isSecureContext", {
         configurable: true,
         value: origSecure,
+      });
+      Object.defineProperty(navigator, "permissions", {
+        configurable: true,
+        value: origPermissions,
       });
     }
   });
@@ -308,5 +349,142 @@ describe("ISKRA — UX/UI, Fluxo de GPS, Ordem da Obra, Z-Index Leaflet e Tom de
     );
     expect(css).toContain("isolation: isolate;");
     expect(css).toContain("z-index: 0 !important;");
+  });
+
+  it("4. Tolerância urbana PostGIS (75 m), RLS admin-only no Feed e operação de QR Code na aba Obras do /admin", async () => {
+    // Tolerância urbana no repositório em memória: ponto a ~45m fora da borda do Centro (bbox maxLat -23.535) ainda resolve bairro com toleranceMeters=75
+    const coreRepo = new InMemoryCirculationRepository(
+      new InMemoryCirculationStorage()
+    );
+    const dominioRepo = new InMemoryDominioRepository(coreRepo);
+
+    const nearBorderWithTolerance =
+      await dominioRepo.resolveTerritoryFromCoordinates(-23.5346, -46.635, 75);
+    expect(nearBorderWithTolerance?.location_scope).toBe("neighborhood");
+    expect(nearBorderWithTolerance?.detected_neighborhood_id).toBe(
+      "nb-sp-sao-paulo-centro"
+    );
+
+    // Com tolerância 0 m, o mesmo ponto fora do bairro cai para o estado SP (sem aproximação)
+    const nearBorderStrict = await dominioRepo.resolveTerritoryFromCoordinates(
+      -23.5346,
+      -46.635,
+      0
+    );
+    expect(nearBorderStrict?.location_scope).toBe("state");
+
+    // Confirma migration SQL de tolerância PostGIS + RLS admin-only em feed_entries e feed-media
+    const migrationSql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/202701010001_ruido_postgis_gps_tolerance_and_feed_rls.sql"
+      ),
+      "utf8"
+    );
+    expect(migrationSql).toContain(
+      "DROP FUNCTION IF EXISTS public.resolve_territory_from_point(double precision, double precision);"
+    );
+    expect(migrationSql).toContain("p_tolerance_meters INTEGER DEFAULT 75");
+    expect(migrationSql).toContain("extensions.ST_DWithin");
+    expect(migrationSql).toContain('CREATE POLICY "feed_entries_admin_insert"');
+    expect(migrationSql).toContain('CREATE POLICY "feed_media_admin_insert"');
+    expect(migrationSql).toContain("public.is_admin()");
+
+    // Confirma controles operacionais de QR Code na aba Obras do /admin
+    const sampleArtwork = PREVIEW_PUBLIC_ARTWORKS[0];
+    render(
+      <AdminV4Console
+        staff={{
+          id: "admin-1",
+          email: "admin@ruido.art",
+          displayName: "Admin",
+          role: "admin",
+        }}
+        initialOverview={{
+          data_source: "memory",
+          month: "2027-01",
+          available_months: ["2027-01"],
+          metrics: {
+            month: "2027-01",
+            artworks_by_status: {
+              pending: 0,
+              published: 1,
+              hidden: 0,
+              deleted: 0,
+            },
+            prints_available_count: 0,
+            participants_active: 1,
+            participants_restricted: 0,
+            active_neighborhoods: 1,
+            inactive_neighborhoods: 0,
+            active_city_maps: 1,
+            active_boundaries: 1,
+            scans_total_events: 0,
+            scans_counted_general: 0,
+            scans_counted_territorial: 0,
+            scans_non_localized_general: 0,
+            scans_rejected_or_duplicate: 0,
+            localization_rate_pct: 0,
+          },
+          artworks: [
+            {
+              id: sampleArtwork.id,
+              slug: sampleArtwork.slug,
+              qr_code: sampleArtwork.qr_code,
+              title: sampleArtwork.title,
+              description: sampleArtwork.description,
+              status: "published",
+              print_available: false,
+              print_price_cents: null,
+              print_info: null,
+              contact_value: null,
+              audio_bucket: null,
+              audio_path: null,
+              audio_title: null,
+              created_at: sampleArtwork.created_at,
+              updated_at: sampleArtwork.created_at,
+              participant: {
+                id: "part-1",
+                vulgo: sampleArtwork.participant.vulgo,
+                vulgo_slug: sampleArtwork.participant.vulgo_slug,
+                status: "active",
+                accent_color: sampleArtwork.participant.accent_color,
+              },
+              neighborhood: {
+                id: sampleArtwork.neighborhood.id,
+                name: sampleArtwork.neighborhood.name,
+                city_name: sampleArtwork.neighborhood.city_name,
+                city_slug: sampleArtwork.neighborhood.city_slug,
+                state_code: sampleArtwork.neighborhood.state_code,
+                active: true,
+              },
+              has_private_media: false,
+              images: [],
+            },
+          ],
+          participants: [],
+          neighborhoods: [],
+          city_maps: [],
+          audit_logs: [],
+        }}
+      />
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Copiar link QR/i })
+    ).toBeInTheDocument();
+    const qrToggle = screen.getByRole("button", { name: /QR Rua/i });
+    fireEvent.click(qrToggle);
+
+    const panel = screen.getByTestId(`admin-qr-panel-${sampleArtwork.id}`);
+    expect(panel).toHaveTextContent(`/q/${sampleArtwork.qr_code}`);
+    expect(screen.getByRole("link", { name: /Baixar PNG/i })).toHaveAttribute(
+      "href",
+      `/api/artworks/${encodeURIComponent(sampleArtwork.id)}/qr?format=png`
+    );
+    expect(screen.getByRole("link", { name: /Baixar SVG/i })).toHaveAttribute(
+      "href",
+      `/api/artworks/${encodeURIComponent(sampleArtwork.id)}/qr?format=svg`
+    );
   });
 });

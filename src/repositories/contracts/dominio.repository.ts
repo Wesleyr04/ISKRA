@@ -36,7 +36,8 @@ export interface DominioRepository {
 
   resolveTerritoryFromCoordinates(
     latitude: number,
-    longitude: number
+    longitude: number,
+    toleranceMeters?: number
   ): Promise<ResolvedTerritory | null>;
 
   registerQrScanAtomic(input: RegisterQrScanInput): Promise<RegisterQrScanResult>;

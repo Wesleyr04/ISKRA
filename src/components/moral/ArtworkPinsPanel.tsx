@@ -15,7 +15,13 @@ import {
 } from "lucide-react";
 import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
 import { DEFAULT_VULGO_COLOR } from "@/lib/circulation/vulgo-palette";
-import { requestDeviceGeolocation } from "@/lib/geo/client-geolocation";
+import {
+  DEFAULT_URBAN_GEO_MAX_AGE_MS,
+  DEFAULT_URBAN_GEO_TIMEOUT_MS,
+  inspectGeolocationPermissionState,
+  requestDeviceGeolocation,
+  type GeolocationPermissionStatus,
+} from "@/lib/geo/client-geolocation";
 import { VulgoColorPicker } from "@/components/circulation/VulgoColorPicker";
 import type { PinPointCoords } from "./ArtworkPinOverlay";
 
@@ -66,10 +72,24 @@ export function ArtworkPinsPanel({
   const [collectionAuthOpen, setCollectionAuthOpen] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [geoRetryAvailable, setGeoRetryAvailable] = React.useState(false);
+  const [geoPermissionHint, setGeoPermissionHint] =
+    React.useState<GeolocationPermissionStatus | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(
     null
   );
   const submittingRef = React.useRef(false);
+
+  // Diagnóstico passivo quando o painel de alfinete é aberto (jamais dispara GPS automaticamente)
+  React.useEffect(() => {
+    if (!isComposing) return;
+    let active = true;
+    void inspectGeolocationPermissionState().then((perm) => {
+      if (active) setGeoPermissionHint(perm);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isComposing]);
 
   const needsCredentials = !state.viewer_authenticated || switchingAccount;
   const inCollection = Boolean(state.viewer_in_collection);
@@ -115,12 +135,19 @@ export function ArtworkPinsPanel({
     submittingRef.current = true;
     setBusy(true);
     try {
-      const geoOutcome = await requestDeviceGeolocation({ timeoutMs: 12000 });
+      const geoOutcome = await requestDeviceGeolocation({
+        timeoutMs: DEFAULT_URBAN_GEO_TIMEOUT_MS,
+        maximumAgeMs: DEFAULT_URBAN_GEO_MAX_AGE_MS,
+      });
       if (!geoOutcome.ok) {
+        if (geoOutcome.permissionState) {
+          setGeoPermissionHint(geoOutcome.permissionState);
+        }
         setErrorMessage(geoOutcome.message);
         setGeoRetryAvailable(geoOutcome.canRetry);
         return;
       }
+      setGeoPermissionHint("granted");
 
       const trimmedSalve = salve.trim();
       const payload: Record<string, unknown> = {
@@ -610,6 +637,16 @@ export function ArtworkPinsPanel({
               (~750 m).
             </span>
           </p>
+
+          {geoPermissionHint === "denied" && !errorMessage ? (
+            <div
+              role="note"
+              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-[#F5F5F7]"
+            >
+              A localização está bloqueada neste navegador. Libere no ícone de
+              cadeado ao lado do endereço antes de confirmar o alfinete.
+            </div>
+          ) : null}
 
           <div className="flex items-center gap-2">
             <button

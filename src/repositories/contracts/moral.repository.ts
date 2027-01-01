@@ -39,7 +39,8 @@ export interface MoralRepository {
 
   resolveTerritoryFromCoordinates?(
     latitude: number,
-    longitude: number
+    longitude: number,
+    toleranceMeters?: number
   ): Promise<ResolvedTerritory | null>;
 
   findParticipantCredentialsByParticipantId(

@@ -61,6 +61,7 @@ export interface MoralServiceDeps {
   readonly sessionHmacSecret: string;
   readonly networkSaltSecret: string;
   readonly maxNewPinsPerParticipantPerDay: number;
+  readonly geolocationBoundaryToleranceMeters?: number;
 }
 
 export function createProductionMoralService(): MoralService | null {
@@ -81,6 +82,7 @@ export function createProductionMoralService(): MoralService | null {
     sessionHmacSecret: env.sessionHmacSecret,
     networkSaltSecret: env.networkSaltSecret,
     maxNewPinsPerParticipantPerDay: env.maxNewPinsPerParticipantPerDay,
+    geolocationBoundaryToleranceMeters: env.geolocationBoundaryToleranceMeters,
   });
 }
 
@@ -528,7 +530,8 @@ export class MoralService {
       ? await this.deps.repository
           .resolveTerritoryFromCoordinates(
             rawLocation.latitude,
-            rawLocation.longitude
+            rawLocation.longitude,
+            this.deps.geolocationBoundaryToleranceMeters ?? 75
           )
           .catch(() => null)
       : null;
@@ -804,6 +807,26 @@ export class MoralService {
     }
 
     const now = params.now ?? new Date();
+    const networkHash = computeDailyNetworkHash(
+      params.clientIp,
+      this.deps.networkSaltSecret,
+      now
+    );
+    const rate = await this.deps.repository.consumeRateLimit(
+      "artwork_collection_add:network",
+      networkHash,
+      60,
+      40
+    );
+    if (!rate.allowed) {
+      throw new MoralServiceError(
+        429,
+        "RATE_LIMITED",
+        "Muitas requisições em pouco tempo. Aguarde alguns instantes.",
+        rate.retryAfterSeconds
+      );
+    }
+
     let participant: Participant | null = null;
     let issuedSessionToken: string | null = null;
 
