@@ -2,10 +2,25 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, Compass, Eye, Globe2, Hexagon, Layers, List, MapPin, Palette, Trophy, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  Eye,
+  Globe2,
+  Hexagon,
+  Layers,
+  List,
+  MapPin,
+  Palette,
+  Trophy,
+  X,
+} from "lucide-react";
 import type { Neighborhood } from "@/domain/types/circulation";
 import type {
   DominioOverviewResponse,
+  DominioRankingEntry,
   VisitorPassportResponse,
 } from "@/domain/types/dominio";
 import { formatSeasonMonthLabel } from "@/lib/dominio/season";
@@ -15,6 +30,7 @@ import {
   BRAZIL_REFERENCE_CITIES,
   resolveFallbackCityCenter,
 } from "@/lib/dominio/hex-grid";
+import { BRAZIL_STATES, formatCityDisplayNameFromSlug } from "@/lib/dominio/ranking";
 import {
   BRAZIL_NATIONAL_SVG_MAP,
   getMunicipalSvgMap,
@@ -54,6 +70,16 @@ export function DominioClient({
   const [cityVisualMode, setCityVisualMode] = React.useState<"hex" | "svg">(
     "hex"
   );
+  const [rankingScope, setRankingScope] = React.useState<"local" | "national">(
+    initialOverview.scope === "br" ? "national" : "local"
+  );
+  const [nationalRankingsCache, setNationalRankingsCache] = React.useState<{
+    month: string;
+    rankings: readonly DominioRankingEntry[];
+  }>(() => ({
+    month: initialOverview.month,
+    rankings: initialOverview.scope === "br" ? initialOverview.rankings : [],
+  }));
   const [loading, setLoading] = React.useState(false);
 
   // Painel opcional para alteração de cor de vulgo existente via vulgo + PIN
@@ -147,7 +173,7 @@ export function DominioClient({
   const loadDominioState = React.useCallback(
     async (params: {
       month: string;
-      scope: "br" | "city";
+      scope: "br" | "state" | "city";
       state?: string | null;
       city?: string | null;
     }) => {
@@ -157,8 +183,14 @@ export function DominioClient({
           month: params.month,
           scope: params.scope,
         });
-        if (params.state) qs.set("state", params.state);
-        if (params.city) qs.set("city", params.city);
+        if (params.state) {
+          qs.set("state", params.state);
+          qs.set("uf", params.state);
+        }
+        if (params.city) {
+          qs.set("city", params.city);
+          qs.set("cidade", params.city);
+        }
 
         const [ovRes, meRes] = await Promise.all([
           fetch(`/api/dominio?${qs.toString()}`, { cache: "no-store" }),
@@ -171,17 +203,172 @@ export function DominioClient({
           const nextOv = (await ovRes.json()) as DominioOverviewResponse;
           setOverview(nextOv);
           setSelectedRegionKey(null);
+          if (nextOv.scope === "br") {
+            setNationalRankingsCache({
+              month: nextOv.month,
+              rankings: nextOv.rankings,
+            });
+            setRankingScope("national");
+          } else {
+            setRankingScope("local");
+          }
         }
         if (meRes.ok) {
           const nextMe = (await meRes.json()) as VisitorPassportResponse;
           setPassport(nextMe);
         }
+      } catch {
+        // Falha transitória de rede ou ambiente headless sem mock de fetch
       } finally {
         setLoading(false);
       }
     },
     []
   );
+
+  const handleToggleRankingScope = React.useCallback(
+    async (nextScope: "local" | "national") => {
+      setRankingScope(nextScope);
+      if (
+        nextScope === "national" &&
+        overview.scope !== "br" &&
+        (nationalRankingsCache.month !== overview.month ||
+          nationalRankingsCache.rankings.length === 0)
+      ) {
+        try {
+          const res = await fetch(
+            `/api/dominio?month=${encodeURIComponent(overview.month)}&scope=br`,
+            { cache: "no-store" }
+          );
+          if (res.ok) {
+            const brOv = (await res.json()) as DominioOverviewResponse;
+            setNationalRankingsCache({
+              month: brOv.month,
+              rankings: brOv.rankings,
+            });
+          }
+        } catch {
+          // Mantém cache atual silenciosamente
+        }
+      }
+    },
+    [nationalRankingsCache.month, nationalRankingsCache.rankings.length, overview.month, overview.scope]
+  );
+
+  const stateNameByCode = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of BRAZIL_STATES) {
+      map.set(s.code, s.name);
+    }
+    return map;
+  }, []);
+
+  const currentStateCode = React.useMemo(() => {
+    if (overview.state) return overview.state.toUpperCase();
+    if (
+      overview.scope === "br" &&
+      selectedRegionKey &&
+      stateNameByCode.has(selectedRegionKey.toUpperCase())
+    ) {
+      return selectedRegionKey.toUpperCase();
+    }
+    return null;
+  }, [overview.scope, overview.state, selectedRegionKey, stateNameByCode]);
+
+  const currentStateLabel = currentStateCode
+    ? stateNameByCode.get(currentStateCode) ?? currentStateCode
+    : null;
+
+  const currentCityLabel = React.useMemo(() => {
+    if (overview.scope !== "city" || !overview.city) return null;
+    return (
+      currentCityEntry?.city_name ??
+      formatCityDisplayNameFromSlug(overview.city)
+    );
+  }, [currentCityEntry?.city_name, overview.city, overview.scope]);
+
+  // Escolhe melhor UF / cidade padrão ao clicar no seletor ESTADUAL ou BAIRROS & RUAS
+  const resolveDefaultStateCode = React.useCallback((): string => {
+    if (overview.state) return overview.state;
+    if (selectedRegionKey && stateNameByCode.has(selectedRegionKey)) {
+      return selectedRegionKey;
+    }
+    const activeState = overview.regions.find(
+      (r) => r.total_force > 0 && stateNameByCode.has(r.region_key)
+    );
+    return activeState?.region_key ?? "SP";
+  }, [overview.regions, overview.state, selectedRegionKey, stateNameByCode]);
+
+  const resolveDefaultCityForState = React.useCallback(
+    (uf: string): { state_code: string; city_slug: string } => {
+      if (overview.scope === "state") {
+        const activeCity = overview.regions.find((r) => r.total_force > 0);
+        if (activeCity) {
+          return { state_code: uf, city_slug: activeCity.region_key };
+        }
+      }
+      const match = citiesCatalog.find((c) => c.state_code === uf);
+      if (match) {
+        return { state_code: match.state_code, city_slug: match.city_slug };
+      }
+      return { state_code: "SP", city_slug: "sao-paulo" };
+    },
+    [citiesCatalog, overview.regions, overview.scope]
+  );
+
+  const handleSelectRegionOnBrMap = React.useCallback(
+    (regionId: string) => {
+      setSelectedRegionKey(regionId);
+      const summary = overview.regions.find(
+        (r) => r.region_key === regionId || r.svg_region_id === regionId
+      );
+      if (summary && summary.total_force > 0 && stateNameByCode.has(summary.region_key)) {
+        void loadDominioState({
+          month: overview.month,
+          scope: "state",
+          state: summary.region_key,
+        });
+      }
+    },
+    [loadDominioState, overview.month, overview.regions, stateNameByCode]
+  );
+
+  const displayedRankings = React.useMemo(() => {
+    if (overview.scope === "br") return overview.rankings;
+    if (rankingScope === "national") {
+      return nationalRankingsCache.month === overview.month
+        ? nationalRankingsCache.rankings
+        : overview.rankings;
+    }
+    return overview.rankings;
+  }, [
+    nationalRankingsCache.month,
+    nationalRankingsCache.rankings,
+    overview.month,
+    overview.rankings,
+    overview.scope,
+    rankingScope,
+  ]);
+
+  const rankingHeaderTitle = React.useMemo(() => {
+    if (overview.scope === "br" || rankingScope === "national") {
+      return "RANKING · BRASIL";
+    }
+    if (overview.scope === "city" && currentCityLabel && overview.state) {
+      return `RANKING · ${currentCityLabel.toUpperCase()} / ${overview.state}`;
+    }
+    if (overview.scope === "state" && currentStateLabel && overview.state) {
+      return `RANKING · ${currentStateLabel.toUpperCase()} / ${overview.state}`;
+    }
+    return `RANKING · ${formatSeasonMonthLabel(overview.month, "short").toUpperCase()}`;
+  }, [
+    currentCityLabel,
+    currentStateLabel,
+    overview.month,
+    overview.scope,
+    overview.state,
+    rankingScope,
+  ]);
 
   const unlockedSet = React.useMemo(() => {
     const s = new Set<string>();
@@ -545,9 +732,146 @@ export function DominioClient({
         </p>
       ) : null}
 
-      {/* Área Principal: Mapa Nacional SVG (Camada 1) ou Mapa Urbano Hexagonal / SVG (Camada 2) + Ranking */}
+      {/* Área Principal: Drill-Down (Nacional -> Estadual -> Bairros & Ruas) + Ranking Sincronizado */}
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
         <div className="space-y-4">
+          {/* Barra superior do mapa: Breadcrumb clicável + Seletor de visão em 3 níveis */}
+          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* Breadcrumb clicável: ← BRASIL › SÃO PAULO › RIBEIRÃO PRETO */}
+            <nav
+              aria-label="Navegação territorial do mapa"
+              data-testid="dominio-breadcrumb"
+              className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tracking-[0.08em] uppercase"
+            >
+              {overview.scope === "br" ? (
+                <span className="text-[#F5F5F7]">BRASIL</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadDominioState({ month: overview.month, scope: "br" })
+                  }
+                  className="inline-flex items-center gap-1 text-[#94C5D8] transition-colors hover:text-white cursor-pointer"
+                >
+                  <ArrowLeft className="size-3" aria-hidden="true" />
+                  <span>BRASIL</span>
+                </button>
+              )}
+
+              {overview.scope !== "br" && currentStateLabel && overview.state ? (
+                <>
+                  <ChevronRight
+                    className="size-3 shrink-0 text-[#8E8E93]/60"
+                    aria-hidden="true"
+                  />
+                  {overview.scope === "state" ? (
+                    <span className="text-[#F5F5F7]">
+                      {currentStateLabel.toUpperCase()}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void loadDominioState({
+                          month: overview.month,
+                          scope: "state",
+                          state: overview.state,
+                        })
+                      }
+                      className="text-[#94C5D8] transition-colors hover:text-white cursor-pointer"
+                    >
+                      {currentStateLabel.toUpperCase()}
+                    </button>
+                  )}
+                </>
+              ) : null}
+
+              {overview.scope === "city" && currentCityLabel ? (
+                <>
+                  <ChevronRight
+                    className="size-3 shrink-0 text-[#8E8E93]/60"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[#F5F5F7]">
+                    {currentCityLabel.toUpperCase()}
+                  </span>
+                </>
+              ) : null}
+            </nav>
+
+            {/* Seletor de visão: NACIONAL | ESTADUAL | BAIRROS & RUAS */}
+            <div
+              role="tablist"
+              aria-label="Nível de visão do mapa"
+              data-testid="dominio-view-selector"
+              className="flex items-center gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={overview.scope === "br"}
+                onClick={() =>
+                  void loadDominioState({ month: overview.month, scope: "br" })
+                }
+                className={cn(
+                  "border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer",
+                  overview.scope === "br"
+                    ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.18)] text-[#F5F5F7]"
+                    : "border-white/10 bg-[#09090B] text-[#8E8E93] hover:border-white/30 hover:text-[#F5F5F7]"
+                )}
+              >
+                NACIONAL
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={overview.scope === "state"}
+                onClick={() => {
+                  const uf = resolveDefaultStateCode();
+                  void loadDominioState({
+                    month: overview.month,
+                    scope: "state",
+                    state: uf,
+                  });
+                }}
+                className={cn(
+                  "border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer",
+                  overview.scope === "state"
+                    ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.18)] text-[#F5F5F7]"
+                    : "border-white/10 bg-[#09090B] text-[#8E8E93] hover:border-white/30 hover:text-[#F5F5F7]"
+                )}
+              >
+                ESTADUAL
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={overview.scope === "city"}
+                onClick={() => {
+                  if (overview.scope === "city" && overview.state && overview.city) {
+                    return;
+                  }
+                  const uf = resolveDefaultStateCode();
+                  const target = resolveDefaultCityForState(uf);
+                  void loadDominioState({
+                    month: overview.month,
+                    scope: "city",
+                    state: target.state_code,
+                    city: target.city_slug,
+                  });
+                }}
+                className={cn(
+                  "border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer",
+                  overview.scope === "city"
+                    ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.18)] text-[#F5F5F7]"
+                    : "border-white/10 bg-[#09090B] text-[#8E8E93] hover:border-white/30 hover:text-[#F5F5F7]"
+                )}
+              >
+                BAIRROS &amp; RUAS
+              </button>
+            </div>
+          </div>
+
           {overview.scope === "br" ? (
             <DominioMapSvg
               mapDef={BRAZIL_NATIONAL_SVG_MAP}
@@ -555,12 +879,127 @@ export function DominioClient({
               mode={mapMode}
               unlockedIds={unlockedSet}
               selectedRegionId={selectedRegionKey}
-              onSelectRegion={setSelectedRegionKey}
+              onSelectRegion={handleSelectRegionOnBrMap}
               month={overview.month}
               topLeaderLabel={topLeaderLabel}
               territorialTotal={overview.influence_summary.territorial_influence}
               detailedStateCodes={detailedStateCodes}
             />
+          ) : overview.scope === "state" ? (
+            <section
+              aria-label={`Visão estadual de ${currentStateLabel ?? overview.state ?? "Estado"}`}
+              data-testid="dominio-state-view"
+              className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+                    VISÃO ESTADUAL · {overview.state ?? "UF"}
+                  </p>
+                  <h2 className="font-serif text-3xl text-[#F5F5F7]">
+                    {currentStateLabel ?? overview.state ?? "Estado"}
+                  </h2>
+                  <p className="text-xs text-[#8E8E93]">
+                    Selecione uma cidade abaixo para abrir o mapa ampliado de
+                    bairros e ruas.
+                  </p>
+                </div>
+
+                <div className="w-full sm:w-64">
+                  <CityCombobox
+                    ariaLabel={`Escolher cidade em ${currentStateLabel ?? overview.state ?? "UF"}`}
+                    placeholder={`Buscar cidade em ${overview.state ?? "UF"}...`}
+                    emptyOptionLabel="Voltar ao Brasil"
+                    value=""
+                    onChange={(val) => handleSelectCityValue(val)}
+                    options={citiesCatalog
+                      .filter((c) => !overview.state || c.state_code === overview.state)
+                      .map((c) => ({
+                        value: `${c.state_code}:${c.city_slug}`,
+                        label: c.city_name,
+                        badge: c.coverage === "svg_map" ? "SVG" : undefined,
+                        searchText: `${c.city_name} ${c.city_slug}`,
+                      }))}
+                  />
+                </div>
+              </div>
+
+              {overview.regions.length > 0 ? (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {overview.regions.slice(0, 24).map((cityReg) => {
+                    const hasActivity = cityReg.total_force > 0;
+                    const borderColor = cityReg.is_tied
+                      ? "rgba(163,163,163,0.45)"
+                      : cityReg.leader
+                        ? `${cityReg.leader.accent_color}55`
+                        : "rgba(255,255,255,0.08)";
+                    return (
+                      <li key={cityReg.region_key}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void loadDominioState({
+                              month: overview.month,
+                              scope: "city",
+                              state: overview.state,
+                              city: cityReg.region_key,
+                            })
+                          }
+                          style={{ borderColor }}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl border bg-[#09090B] px-4 py-3 text-left transition-colors hover:bg-[#141418] cursor-pointer"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <p className="truncate font-serif text-lg text-[#F5F5F7]">
+                              {cityReg.region_label}
+                            </p>
+                            {hasActivity ? (
+                              cityReg.is_tied ? (
+                                <p className="font-mono text-[11px] text-[#a3a3a3]">
+                                  Empate no 1.º · {cityReg.dominance_pct}%
+                                </p>
+                              ) : cityReg.leader ? (
+                                <p className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-2 rounded-full"
+                                    style={{
+                                      backgroundColor:
+                                        cityReg.leader.accent_color,
+                                    }}
+                                  />
+                                  <span
+                                    style={{
+                                      color: cityReg.leader.accent_color,
+                                    }}
+                                  >
+                                    {cityReg.leader.vulgo}
+                                  </span>
+                                  <span className="text-[#F5F5F7] tabular-nums">
+                                    · {cityReg.dominance_pct}%
+                                  </span>
+                                </p>
+                              ) : null
+                            ) : (
+                              <p className="font-mono text-[10px] text-[#8E8E93]">
+                                Abrir mapa ampliado →
+                              </p>
+                            )}
+                          </div>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-[#8E8E93]"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-xs text-[#8E8E93]">
+                  Nenhuma cidade com atividade registrada ainda neste estado.
+                </p>
+              )}
+            </section>
           ) : (
             <div className="space-y-4">
               {activeMunicipalSvg ? (
@@ -581,7 +1020,7 @@ export function DominioClient({
                       )}
                     >
                       <Hexagon className="size-3" aria-hidden="true" />
-                      <span>Mapa Urbano (Hexágonos)</span>
+                      <span>Bairros &amp; Ruas</span>
                     </button>
                     <button
                       type="button"
@@ -618,7 +1057,7 @@ export function DominioClient({
               ) : (
                 <DominioHexMap
                   cityName={
-                    currentCityEntry?.city_name ??
+                    currentCityLabel ??
                     overview.city ??
                     "Cidade"
                   }
@@ -628,7 +1067,11 @@ export function DominioClient({
                     resolveFallbackCityCenter(overview.state, overview.city)
                   }
                   hexCells={overview.hex_cells ?? []}
+                  neighborhoodZones={overview.neighborhood_zones ?? []}
                   month={overview.month}
+                  onReturnNational={() =>
+                    void loadDominioState({ month: overview.month, scope: "br" })
+                  }
                 />
               )}
 
@@ -977,31 +1420,76 @@ export function DominioClient({
           </details>
         </div>
 
-        {/* Ranking Mensal — Apenas Moral em Porcentagem (%) */}
+        {/* Ranking Mensal Sincronizado (NACIONAL | LOCAL) — Apenas Moral em Porcentagem (%) */}
         <div className="space-y-4">
           <aside
             aria-label="Classificação mensal do DOMÍNIO"
             data-testid="dominio-ranking-card"
             className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-4"
           >
-            <div className="space-y-1 border-b border-white/[0.08] pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="inline-flex items-center gap-2 font-serif text-2xl text-[#F5F5F7]">
-                  <Trophy className="size-4 text-[#D0BD65]" aria-hidden="true" />
-                  <span>Ranking · {seasonLabelShort}</span>
+            <div className="space-y-2.5 border-b border-white/[0.08] pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="inline-flex min-w-0 items-center gap-2 font-mono text-xs tracking-[0.12em] text-[#F5F5F7] uppercase">
+                  <Trophy
+                    className="size-4 shrink-0 text-[#D0BD65]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{rankingHeaderTitle}</span>
                 </h2>
-                <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
-                  {overview.scope === "br"
-                    ? "Nacional"
-                    : currentCityEntry?.city_name ?? overview.city}
+
+                <div
+                  role="tablist"
+                  aria-label="Escopo do Ranking"
+                  data-testid="dominio-ranking-toggle"
+                  className="inline-flex shrink-0 items-center border border-white/15 bg-[#09090B]"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={
+                      overview.scope === "br" || rankingScope === "national"
+                    }
+                    onClick={() => void handleToggleRankingScope("national")}
+                    className={cn(
+                      "px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer",
+                      overview.scope === "br" || rankingScope === "national"
+                        ? "bg-[#6FA3B8] font-medium text-[#0c0c0c]"
+                        : "text-[#8E8E93] hover:text-[#F5F5F7]"
+                    )}
+                  >
+                    NACIONAL
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    disabled={overview.scope === "br"}
+                    aria-selected={
+                      overview.scope !== "br" && rankingScope === "local"
+                    }
+                    onClick={() => void handleToggleRankingScope("local")}
+                    className={cn(
+                      "px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
+                      overview.scope !== "br" && rankingScope === "local"
+                        ? "bg-[#6FA3B8] font-medium text-[#0c0c0c]"
+                        : "text-[#8E8E93] hover:text-[#F5F5F7]"
+                    )}
+                  >
+                    LOCAL
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-[#8E8E93]">
+                  Moral em circulação (%)
+                </p>
+                <span className="font-mono text-[10px] text-[#8E8E93] uppercase">
+                  {seasonLabelShort}
                 </span>
               </div>
-              <p className="font-mono text-[11px] text-[#8E8E93]">
-                Moral em circulação (%)
-              </p>
             </div>
 
-            {overview.rankings.length === 0 ? (
+            {displayedRankings.length === 0 ? (
               <div className="space-y-4 py-2">
                 <p className="text-xs leading-relaxed text-[#8E8E93]">
                   Nenhuma marca registrada aqui ainda em {seasonLabelLong}.
@@ -1015,23 +1503,23 @@ export function DominioClient({
                   <ul className="space-y-1.5 text-xs leading-relaxed text-[#8E8E93]">
                     <li>
                       • Acessos via QR Code, obras ativas e interações somam
-                      Moral e iluminam zonas aproximadas (~750 m) com a cor do
-                      nome líder.
+                      Moral e iluminam bairros e zonas aproximadas (~750 m) com
+                      a cor do nome líder.
                     </li>
                     <li>
                       • Sua localização exata nunca é salva — apenas a região
                       aproximada (~750 m).
                     </li>
                     <li>
-                      • Use a busca de cidades no topo para abrir o mapa urbano
-                      de qualquer cidade.
+                      • Use os níveis Nacional, Estadual e Bairros &amp; Ruas
+                      para explorar qualquer cidade.
                     </li>
                   </ul>
                 </div>
               </div>
             ) : (
               <ol className="divide-y divide-white/[0.06]">
-                {overview.rankings.map((entry, idx) => (
+                {displayedRankings.map((entry, idx) => (
                   <li
                     key={entry.participant_id}
                     className="flex items-center justify-between gap-3 py-3"

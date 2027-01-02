@@ -45,6 +45,14 @@ export interface DominioMoralRegionRpcRow {
   readonly last_event_at: string;
 }
 
+export interface DominioCityNeighborhoodZoneRpcRow {
+  readonly neighborhood_id: string;
+  readonly neighborhood_name: string;
+  readonly center_lat: number;
+  readonly center_lng: number;
+  readonly geojson_text: string | null;
+}
+
 export interface DominioRepository {
   findArtworkPreviewByQrCode(qrCode: string): Promise<{
     artwork: PublicArtworkDTO;
@@ -68,16 +76,20 @@ export interface DominioRepository {
   listScansBySeasonMonth(month: string): Promise<QrScanRecord[]>;
   fetchDominioMoralRankingsRpc?(params: {
     month: string;
-    scope: "br" | "city";
+    scope: "br" | "state" | "city";
     state?: string | null;
     city?: string | null;
   }): Promise<DominioMoralRankingRpcRow[] | null>;
   fetchDominioMoralByRegionRpc?(params: {
     month: string;
-    scope: "br" | "city";
+    scope: "br" | "state" | "city";
     state?: string | null;
     city?: string | null;
   }): Promise<DominioMoralRegionRpcRow[] | null>;
+  fetchCityNeighborhoodZonesRpc?(
+    stateCode: string,
+    citySlug: string
+  ): Promise<DominioCityNeighborhoodZoneRpcRow[]>;
   listAllParticipantsPublic(): Promise<Participant[]>;
   listAllNeighborhoods(): Promise<Neighborhood[]>;
   listAllCityMaps(): Promise<CityMap[]>;

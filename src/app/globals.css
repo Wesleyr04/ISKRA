@@ -181,9 +181,35 @@
   background-color: #0b0b0b !important;
 }
 
-/* Filtro escuro aplicado APENAS na camada de tiles OSM, preservando as cores reais dos hexágonos */
+/* Filtro escuro aplicado APENAS na camada de tiles OSM, preservando as cores reais dos polígonos/hexágonos */
 .iskra-leaflet-map .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(95%);
+}
+
+.iskra-leaflet-map .leaflet-control-scale-line {
+  background-color: rgba(11, 11, 11, 0.84) !important;
+  border-color: rgba(244, 241, 234, 0.35) !important;
+  border-top: none !important;
+  color: #a3a3a3 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  padding: 1px 5px !important;
+}
+
+.iskra-leaflet-map .ruido-map-zone-tooltip {
+  background-color: rgba(11, 11, 11, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55) !important;
+  color: #f4f1ea !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 10px !important;
+  padding: 4px 8px !important;
+}
+
+.iskra-leaflet-map .ruido-map-zone-tooltip::before {
+  border-top-color: rgba(11, 11, 11, 0.92) !important;
 }
 
 .iskra-leaflet-map .leaflet-control-zoom {

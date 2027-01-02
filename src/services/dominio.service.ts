@@ -278,6 +278,7 @@ export class DominioService {
       dbCityCenter,
       rpcRankings,
       rpcRegions,
+      rpcNeighborhoodZones,
     ] = await Promise.all([
       this.deps.repository.listScansBySeasonMonth(month),
       this.deps.repository.listAllParticipantsPublic(),
@@ -311,6 +312,15 @@ export class DominioService {
             })
             .catch(() => null)
         : Promise.resolve(null),
+      shouldResolveCityCenter &&
+      this.deps.repository.fetchCityNeighborhoodZonesRpc
+        ? this.deps.repository
+            .fetchCityNeighborhoodZonesRpc(
+              parsed.data.state!,
+              parsed.data.city!
+            )
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const cityCenter = shouldResolveCityCenter
@@ -332,7 +342,7 @@ export class DominioService {
       source: this.deps.source,
     });
 
-    if (!rpcRankings && !rpcRegions) {
+    if (!rpcRankings && !rpcRegions && rpcNeighborhoodZones.length === 0) {
       return overview;
     }
 
@@ -436,10 +446,44 @@ export class DominioService {
       });
     }
 
+    const regionByKey = new Map(
+      mergedRegions.map((region) => [region.region_key, region])
+    );
+
+    const neighborhoodZones = rpcNeighborhoodZones.map((zone) => {
+      const summary = regionByKey.get(zone.neighborhood_id);
+      return {
+        neighborhood_id: zone.neighborhood_id,
+        neighborhood_name: zone.neighborhood_name,
+        center_lat: zone.center_lat,
+        center_lng: zone.center_lng,
+        geojson_text: zone.geojson_text,
+        total_force: summary?.total_force ?? 0,
+        dominance_pct: summary?.dominance_pct ?? 0,
+        is_tied: Boolean(summary?.is_tied),
+        leader: summary?.leader
+          ? {
+              vulgo: summary.leader.vulgo,
+              vulgo_slug: summary.leader.vulgo_slug,
+              accent_color: summary.leader.accent_color,
+              force: summary.leader.force,
+            }
+          : null,
+        participants: (summary?.participants ?? []).map((p) => ({
+          vulgo: p.vulgo,
+          vulgo_slug: p.vulgo_slug,
+          accent_color: p.accent_color,
+          force: p.force,
+          pct: p.pct,
+        })),
+      };
+    });
+
     return {
       ...overview,
       rankings: mergedRankings,
       regions: mergedRegions,
+      neighborhood_zones: neighborhoodZones,
     };
   }
 
@@ -494,7 +538,7 @@ export class DominioService {
  */
 export function buildEmptyPreviewDominioOverview(params: {
   month?: string;
-  scope?: "br" | "city";
+  scope?: "br" | "state" | "city";
   state?: string | null;
   city?: string | null;
 }): DominioOverviewResponse {

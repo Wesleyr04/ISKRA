@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { VulgoColorPicker } from "@/components/circulation/VulgoColorPicker";
 import { DominioClient } from "@/components/dominio/DominioClient";
 import { DominioMapSvg } from "@/components/dominio/DominioMapSvg";
@@ -377,4 +377,208 @@ describe("ISKRA — Cor do Vulgo e Preenchimento Territorial por Moral nos Mapas
     expect(sql).toContain("participants_accent_color_palette_chk");
     expect(sql).toContain("NOTIFY pgrst, 'reload schema'");
   });
+
+  it("4. Visão Ampliada do Mapa (/dominio): drill-down Nacional -> Estadual -> Bairros & Ruas, breadcrumb, controles, mini-mapa e Ranking sincronizado", async () => {
+    // Valida migration SQL 202701020004 (índice GIST + RPCs de recorte estadual/municipal + zonas PostGIS)
+    const drilldownSql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/202701020004_ruido_dominio_drilldown_postgis.sql"
+      ),
+      "utf8"
+    );
+    expect(drilldownSql).toContain("USING GIST (geom)");
+    expect(drilldownSql).toContain("get_dominio_city_neighborhood_zones");
+    expect(drilldownSql).toContain("np.scope_val = 'state'");
+    expect(drilldownSql).toContain("ST_AsGeoJSON");
+
+    const scans: QrScanRecord[] = [
+      {
+        ...makeScan({
+          id: "d1",
+          participant_id: "p-yura",
+          artwork_id: "a1",
+          state: "SP",
+          city: "ribeirao-preto",
+        }),
+        moral_weight: MORAL_WEIGHT_QR_ACCESS,
+      },
+      {
+        ...makeScan({
+          id: "d2",
+          participant_id: "p-dcontra",
+          artwork_id: "a2",
+          state: "RJ",
+          city: "rio-de-janeiro",
+        }),
+        moral_weight: MORAL_WEIGHT_QR_ACCESS,
+      },
+    ];
+
+    const brOverview = computeDominioOverview({
+      month: "2026-12",
+      scope: "br",
+      state: null,
+      city: null,
+      scans,
+      participants: PARTICIPANTS,
+      neighborhoods: SEED_NEIGHBORHOODS,
+      cityMaps: DEFAULT_CITY_MAPS,
+      source: "preview",
+    });
+
+    const spStateOverview = computeDominioOverview({
+      month: "2026-12",
+      scope: "state",
+      state: "SP",
+      city: null,
+      scans,
+      participants: PARTICIPANTS,
+      neighborhoods: SEED_NEIGHBORHOODS,
+      cityMaps: DEFAULT_CITY_MAPS,
+      source: "preview",
+    });
+
+    const rpCityOverview = {
+      ...computeDominioOverview({
+        month: "2026-12",
+        scope: "city",
+        state: "SP",
+        city: "ribeirao-preto",
+        scans,
+        participants: PARTICIPANTS,
+        neighborhoods: SEED_NEIGHBORHOODS,
+        cityMaps: DEFAULT_CITY_MAPS,
+        source: "preview",
+      }),
+      neighborhood_zones: [
+        {
+          neighborhood_id: "nb-centro-rp",
+          neighborhood_name: "Centro",
+          center_lat: -21.1775,
+          center_lng: -47.8103,
+          geojson_text: null,
+          total_force: 10,
+          dominance_pct: 100,
+          is_tied: false,
+          leader: {
+            vulgo: "Yura",
+            vulgo_slug: "yura",
+            accent_color: "#22c55e",
+            force: 10,
+          },
+          participants: [
+            {
+              vulgo: "Yura",
+              vulgo_slug: "yura",
+              accent_color: "#22c55e",
+              force: 10,
+              pct: 100,
+            },
+          ],
+        },
+      ],
+    };
+
+    const passportMock = {
+      month: "2026-12",
+      unlocked_state_codes: ["SP"],
+      unlocked_neighborhood_ids: [],
+      states_unlocked_count: 1,
+      total_states: 27 as const,
+      neighborhoods_unlocked_count: 0,
+      source: "preview" as const,
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/dominio/me")) {
+        return new Response(JSON.stringify(passportMock), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("scope=city")) {
+        return new Response(JSON.stringify(rpCityOverview), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("scope=state")) {
+        return new Response(JSON.stringify(spStateOverview), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify(brOverview), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const { container } = render(
+      <DominioClient
+        initialOverview={brOverview}
+        initialPassport={passportMock}
+        availableMonths={["2026-12"]}
+        neighborhoods={SEED_NEIGHBORHOODS}
+      />
+    );
+
+    const viewSelector = screen.getByTestId("dominio-view-selector");
+    expect(viewSelector).toHaveTextContent("NACIONAL");
+    expect(viewSelector).toHaveTextContent("ESTADUAL");
+    expect(viewSelector).toHaveTextContent("BAIRROS & RUAS");
+    expect(screen.getByTestId("dominio-breadcrumb")).toHaveTextContent("BRASIL");
+
+    // 1. Clique em SP (estado com Moral ativa) abre visão ESTADUAL
+    const spGroup = container.querySelector('path[data-region-id="SP"]')?.parentElement;
+    fireEvent.click(spGroup!);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dominio-state-view")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("dominio-breadcrumb")).toHaveTextContent(
+      /BRASIL.*SÃO PAULO/i
+    );
+    expect(screen.getByTestId("dominio-ranking-card")).toHaveTextContent(
+      "RANKING · SÃO PAULO / SP"
+    );
+
+    // 2. Clique em Ribeirão Preto abre visão BAIRROS & RUAS
+    fireEvent.click(screen.getByRole("button", { name: /Ribeirão Preto/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dominio-hex-map-section")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("dominio-breadcrumb")).toHaveTextContent(
+      /BRASIL.*SÃO PAULO.*RIBEIRÃO PRETO/i
+    );
+    expect(screen.getByTestId("dominio-map-controls")).toBeInTheDocument();
+    expect(screen.getByTestId("dominio-map-gps-button")).toBeInTheDocument();
+    expect(screen.getByTestId("dominio-brazil-minimap")).toBeInTheDocument();
+
+    // Ranking sincronizado em LOCAL: título atualizado + Moral em % sem força
+    const rankingCard = screen.getByTestId("dominio-ranking-card");
+    expect(rankingCard).toHaveTextContent("RANKING · RIBEIRÃO PRETO / SP");
+    expect(rankingCard).toHaveTextContent("Moral em circulação (%)");
+    expect(rankingCard).toHaveTextContent("100%");
+    expect(rankingCard).not.toHaveTextContent(/força/i);
+
+    // Alterna toggle do Ranking para NACIONAL e volta a mostrar ranking do Brasil (50% / 50%)
+    const rankingToggle = screen.getByTestId("dominio-ranking-toggle");
+    fireEvent.click(within(rankingToggle).getByRole("tab", { name: "NACIONAL" }));
+    expect(rankingCard).toHaveTextContent("RANKING · BRASIL");
+    expect(rankingCard).toHaveTextContent("50%");
+
+    // 3. Clique no mini-mapa do Brasil retorna para visão NACIONAL com 1 clique
+    fireEvent.click(screen.getByTestId("dominio-brazil-minimap"));
+    await waitFor(() => {
+      expect(screen.getByTestId("dominio-breadcrumb")).toHaveTextContent(/^BRASIL$/);
+    });
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

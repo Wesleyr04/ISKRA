@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Check,
   ExternalLink,
+  FolderInput,
   FolderOpen,
   FolderPlus,
   Pencil,
@@ -16,6 +17,11 @@ import {
 import type { AdminArtworkRow } from "@/domain/types/admin-v4";
 import type { AcervoItemDTO, AcervoPastaDTO } from "@/domain/types/acervo";
 import { isSafeHttpsUrl } from "@/domain/schemas/acervo.schema";
+import {
+  buildAcervoPastasTree,
+  formatAcervoPastaPath,
+  wouldCreateAcervoPastaCycle,
+} from "@/lib/acervo/pastas-tree";
 
 export interface AdminAcervoTabProps {
   readonly artworks: readonly AdminArtworkRow[];
@@ -30,13 +36,16 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
     text: string;
   } | null>(null);
 
-  // Estado do Gerenciador de Pastas
+  // Estado do Gerenciador de Pastas (com suporte a subpastas e movimentação)
   const [newPastaNome, setNewPastaNome] = React.useState("");
+  const [newPastaParentId, setNewPastaParentId] = React.useState("");
   const [creatingPasta, setCreatingPasta] = React.useState(false);
   const [editingPastaId, setEditingPastaId] = React.useState<string | null>(
     null
   );
   const [editingPastaNome, setEditingPastaNome] = React.useState("");
+  const [movingPastaId, setMovingPastaId] = React.useState<string | null>(null);
+  const [movingTargetParentId, setMovingTargetParentId] = React.useState("");
   const [savingPastaId, setSavingPastaId] = React.useState<string | null>(null);
   const [deletingPastaId, setDeletingPastaId] = React.useState<string | null>(
     null
@@ -70,6 +79,11 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
     }
     return map;
   }, [pastas]);
+
+  const pastasTree = React.useMemo(
+    () => buildAcervoPastasTree(pastas),
+    [pastas]
+  );
 
   const itemCountByPastaId = React.useMemo(() => {
     const counts = new Map<string, number>();
@@ -171,10 +185,15 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
 
     setCreatingPasta(true);
     try {
+      const parentIdPayload = newPastaParentId.trim() || null;
       const res = await fetch("/api/acervo/pastas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: trimmed, ordem: pastas.length }),
+        body: JSON.stringify({
+          nome: trimmed,
+          parent_id: parentIdPayload,
+          ordem: pastas.length,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -188,10 +207,13 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
       const nextPastas = [...pastas, data.pasta];
       setPastas(nextPastas);
       setNewPastaNome("");
+      setNewPastaParentId("");
       setPastaId((curr) => curr || data.pasta!.id);
+      const createdPath =
+        formatAcervoPastaPath(data.pasta.id, nextPastas) ?? data.pasta.nome;
       setFeedback({
         type: "ok",
-        text: `Pasta "${data.pasta.nome}" criada no Acervo.`,
+        text: `Pasta "${createdPath}" criada no Acervo.`,
       });
     } catch (err) {
       setFeedback({
@@ -200,6 +222,59 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
       });
     } finally {
       setCreatingPasta(false);
+    }
+  };
+
+  const handleMovePasta = async (pasta: AcervoPastaDTO) => {
+    if (savingPastaId) return;
+    const nextParentId = movingTargetParentId.trim() || null;
+
+    if (wouldCreateAcervoPastaCycle(pasta.id, nextParentId, pastas)) {
+      setFeedback({
+        type: "error",
+        text: "Não é possível mover uma pasta para dentro de si mesma ou de uma subpasta sua.",
+      });
+      return;
+    }
+
+    setSavingPastaId(pasta.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/acervo/pastas/${encodeURIComponent(pasta.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parent_id: nextParentId }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        pasta?: AcervoPastaDTO;
+        message?: string;
+      };
+      if (!res.ok || !data.ok || !data.pasta) {
+        throw new Error(data.message ?? "Não foi possível mover a pasta.");
+      }
+
+      const updated = data.pasta;
+      const nextPastas = pastas.map((p) => (p.id === updated.id ? updated : p));
+      setPastas(nextPastas);
+      setMovingPastaId(null);
+      setMovingTargetParentId("");
+      const updatedPath =
+        formatAcervoPastaPath(updated.id, nextPastas) ?? updated.nome;
+      setFeedback({
+        type: "ok",
+        text: `Pasta movida para "${updatedPath}".`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao mover pasta.",
+      });
+    } finally {
+      setSavingPastaId(null);
     }
   };
 
@@ -281,7 +356,11 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
         throw new Error(data.message ?? "Não foi possível excluir a pasta.");
       }
 
-      const nextPastas = pastas.filter((p) => p.id !== pasta.id);
+      const nextPastas = pastas
+        .filter((p) => p.id !== pasta.id)
+        .map((p) =>
+          p.parent_id === pasta.id ? { ...p, parent_id: null } : p
+        );
       setPastas(nextPastas);
       setItems((prev) =>
         prev.map((item) =>
@@ -294,6 +373,10 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
       if (editingPastaId === pasta.id) {
         setEditingPastaId(null);
         setEditingPastaNome("");
+      }
+      if (movingPastaId === pasta.id) {
+        setMovingPastaId(null);
+        setMovingTargetParentId("");
       }
       setFeedback({
         type: "ok",
@@ -506,10 +589,24 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
             maxLength={60}
             value={newPastaNome}
             onChange={(e) => setNewPastaNome(e.target.value)}
-            placeholder="Nome da pasta (ex.: Zines, Áudios, Referências...)"
+            placeholder="Nome da pasta (ex.: Livros, Romance, Zines...)"
             aria-label="Nome da nova pasta"
             className="flex-1 rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
           />
+          <select
+            value={newPastaParentId}
+            onChange={(e) => setNewPastaParentId(e.target.value)}
+            aria-label="Pasta pai"
+            data-testid="admin-acervo-parent-select"
+            className="rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] focus:border-white focus:outline-none sm:w-56"
+          >
+            <option value="">Raiz (nenhuma)</option>
+            {pastasTree.map((node) => (
+              <option key={node.pasta.id} value={node.pasta.id}>
+                {node.fullPath}
+              </option>
+            ))}
+          </select>
           <button
             type="submit"
             disabled={creatingPasta}
@@ -520,20 +617,32 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
           </button>
         </form>
 
-        {pastas.length === 0 ? (
+        {pastasTree.length === 0 ? (
           <p className="text-xs text-[#8E8E93]">
             Nenhuma pasta criada ainda. Crie sua primeira pasta acima para
             organizar o Acervo.
           </p>
         ) : (
           <ul className="divide-y divide-white/[0.06] rounded-lg border border-white/[0.08] bg-[#09090B]">
-            {pastas.map((pasta) => {
+            {pastasTree.map((node) => {
+              const { pasta, depth, fullPath } = node;
               const count = itemCountByPastaId.get(pasta.id) ?? 0;
               const isEditing = editingPastaId === pasta.id;
+              const isMoving = movingPastaId === pasta.id;
+              const validMoveTargets = pastasTree.filter(
+                (candidate) =>
+                  !wouldCreateAcervoPastaCycle(
+                    pasta.id,
+                    candidate.pasta.id,
+                    pastas
+                  )
+              );
+
               return (
                 <li
                   key={pasta.id}
                   data-testid={`admin-acervo-pasta-row-${pasta.id}`}
+                  data-depth={depth}
                   className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                 >
                   {isEditing ? (
@@ -567,21 +676,89 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
                         <span>Cancelar</span>
                       </button>
                     </div>
+                  ) : isMoving ? (
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] text-[#94C5D8]">
+                        Mover “{pasta.nome}” para:
+                      </span>
+                      <select
+                        value={movingTargetParentId}
+                        onChange={(e) =>
+                          setMovingTargetParentId(e.target.value)
+                        }
+                        aria-label={`Destino para mover ${pasta.nome}`}
+                        className="min-w-[180px] flex-1 rounded-md border border-white/25 bg-[#111113] px-2.5 py-1.5 text-xs text-[#F5F5F7] focus:border-white focus:outline-none"
+                      >
+                        <option value="">Raiz (nenhuma)</option>
+                        {validMoveTargets.map((target) => (
+                          <option key={target.pasta.id} value={target.pasta.id}>
+                            {target.fullPath}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={savingPastaId === pasta.id}
+                        onClick={() => void handleMovePasta(pasta)}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#6FA3B8] px-2.5 py-1.5 font-mono text-[10px] font-medium text-[#0c0c0c] uppercase hover:bg-[#94C5D8] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Check className="size-3" aria-hidden="true" />
+                        <span>Salvar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMovingPastaId(null);
+                          setMovingTargetParentId("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 font-mono text-[10px] text-[#8E8E93] uppercase hover:text-[#F5F5F7] cursor-pointer"
+                      >
+                        <X className="size-3" aria-hidden="true" />
+                        <span>Cancelar</span>
+                      </button>
+                    </div>
                   ) : (
                     <>
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="truncate text-xs font-medium text-[#F5F5F7]">
+                      <div
+                        className="flex min-w-0 items-center gap-2"
+                        style={{ paddingLeft: `${depth * 18}px` }}
+                      >
+                        {depth > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 font-mono text-xs text-[#6FA3B8]/80"
+                          >
+                            ↳
+                          </span>
+                        ) : null}
+                        <span
+                          title={fullPath}
+                          className="truncate text-xs font-medium text-[#F5F5F7]"
+                        >
                           {pasta.nome}
                         </span>
-                        <span className="font-mono text-[10px] text-[#8E8E93] tabular-nums">
+                        <span className="shrink-0 font-mono text-[10px] text-[#8E8E93] tabular-nums">
                           {count} {count === 1 ? "item" : "itens"}
                         </span>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
+                            setEditingPastaId(null);
+                            setMovingPastaId(pasta.id);
+                            setMovingTargetParentId(pasta.parent_id ?? "");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#111113] px-2.5 py-1 font-mono text-[10px] text-[#94C5D8] uppercase hover:border-[#6FA3B8]/60 cursor-pointer"
+                        >
+                          <FolderInput className="size-3" aria-hidden="true" />
+                          <span>Mover</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMovingPastaId(null);
                             setEditingPastaId(pasta.id);
                             setEditingPastaNome(pasta.nome);
                           }}
@@ -658,12 +835,12 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
               onChange={(e) => setPastaId(e.target.value)}
               className="w-full rounded-lg border border-white/15 bg-[#09090B] px-3 py-2 text-xs text-[#F5F5F7] focus:border-white focus:outline-none disabled:opacity-50"
             >
-              {pastas.length === 0 ? (
+              {pastasTree.length === 0 ? (
                 <option value="">Crie uma pasta acima</option>
               ) : (
-                pastas.map((pasta) => (
-                  <option key={pasta.id} value={pasta.id}>
-                    {pasta.nome}
+                pastasTree.map((node) => (
+                  <option key={node.pasta.id} value={node.pasta.id}>
+                    {node.fullPath}
                   </option>
                 ))
               )}
@@ -786,6 +963,7 @@ export function AdminAcervoTab({ artworks }: AdminAcervoTabProps) {
               ? artworksById.get(item.obra_id)
               : null;
             const pastaNome =
+              formatAcervoPastaPath(item.pasta_id, pastas) ??
               item.pasta_nome ??
               (item.pasta_id ? pastasById.get(item.pasta_id)?.nome ?? null : null);
             const meta = [item.formato, item.tamanho]

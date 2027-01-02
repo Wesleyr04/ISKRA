@@ -13,6 +13,7 @@ import {
   updateAcervoItemSchema,
   updateAcervoPastaSchema,
 } from "@/domain/schemas/acervo.schema";
+import { wouldCreateAcervoPastaCycle } from "@/lib/acervo/pastas-tree";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const UUID_REGEX =
@@ -48,10 +49,16 @@ function isMissingSchemaError(
 }
 
 function mapPastaRow(row: Record<string, unknown>): AcervoPastaDTO {
+  const rawParentId =
+    typeof row.parent_id === "string" && UUID_REGEX.test(row.parent_id.trim())
+      ? row.parent_id.trim()
+      : null;
+
   return {
     id: String(row.id ?? ""),
     nome: String(row.nome ?? "").trim(),
     slug: String(row.slug ?? "").trim(),
+    parent_id: rawParentId,
     ordem:
       typeof row.ordem === "number" && Number.isFinite(row.ordem)
         ? Math.round(row.ordem)
@@ -134,11 +141,27 @@ export async function listAcervoPastas(): Promise<{
     return { pastas: [], source: "empty" };
   }
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from("acervo_pastas")
-    .select("id, nome, slug, ordem, created_at")
+    .select("id, nome, slug, parent_id, ordem, created_at")
     .order("ordem", { ascending: true })
     .order("created_at", { ascending: true });
+
+  // Compatibilidade caso a migration 202701020005 (parent_id) ainda não tenha sido aplicada
+  if (
+    error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /parent_id/i.test(error.message ?? ""))
+  ) {
+    const fallback = await client
+      .from("acervo_pastas")
+      .select("id, nome, slug, ordem, created_at")
+      .order("ordem", { ascending: true })
+      .order("created_at", { ascending: true });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error) {
     if (!isMissingSchemaError(error)) {
@@ -194,20 +217,81 @@ export async function createAcervoPasta(params: {
 
   const nome = parsed.data.nome;
   const slug = slugifyAcervoPastaNome(nome);
+  const parentId = parsed.data.parent_id ?? null;
   const ordem = parsed.data.ordem ?? 0;
 
-  const { data, error } = await client
+  if (parentId) {
+    const { data: parentRow, error: parentErr } = await client
+      .from("acervo_pastas")
+      .select("id")
+      .eq("id", parentId)
+      .maybeSingle();
+
+    if (parentErr) {
+      if (isMissingSchemaError(parentErr)) {
+        throw new AcervoServiceError(
+          "ACERVO_SCHEMA_PENDING",
+          "Execute a migration 202701020005_ruido_acervo_subpastas.sql no Supabase antes de criar subpastas.",
+          503
+        );
+      }
+      throw new AcervoServiceError(
+        "ACERVO_PASTA_PARENT_LOOKUP_FAILED",
+        "Não foi possível validar a pasta pai selecionada.",
+        500
+      );
+    }
+    if (!parentRow) {
+      throw new AcervoServiceError(
+        "INVALID_PARENT_PASTA",
+        "A pasta pai selecionada não existe mais.",
+        400
+      );
+    }
+  }
+
+  let { data, error } = await client
     .from("acervo_pastas")
-    .insert({ nome, slug, ordem })
-    .select("id, nome, slug, ordem, created_at")
+    .insert({ nome, slug, parent_id: parentId, ordem })
+    .select("id, nome, slug, parent_id, ordem, created_at")
     .single();
+
+  // Fallback seguro apenas quando parent_id é null e a coluna ainda não existe no remoto
+  if (
+    error &&
+    parentId === null &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /parent_id/i.test(error.message ?? ""))
+  ) {
+    const fallback = await client
+      .from("acervo_pastas")
+      .insert({ nome, slug, ordem })
+      .select("id, nome, slug, ordem, created_at")
+      .single();
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error || !data) {
     if (error?.code === "23505") {
       throw new AcervoServiceError(
         "DUPLICATE_PASTA",
-        "Já existe uma pasta com este nome no Acervo.",
+        "Já existe uma pasta com este nome neste nível do Acervo.",
         409
+      );
+    }
+    if (
+      parentId !== null &&
+      error &&
+      (error.code === "42703" ||
+        error.code === "PGRST204" ||
+        /parent_id/i.test(error.message ?? ""))
+    ) {
+      throw new AcervoServiceError(
+        "ACERVO_SUBPASTAS_SCHEMA_PENDING",
+        "Execute a migration 202701020005_ruido_acervo_subpastas.sql no Supabase para habilitar subpastas.",
+        503
       );
     }
     if (isMissingSchemaError(error)) {
@@ -288,20 +372,88 @@ export async function updateAcervoPasta(params: {
   if (parsed.data.ordem !== undefined) {
     patch.ordem = parsed.data.ordem;
   }
+  if (parsed.data.parent_id !== undefined) {
+    const nextParentId = parsed.data.parent_id;
+    if (nextParentId === id) {
+      throw new AcervoServiceError(
+        "PASTA_CYCLE_FORBIDDEN",
+        "Uma pasta não pode ser movida para dentro de si mesma.",
+        400
+      );
+    }
 
-  const { data, error } = await client
+    const { pastas: allPastas } = await listAcervoPastas();
+    if (
+      nextParentId !== null &&
+      !allPastas.some((p) => p.id === nextParentId)
+    ) {
+      throw new AcervoServiceError(
+        "INVALID_PARENT_PASTA",
+        "A pasta de destino selecionada não existe mais.",
+        400
+      );
+    }
+
+    if (wouldCreateAcervoPastaCycle(id, nextParentId, allPastas)) {
+      throw new AcervoServiceError(
+        "PASTA_CYCLE_FORBIDDEN",
+        "Não é possível mover uma pasta para dentro de uma subpasta dela mesma.",
+        400
+      );
+    }
+
+    patch.parent_id = nextParentId;
+  }
+
+  let { data, error } = await client
     .from("acervo_pastas")
     .update(patch)
     .eq("id", id)
-    .select("id, nome, slug, ordem, created_at")
+    .select("id, nome, slug, parent_id, ordem, created_at")
     .maybeSingle();
+
+  if (
+    error &&
+    parsed.data.parent_id === undefined &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /parent_id/i.test(error.message ?? ""))
+  ) {
+    const fallback = await client
+      .from("acervo_pastas")
+      .update(patch)
+      .eq("id", id)
+      .select("id, nome, slug, ordem, created_at")
+      .maybeSingle();
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error) {
     if (error.code === "23505") {
       throw new AcervoServiceError(
         "DUPLICATE_PASTA",
-        "Já existe outra pasta com este nome no Acervo.",
+        "Já existe outra pasta com este nome neste nível do Acervo.",
         409
+      );
+    }
+    if (/PASTA_CYCLE_FORBIDDEN/i.test(error.message ?? "")) {
+      throw new AcervoServiceError(
+        "PASTA_CYCLE_FORBIDDEN",
+        "Não é possível mover uma pasta para dentro de si mesma ou de uma subpasta sua.",
+        400
+      );
+    }
+    if (
+      parsed.data.parent_id !== undefined &&
+      (error.code === "42703" ||
+        error.code === "PGRST204" ||
+        /parent_id/i.test(error.message ?? ""))
+    ) {
+      throw new AcervoServiceError(
+        "ACERVO_SUBPASTAS_SCHEMA_PENDING",
+        "Execute a migration 202701020005_ruido_acervo_subpastas.sql no Supabase para mover pastas.",
+        503
       );
     }
     if (isMissingSchemaError(error)) {
@@ -313,7 +465,7 @@ export async function updateAcervoPasta(params: {
     }
     throw new AcervoServiceError(
       "ACERVO_PASTA_UPDATE_FAILED",
-      "Não foi possível renomear a pasta agora.",
+      "Não foi possível atualizar a pasta agora.",
       500
     );
   }

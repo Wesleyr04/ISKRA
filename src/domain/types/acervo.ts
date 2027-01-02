@@ -2,6 +2,7 @@ export interface AcervoPastaDTO {
   readonly id: string;
   readonly nome: string;
   readonly slug: string;
+  readonly parent_id: string | null;
   readonly ordem: number;
   readonly created_at: string;
 }

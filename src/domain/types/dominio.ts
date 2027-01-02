@@ -149,9 +149,33 @@ export interface DominioHexCellSummary {
   }[];
 }
 
+export interface DominioNeighborhoodZone {
+  readonly neighborhood_id: string;
+  readonly neighborhood_name: string;
+  readonly center_lat: number;
+  readonly center_lng: number;
+  readonly geojson_text: string | null;
+  readonly total_force: number;
+  readonly dominance_pct: number;
+  readonly is_tied: boolean;
+  readonly leader: {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+    readonly force: number;
+  } | null;
+  readonly participants: readonly {
+    readonly vulgo: string;
+    readonly vulgo_slug: string;
+    readonly accent_color: string;
+    readonly force: number;
+    readonly pct: number;
+  }[];
+}
+
 export interface DominioOverviewResponse {
   readonly month: string;
-  readonly scope: "br" | "city";
+  readonly scope: "br" | "state" | "city";
   readonly state: string | null;
   readonly city: string | null;
   /** Centróide público da cidade selecionada (jamais coordenadas de usuários). */
@@ -164,6 +188,8 @@ export interface DominioOverviewResponse {
   readonly regions: readonly DominioRegionSummary[];
   /** Dados exclusivamente agregados por célula hexagonal (~750m) sem timestamps individuais. */
   readonly hex_cells?: readonly DominioHexCellSummary[];
+  /** Zonas de bairros agrupadas via PostGIS para o mapa ampliado (`BAIRROS & RUAS`). */
+  readonly neighborhood_zones?: readonly DominioNeighborhoodZone[];
   readonly influence_summary: DominioInfluenceSummary;
   readonly expansion_summary: DominioExpansionSummary;
   readonly source: "supabase" | "preview";

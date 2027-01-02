@@ -157,7 +157,7 @@ export function formatCityDisplayNameFromSlug(citySlug: string): string {
 
 export function computeDominioOverview(params: {
   month: string;
-  scope: "br" | "city";
+  scope: "br" | "state" | "city";
   state?: string | null;
   city?: string | null;
   cityCenter?: { lat: number; lng: number } | null;
@@ -238,7 +238,7 @@ export function computeDominioOverview(params: {
   // Filtra eventos territoriais para o escopo selecionado (DOMÍNIO usa SOMENTE counted_for_dominio)
   const scopedDominioScans = monthValidScans.filter((s) => {
     if (!s.counted_for_dominio || s.location_scope === "general") return false;
-    if (scope === "br") {
+    if (scope === "br" || scope === "state") {
       if (targetState && s.detected_state_code !== targetState) return false;
       return Boolean(s.detected_state_code);
     }
@@ -270,6 +270,8 @@ export function computeDominioOverview(params: {
     }
     if (scope === "br" && s.detected_state_code) {
       acc.territories.add(s.detected_state_code);
+    } else if (scope === "state" && s.detected_city_slug) {
+      acc.territories.add(s.detected_city_slug);
     } else if (scope === "city" && s.detected_neighborhood_id) {
       acc.territories.add(s.detected_neighborhood_id);
     }
@@ -300,7 +302,7 @@ export function computeDominioOverview(params: {
     })
     .sort(compareRankingEntries);
 
-  // Construção das regiões (27 UFs no escopo `br` ou bairros da cidade no escopo `city`)
+  // Construção das regiões (27 UFs em `br`, cidades da UF em `state` ou bairros da cidade em `city`)
   const regions: DominioRegionSummary[] = [];
 
   if (scope === "br") {
@@ -318,6 +320,67 @@ export function computeDominioOverview(params: {
         })
       );
     }
+  } else if (scope === "state") {
+    const stateCityNames = new Map<string, string>();
+    for (const nb of neighborhoods) {
+      if (!targetState || nb.state_code === targetState) {
+        if (!stateCityNames.has(nb.city_slug)) {
+          stateCityNames.set(nb.city_slug, nb.city_name);
+        }
+      }
+    }
+    for (const cm of cityMaps) {
+      if (cm.map_active && (!targetState || cm.state_code === targetState)) {
+        stateCityNames.set(cm.city_slug, cm.city_name);
+      }
+    }
+    for (const b of cityBoundaries) {
+      if (!targetState || b.state_code === targetState) {
+        if (!stateCityNames.has(b.city_slug)) {
+          stateCityNames.set(
+            b.city_slug,
+            formatCityDisplayNameFromSlug(b.city_slug)
+          );
+        }
+      }
+    }
+    for (const refCity of BRAZIL_REFERENCE_CITIES) {
+      if (!targetState || refCity.state_code === targetState) {
+        if (!stateCityNames.has(refCity.city_slug)) {
+          stateCityNames.set(refCity.city_slug, refCity.city_name);
+        }
+      }
+    }
+    for (const s of scopedDominioScans) {
+      if (s.detected_city_slug && !stateCityNames.has(s.detected_city_slug)) {
+        stateCityNames.set(
+          s.detected_city_slug,
+          formatCityDisplayNameFromSlug(s.detected_city_slug)
+        );
+      }
+    }
+
+    for (const [citySlug, cityLabel] of stateCityNames.entries()) {
+      const cityScans = scopedDominioScans.filter(
+        (s) => s.detected_city_slug === citySlug
+      );
+      regions.push(
+        buildRegionSummary({
+          regionKey: citySlug,
+          regionLabel: cityLabel,
+          svgRegionId: null,
+          regionScans: cityScans,
+          participantMap,
+        })
+      );
+    }
+
+    regions.sort((a, b) => {
+      if (b.total_force !== a.total_force) {
+        return b.total_force - a.total_force;
+      }
+      return a.region_label.localeCompare(b.region_label, "pt-BR");
+    });
   } else {
     const cityNeighborhoods = neighborhoods.filter(
       (n) =>

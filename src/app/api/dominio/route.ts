@@ -8,19 +8,31 @@ import {
 export async function GET(request: Request) {
   await connection();
   const { searchParams } = new URL(request.url);
+  const rawScope = searchParams.get("scope") || undefined;
+  const rawState =
+    searchParams.get("state") || searchParams.get("uf") || undefined;
+  const rawCity =
+    searchParams.get("city") || searchParams.get("cidade") || undefined;
+
   const query = {
     month: searchParams.get("month") || undefined,
-    scope: searchParams.get("scope") || undefined,
-    state: searchParams.get("state") || undefined,
-    city: searchParams.get("city") || undefined,
+    scope: rawScope,
+    state: rawState,
+    city: rawCity,
   };
 
   try {
     const service = createProductionDominioService();
     if (!service) {
+      const previewScope =
+        query.scope === "city"
+          ? "city"
+          : query.scope === "state"
+            ? "state"
+            : "br";
       const preview = buildEmptyPreviewDominioOverview({
         month: query.month,
-        scope: query.scope === "city" ? "city" : "br",
+        scope: previewScope,
         state: query.state ?? null,
         city: query.city ?? null,
       });

@@ -38,7 +38,7 @@ export const qrInteractionRequestSchema = z.discriminatedUnion("mode", [
 
 export const dominioQuerySchema = z.object({
   month: seasonMonthSchema.optional(),
-  scope: z.enum(["br", "city"]).default("br"),
+  scope: z.enum(["br", "state", "city"]).default("br"),
   state: z
     .string()
     .trim()
@@ -48,6 +48,7 @@ export const dominioQuerySchema = z.object({
   city: z
     .string()
     .trim()
+    .toLowerCase()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .optional(),
 });

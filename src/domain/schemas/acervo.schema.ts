@@ -46,6 +46,17 @@ const optionalTrimmedString = (maxLen: number, label: string) =>
       message: `${label} deve ter no máximo ${maxLen} caracteres.`,
     });
 
+const optionalParentIdSchema = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((value) => {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .refine((value) => value === null || UUID_REGEX.test(value), {
+    message: "Pasta pai inválida.",
+  });
+
 export const createAcervoPastaSchema = z.object({
   nome: z
     .string()
@@ -55,6 +66,7 @@ export const createAcervoPastaSchema = z.object({
     .refine((val) => slugifyAcervoPastaNome(val).length > 0, {
       message: "O nome da pasta deve conter ao menos uma letra ou número.",
     }),
+  parent_id: optionalParentIdSchema.optional().default(null),
   ordem: z.coerce.number().int().min(0).max(9999).optional().default(0),
 });
 
@@ -69,11 +81,28 @@ export const updateAcervoPastaSchema = z
         message: "O nome da pasta deve conter ao menos uma letra ou número.",
       })
       .optional(),
+    parent_id: z
+      .union([z.string(), z.null()])
+      .transform((value) => {
+        if (typeof value !== "string") return null;
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      })
+      .refine((value) => value === null || UUID_REGEX.test(value), {
+        message: "Pasta pai inválida.",
+      })
+      .optional(),
     ordem: z.coerce.number().int().min(0).max(9999).optional(),
   })
-  .refine((data) => data.nome !== undefined || data.ordem !== undefined, {
-    message: "Informe o novo nome ou a nova ordem da pasta.",
-  });
+  .refine(
+    (data) =>
+      data.nome !== undefined ||
+      data.parent_id !== undefined ||
+      data.ordem !== undefined,
+    {
+      message: "Informe o novo nome, a pasta pai ou a nova ordem da pasta.",
+    }
+  );
 
 export const createAcervoItemSchema = z.object({
   titulo: z

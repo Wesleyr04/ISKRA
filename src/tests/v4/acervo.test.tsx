@@ -11,7 +11,13 @@ import {
   createAcervoPastaSchema,
   isSafeHttpsUrl,
   slugifyAcervoPastaNome,
+  updateAcervoPastaSchema,
 } from "@/domain/schemas/acervo.schema";
+import {
+  buildAcervoPastasTree,
+  formatAcervoPastaPath,
+  wouldCreateAcervoPastaCycle,
+} from "@/lib/acervo/pastas-tree";
 import type { AcervoItemDTO, AcervoPastaDTO } from "@/domain/types/acervo";
 import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
 import * as authServiceModule from "@/services/auth.service";
@@ -21,6 +27,7 @@ const PASTA_A: AcervoPastaDTO = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   nome: "Fitas & Ruídos",
   slug: "fitas-ruidos",
+  parent_id: null,
   ordem: 0,
   created_at: "2027-01-01T10:00:00.000Z",
 };
@@ -29,6 +36,7 @@ const PASTA_B: AcervoPastaDTO = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   nome: "Publicações de Rua",
   slug: "publicacoes-de-rua",
+  parent_id: null,
   ordem: 1,
   created_at: "2027-01-01T10:05:00.000Z",
 };
@@ -37,6 +45,7 @@ const PASTA_VAZIA: AcervoPastaDTO = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   nome: "Estudos Gráficos",
   slug: "estudos-graficos",
+  parent_id: null,
   ordem: 2,
   created_at: "2027-01-01T10:10:00.000Z",
 };
@@ -430,5 +439,193 @@ describe("RUÍDO — Acervo com Pastas Dinâmicas (Migration, RLS, CRUD Admin e 
       screen.getByTestId(`admin-acervo-row-${createdItem.id}`)
     ).toHaveTextContent("Sem pasta");
     expect(fetchSpy).toHaveBeenCalledTimes(5);
+  });
+
+  it("7. Subpastas no Acervo: migration SQL anti-ciclo, árvore no admin (criar subpasta + mover), caminho completo e breadcrumb em /acervo", async () => {
+    const sql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/202701020005_ruido_acervo_subpastas.sql"
+      ),
+      "utf8"
+    );
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS parent_id UUID NULL");
+    expect(sql).toContain(
+      "COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid)"
+    );
+    expect(sql).toContain("lower(trim(nome))");
+    expect(sql).toContain("prevent_acervo_pastas_cycle");
+    expect(sql).toContain("PASTA_CYCLE_FORBIDDEN");
+
+    const pastaLivros: AcervoPastaDTO = {
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      nome: "Livros",
+      slug: "livros",
+      parent_id: null,
+      ordem: 0,
+      created_at: "2027-01-02T10:00:00.000Z",
+    };
+    const pastaRomance: AcervoPastaDTO = {
+      id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      nome: "Romance",
+      slug: "romance",
+      parent_id: pastaLivros.id,
+      ordem: 1,
+      created_at: "2027-01-02T10:05:00.000Z",
+    };
+    const pastaClassicos: AcervoPastaDTO = {
+      id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      nome: "Clássicos",
+      slug: "classicos",
+      parent_id: pastaRomance.id,
+      ordem: 2,
+      created_at: "2027-01-02T10:10:00.000Z",
+    };
+
+    const allPastas = [pastaLivros, pastaRomance, pastaClassicos];
+    expect(formatAcervoPastaPath(pastaRomance.id, allPastas)).toBe(
+      "Livros / Romance"
+    );
+    expect(formatAcervoPastaPath(pastaClassicos.id, allPastas)).toBe(
+      "Livros / Romance / Clássicos"
+    );
+    expect(
+      wouldCreateAcervoPastaCycle(pastaLivros.id, pastaLivros.id, allPastas)
+    ).toBe(true);
+    expect(
+      wouldCreateAcervoPastaCycle(pastaLivros.id, pastaClassicos.id, allPastas)
+    ).toBe(true);
+    expect(
+      wouldCreateAcervoPastaCycle(pastaClassicos.id, pastaLivros.id, allPastas)
+    ).toBe(false);
+    expect(
+      updateAcervoPastaSchema.safeParse({ parent_id: null }).success
+    ).toBe(true);
+    expect(buildAcervoPastasTree(allPastas).map((n) => n.depth)).toEqual([
+      0, 1, 2,
+    ]);
+
+    // 7a. Página pública /acervo: raiz + pílulas secundárias de subpasta + breadcrumb clicável
+    const itemRomance: AcervoItemDTO = {
+      id: "33333333-3333-4333-8333-333333333333",
+      titulo: "Dom Casmurro (Edição Livre)",
+      pasta_id: pastaRomance.id,
+      pasta_nome: pastaRomance.nome,
+      pasta_slug: pastaRomance.slug,
+      descricao_curta: "Texto integral revisado.",
+      formato: "PDF",
+      tamanho: "4 MB",
+      drive_url: "https://drive.google.com/file/d/dom-casmurro/view",
+      obra_id: null,
+      created_at: "2027-01-02T11:00:00.000Z",
+    };
+
+    const { unmount } = render(
+      <AcervoClient
+        initialItems={[itemRomance]}
+        initialPastas={[pastaLivros, pastaRomance]}
+      />
+    );
+
+    const rootFilter = screen.getByTestId("acervo-pastas-filter");
+    expect(rootFilter).toHaveTextContent("Todos");
+    expect(rootFilter).toHaveTextContent("Livros");
+    // Subpasta não polui a barra de raiz
+    expect(rootFilter).not.toHaveTextContent("Romance");
+
+    // Clica em Livros -> exibe breadcrumb e pílula secundária de Romance
+    fireEvent.click(screen.getByRole("tab", { name: "Livros" }));
+    expect(screen.getByTestId("acervo-breadcrumb")).toHaveTextContent(
+      /Acervo.*Livros/
+    );
+    const subFilter = screen.getByTestId("acervo-subpastas-filter");
+    expect(subFilter).toHaveTextContent("Romance");
+    expect(screen.getByText("Dom Casmurro (Edição Livre)")).toBeInTheDocument();
+
+    // Clica na subpasta Romance -> breadcrumb atualiza para Acervo / Livros / Romance
+    fireEvent.click(screen.getByRole("tab", { name: /Romance/i }));
+    expect(screen.getByTestId("acervo-breadcrumb")).toHaveTextContent(
+      /Acervo.*Livros.*Romance/
+    );
+    expect(
+      screen.getByTestId(`acervo-card-${itemRomance.id}`)
+    ).toHaveTextContent("Livros / Romance");
+    unmount();
+
+    // 7b. AdminAcervoTab: criar subpasta, árvore indentada, select PASTA * com caminho completo e ação Mover
+    const movedRomance: AcervoPastaDTO = {
+      ...pastaRomance,
+      parent_id: null,
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, items: [], pastas: [pastaLivros] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, pasta: pastaRomance }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, pasta: movedRomance }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+    render(<AdminAcervoTab artworks={[]} />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`admin-acervo-pasta-row-${pastaLivros.id}`)
+      ).toBeInTheDocument();
+    });
+
+    // Seleciona Livros como Pasta pai e cria subpasta Romance
+    fireEvent.change(screen.getByTestId("admin-acervo-parent-select"), {
+      target: { value: pastaLivros.id },
+    });
+    fireEvent.change(screen.getByLabelText(/Nome da nova pasta/i), {
+      target: { value: "Romance" },
+    });
+    fireEvent.submit(screen.getByTestId("admin-acervo-pasta-form"));
+
+    await waitFor(() => {
+      const subRow = screen.getByTestId(
+        `admin-acervo-pasta-row-${pastaRomance.id}`
+      );
+      expect(subRow).toHaveAttribute("data-depth", "1");
+      expect(subRow).toHaveTextContent("↳");
+      expect(subRow).toHaveTextContent("Romance");
+    });
+
+    // Select PASTA * no formulário de novo item exibe caminho completo "Livros / Romance"
+    expect(screen.getByLabelText(/Pasta \*/i)).toHaveTextContent(
+      "Livros / Romance"
+    );
+
+    // Move Romance de volta para Raiz
+    const subRow = screen.getByTestId(
+      `admin-acervo-pasta-row-${pastaRomance.id}`
+    );
+    const moveBtn = Array.from(subRow.querySelectorAll("button")).find((b) =>
+      /Mover/i.test(b.textContent ?? "")
+    );
+    fireEvent.click(moveBtn!);
+    fireEvent.change(screen.getByLabelText(/Destino para mover Romance/i), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Salvar/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`admin-acervo-pasta-row-${pastaRomance.id}`)
+      ).toHaveAttribute("data-depth", "0");
+    });
   });
 });

@@ -23,6 +23,7 @@ import {
   MORAL_WEIGHT_QR_ACCESS,
 } from "@/lib/dominio/moral-formula";
 import type {
+  DominioCityNeighborhoodZoneRpcRow,
   DominioMoralRankingRpcRow,
   DominioMoralRegionRpcRow,
   DominioRepository,
@@ -280,7 +281,7 @@ export class SupabaseDominioRepository implements DominioRepository {
    */
   async fetchDominioMoralRankingsRpc(params: {
     month: string;
-    scope: "br" | "city";
+    scope: "br" | "state" | "city";
     state?: string | null;
     city?: string | null;
   }): Promise<DominioMoralRankingRpcRow[] | null> {
@@ -313,7 +314,7 @@ export class SupabaseDominioRepository implements DominioRepository {
    */
   async fetchDominioMoralByRegionRpc(params: {
     month: string;
-    scope: "br" | "city";
+    scope: "br" | "state" | "city";
     state?: string | null;
     city?: string | null;
   }): Promise<DominioMoralRegionRpcRow[] | null> {
@@ -337,6 +338,45 @@ export class SupabaseDominioRepository implements DominioRepository {
       }));
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Busca polígonos simplificados de bairros via PostGIS (`get_dominio_city_neighborhood_zones`)
+   * para o mapa ampliado `BAIRROS & RUAS`.
+   */
+  async fetchCityNeighborhoodZonesRpc(
+    stateCode: string,
+    citySlug: string
+  ): Promise<DominioCityNeighborhoodZoneRpcRow[]> {
+    try {
+      const { data, error } = await this.client.rpc(
+        "get_dominio_city_neighborhood_zones",
+        {
+          p_state_code: stateCode.trim().toUpperCase(),
+          p_city_slug: citySlug.trim().toLowerCase(),
+        }
+      );
+      if (error || !Array.isArray(data)) return [];
+      return (data as Array<Record<string, unknown>>)
+        .map((row) => ({
+          neighborhood_id: String(row.neighborhood_id ?? ""),
+          neighborhood_name: String(row.neighborhood_name ?? "Bairro").trim(),
+          center_lat: Number(row.center_lat),
+          center_lng: Number(row.center_lng),
+          geojson_text:
+            typeof row.geojson_text === "string" && row.geojson_text.trim()
+              ? row.geojson_text
+              : null,
+        }))
+        .filter(
+          (row) =>
+            Boolean(row.neighborhood_id) &&
+            Number.isFinite(row.center_lat) &&
+            Number.isFinite(row.center_lng)
+        );
+    } catch {
+      return [];
     }
   }
 
