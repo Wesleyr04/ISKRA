@@ -4,11 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  HERO_WATER_VIDEO_MP4_SRC,
-  HERO_WATER_VIDEO_WEBM_SRC,
-  HeroWaterPortal,
-} from "@/components/ui/HeroWaterPortal";
+import { ArcoRuidoCRT } from "@/components/ui/ArcoRuidoCRT";
 import { cn } from "@/lib/utils";
 
 export interface OrbitFeaturedArtwork {
@@ -28,14 +24,9 @@ export interface OrbitHeroProps {
   featuredArtworks?: readonly OrbitFeaturedArtwork[];
   /** Compatibilidade opcional: URLs simples de capas usadas se `featuredArtworks` não for informado. */
   artworks?: readonly string[];
-  /** Vídeo central em loop (.webm) exibido no eixo do anel 3D. */
-  heroVideoWebmSrc?: string;
-  /** Vídeo central em loop (.mp4) exibido no eixo do anel 3D. */
-  heroVideoMp4Src?: string;
-  /** Poster estático (.webp) exibido antes do primeiro frame do vídeo. */
-  heroPosterSrc?: string;
-  /** Compatibilidade opcional para overrides antigos de imagem central. */
-  heroImageSrc?: string;
+  /** Texto editorial sintonizado no interior do arco CRT central. */
+  crtLabel?: string;
+  /** Descrição acessível opcional para o portal central CRT. */
   heroImageAlt?: string;
   className?: string;
 }
@@ -237,7 +228,7 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 }
 
 /**
- * OrbitHero — Hero editorial do RUÍDO com portal central de interferência de ondas (SVG + CSS)
+ * OrbitHero — Hero editorial do RUÍDO com portal central analógico CRT (`ArcoRuidoCRT`)
  * e cena orbital 3D protagonista:
  * - 6 painéis curvos (3 rotas clicáveis + Top 3 obras ou fallback na fase de testes);
  * - arraste horizontal por Pointer Events com inércia (`touch-action: pan-y` preservando scroll vertical);
@@ -247,9 +238,8 @@ function resolveOrbitSlots(tiles: readonly OrbitTileCard[]): OrbitSlot[] {
 export function OrbitHero({
   featuredArtworks,
   artworks,
-  heroVideoWebmSrc = HERO_WATER_VIDEO_WEBM_SRC,
-  heroVideoMp4Src = HERO_WATER_VIDEO_MP4_SRC,
-  heroImageAlt = "Superfície de água noturna em repouso no portal central do RUÍDO",
+  crtLabel = "RUÍDO",
+  heroImageAlt = "Portal analógico RUÍDO — toque para re-sintonizar o sinal",
   className,
 }: OrbitHeroProps) {
   const router = useRouter();
@@ -611,10 +601,10 @@ export function OrbitHero({
           height: 366px;
           transform: translate(-50%, -50%) translateZ(0px);
           border-radius: 9999px 9999px 0 0;
-          border: 1px solid rgba(148, 197, 216, 0.14);
+          border: 1px solid rgba(148, 197, 216, 0.22);
           background: #0b0b0b;
           overflow: hidden;
-          pointer-events: none;
+          pointer-events: auto;
         }
         .iskra-ringwrap {
           position: absolute;
@@ -765,12 +755,8 @@ export function OrbitHero({
         />
 
         <div ref={worldRef} className="iskra-world">
-          {/* Portal central 2:3 em arco vertical — Fotografia limpa de água noturna + suporte opcional a vídeo 21s */}
-          <HeroWaterPortal
-            alt={heroImageAlt}
-            videoMp4Src={heroVideoMp4Src}
-            videoWebmSrc={heroVideoWebmSrc}
-          />
+          {/* Portal central 2:3 em arco vertical — Animação de sintonização analógica de TV CRT */}
+          <ArcoRuidoCRT label={crtLabel} ariaLabel={heroImageAlt} />
 
           {/* Anel 3D inclinado em perspectiva com 3 rotas + Top 3 obras */}
           <div className="iskra-ringwrap">

@@ -183,21 +183,15 @@ describe("ISKRA v4.6 — CityCombobox pesquisável, ordenação editorial, contr
       screen.getByRole("button", { name: "Girar órbita para frente" })
     ).toBeInTheDocument();
 
-    // Portal central em arco com vídeo real de interferência (muted/playsInline/preload='auto'/poster, sem loop, zero Canvas 2D)
-    expect(container.querySelector("canvas")).toBeNull();
-    const waterVideo = screen.getByTestId(
-      "ruido-hero-water-video"
-    ) as HTMLVideoElement;
-    expect(waterVideo.tagName.toLowerCase()).toBe("video");
-    expect(waterVideo).toHaveAttribute(
-      "poster",
-      "/images/ruido-hero-water-still.jpg"
+    // Portal central em arco CRT analógico (substitui integralmente a arte antiga de ondas de água)
+    expect(container.querySelector("video")).toBeNull();
+    const crtPortal = screen.getByTestId("arco-ruido-crt");
+    expect(crtPortal).toBeInTheDocument();
+    expect(screen.getByTestId("arco-ruido-crt-canvas")).toBeInTheDocument();
+    expect(screen.getByTestId("arco-ruido-crt-scanlines")).toBeInTheDocument();
+    expect(screen.getByTestId("arco-ruido-crt-brand")).toHaveTextContent(
+      "RUÍDO"
     );
-    expect(waterVideo).toHaveAttribute("preload", "auto");
-    expect(waterVideo).toHaveAttribute("playsinline");
-    expect(waterVideo).not.toHaveAttribute("loop");
-    expect(waterVideo.muted).toBe(true);
-    expect(waterVideo).toHaveClass("object-cover", "object-center");
   });
 
   it("OrbitHero mantém 3 imagens de fallback locais quando ainda não há obras reais na fase de testes", () => {
