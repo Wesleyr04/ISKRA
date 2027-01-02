@@ -233,7 +233,7 @@ export function DominioHexMap({
               aria-hidden="true"
               className="size-2.5 border border-[#6FA3B8] bg-[#6FA3B8]/60"
             />
-            <span>Líder (20%–85%)</span>
+            <span>Cor = Nome Líder · Opacidade = % Moral</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
@@ -300,7 +300,6 @@ export function DominioHexMap({
                       style={{ backgroundColor: dotColor }}
                     />
                     <span>Zona {String(idx + 1).padStart(2, "0")}</span>
-                    <span className="text-[#8E8E93]">({cell.total_force})</span>
                   </button>
                 );
               })}
@@ -323,11 +322,8 @@ export function DominioHexMap({
                     </span>
                   ) : null}
                 </div>
-                <span className="font-mono text-[11px] text-[#8E8E93] tabular-nums">
-                  Força na zona:{" "}
-                  <strong className="text-[#f4f1ea]">
-                    {activeCell.total_force}
-                  </strong>
+                <span className="font-mono text-[10px] text-[#8E8E93] uppercase">
+                  Moral (%)
                 </span>
               </div>
 
@@ -365,9 +361,8 @@ export function DominioHexMap({
                           </span>
                         )}
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] text-[#8E8E93] tabular-nums">
-                        <strong className="text-[#f4f1ea]">{part.force}</strong>{" "}
-                        · {part.pct}%
+                      <span className="shrink-0 font-mono text-xs font-medium text-[#f4f1ea] tabular-nums">
+                        {part.pct}%
                       </span>
                     </li>
                   );

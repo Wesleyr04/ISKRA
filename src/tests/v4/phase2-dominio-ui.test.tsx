@@ -315,11 +315,10 @@ describe("ISKRA v4.4 — Fase 2: Teste 31 (Mapa SVG 2 Camadas, Névoa de Guerra,
     );
 
     expect(screen.getAllByText(/Dezembro de 2026/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Força Territorial")).toBeInTheDocument();
-    expect(screen.getByText("Influência Geral")).toBeInTheDocument();
-    expect(screen.getByText(/Influência geral não localizada/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Moral/i)).not.toBeInTheDocument();
-    expect(screen.getByText("0 estados · 0 cidades · 0 bairros")).toBeInTheDocument();
+    expect(screen.getByText("Moral em circulação")).toBeInTheDocument();
+    expect(screen.getByText("Moral em circulação (%)")).toBeInTheDocument();
+    expect(screen.queryByText(/Força Territorial/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Influência Geral/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Como funciona/i)).toBeInTheDocument();
     expect(screen.getByText(/Nenhuma marca registrada aqui ainda/i)).toBeInTheDocument();
   });

@@ -17,6 +17,10 @@ import {
   isValidHexCellId,
   resolveFallbackCityCenter,
 } from "@/lib/dominio/hex-grid";
+import {
+  computeMoralPercentage,
+  roundMoralPoints,
+} from "@/lib/dominio/moral-formula";
 
 export const BRAZIL_STATES: readonly { readonly code: string; readonly name: string }[] = [
   { code: "AC", name: "Acre" },
@@ -258,7 +262,8 @@ export function computeDominioOverview(params: {
       };
       participantAccMap.set(s.participant_id, acc);
     }
-    acc.force += 1;
+    const weight = s.moral_weight ?? 1;
+    acc.force = roundMoralPoints(acc.force + weight);
     acc.artworks.add(s.artwork_id);
     if (s.created_at > acc.lastValidScanAt) {
       acc.lastValidScanAt = s.created_at;
@@ -270,15 +275,14 @@ export function computeDominioOverview(params: {
     }
   }
 
-  const totalScopedForce = scopedDominioScans.length;
+  const totalScopedForce = roundMoralPoints(
+    scopedDominioScans.reduce((sum, s) => sum + (s.moral_weight ?? 1), 0)
+  );
   const rankings: DominioRankingEntry[] = Array.from(participantAccMap.values())
     .map((acc) => {
       const p = participantMap.get(acc.participantId);
       const vulgoSlug = p?.vulgo_slug ?? acc.participantId.slice(0, 8);
-      const dominancePct =
-        totalScopedForce > 0
-          ? Math.round((acc.force / totalScopedForce) * 1000) / 10
-          : 0;
+      const dominancePct = computeMoralPercentage(acc.force, totalScopedForce);
       return {
         participant_id: acc.participantId,
         vulgo: p?.vulgo ?? "Participante",
@@ -498,7 +502,9 @@ function buildRegionSummary(params: {
   const { regionKey, regionLabel, svgRegionId, regionScans, participantMap } =
     params;
 
-  const totalForce = regionScans.length;
+  const totalForce = roundMoralPoints(
+    regionScans.reduce((sum, s) => sum + (s.moral_weight ?? 1), 0)
+  );
   if (totalForce === 0) {
     return {
       region_key: regionKey,
@@ -526,7 +532,7 @@ function buildRegionSummary(params: {
       };
       byParticipant.set(s.participant_id, acc);
     }
-    acc.force += 1;
+    acc.force = roundMoralPoints(acc.force + (s.moral_weight ?? 1));
     acc.artworks.add(s.artwork_id);
     if (s.created_at > acc.lastValidScanAt) {
       acc.lastValidScanAt = s.created_at;
@@ -555,7 +561,7 @@ function buildRegionSummary(params: {
           slug
         ),
         force: entry.territorial_force,
-        pct: Math.round((entry.territorial_force / totalForce) * 1000) / 10,
+        pct: computeMoralPercentage(entry.territorial_force, totalForce),
       };
     }
   );

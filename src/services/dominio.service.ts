@@ -10,6 +10,8 @@ import type {
   LocationStatus,
   VisitorPassportResponse,
 } from "@/domain/types/dominio";
+import { resolveSafeVulgoColor } from "@/lib/circulation/vulgo-palette";
+import { deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import { computeDailyNetworkHash } from "@/lib/circulation/network-hash";
 import { detectAutomationOrPrefetch } from "@/lib/dominio/bot-detection";
 import {
@@ -274,6 +276,8 @@ export class DominioService {
       cityMaps,
       cityBoundaries,
       dbCityCenter,
+      rpcRankings,
+      rpcRegions,
     ] = await Promise.all([
       this.deps.repository.listScansBySeasonMonth(month),
       this.deps.repository.listAllParticipantsPublic(),
@@ -287,6 +291,26 @@ export class DominioService {
             .getCityBoundaryCenter(parsed.data.state!, parsed.data.city!)
             .catch(() => null)
         : Promise.resolve(null),
+      this.deps.repository.fetchDominioMoralRankingsRpc
+        ? this.deps.repository
+            .fetchDominioMoralRankingsRpc({
+              month,
+              scope: parsed.data.scope,
+              state: parsed.data.state ?? null,
+              city: parsed.data.city ?? null,
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      this.deps.repository.fetchDominioMoralByRegionRpc
+        ? this.deps.repository
+            .fetchDominioMoralByRegionRpc({
+              month,
+              scope: parsed.data.scope,
+              state: parsed.data.state ?? null,
+              city: parsed.data.city ?? null,
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
 
     const cityCenter = shouldResolveCityCenter
@@ -294,7 +318,7 @@ export class DominioService {
         resolveFallbackCityCenter(parsed.data.state, parsed.data.city))
       : null;
 
-    return computeDominioOverview({
+    const overview = computeDominioOverview({
       month,
       scope: parsed.data.scope,
       state: parsed.data.state ?? null,
@@ -307,6 +331,116 @@ export class DominioService {
       cityBoundaries,
       source: this.deps.source,
     });
+
+    if (!rpcRankings && !rpcRegions) {
+      return overview;
+    }
+
+    const participantById = new Map(participants.map((p) => [p.id, p]));
+
+    // Aplica o ranking oficial calculado pelas CTEs SQL no Postgres
+    const mergedRankings = rpcRankings
+      ? rpcRankings.map((row) => {
+          const p = participantById.get(row.participant_id);
+          const slug = p?.vulgo_slug ?? row.participant_id.slice(0, 8);
+          return {
+            participant_id: row.participant_id,
+            vulgo: p?.vulgo ?? "Participante",
+            vulgo_slug: slug,
+            accent_color: resolveSafeVulgoColor(
+              p?.accent_color ?? deriveParticipantAccentColor(slug),
+              slug
+            ),
+            territorial_force: row.pontos_moral,
+            distinct_artworks: row.distinct_artworks,
+            last_valid_scan_at: row.last_event_at,
+            dominance_pct: row.moral_pct,
+            capillarity: 0,
+          };
+        })
+      : overview.rankings;
+
+    // Aplica as regiões oficiais calculadas pelas CTEs SQL no Postgres
+    let mergedRegions = overview.regions;
+    if (rpcRegions) {
+      const groupedByRegion = new Map<string, typeof rpcRegions>();
+      for (const row of rpcRegions) {
+        const list = groupedByRegion.get(row.region_key);
+        if (list) list.push(row);
+        else groupedByRegion.set(row.region_key, [row]);
+      }
+
+      mergedRegions = overview.regions.map((region) => {
+        const rows = groupedByRegion.get(region.region_key);
+        if (!rows || rows.length === 0) {
+          return {
+            ...region,
+            total_force: 0,
+            leader: null,
+            dominance_pct: 0,
+            is_tied: false,
+            participants: [],
+            intensity_level: "inactive" as const,
+          };
+        }
+
+        const totalPoints =
+          Math.round(
+            rows.reduce((sum, r) => sum + r.pontos_moral, 0) * 100
+          ) / 100;
+
+        const regionParticipants = rows.map((r) => {
+          const p = participantById.get(r.participant_id);
+          const slug = p?.vulgo_slug ?? r.participant_id.slice(0, 8);
+          return {
+            participant_id: r.participant_id,
+            vulgo: p?.vulgo ?? "Participante",
+            vulgo_slug: slug,
+            accent_color: resolveSafeVulgoColor(
+              p?.accent_color ?? deriveParticipantAccentColor(slug),
+              slug
+            ),
+            force: r.pontos_moral,
+            pct: r.moral_pct,
+          };
+        });
+
+        const top = regionParticipants[0];
+        const isTied =
+          regionParticipants.length >= 2 &&
+          regionParticipants[0].force === regionParticipants[1].force;
+        const intensityLevel =
+          totalPoints <= 0
+            ? ("inactive" as const)
+            : top.pct >= 65
+              ? ("consolidated" as const)
+              : top.pct >= 45
+                ? ("leading" as const)
+                : ("contested" as const);
+
+        return {
+          ...region,
+          total_force: totalPoints,
+          leader: {
+            participant_id: top.participant_id,
+            vulgo: top.vulgo,
+            vulgo_slug: top.vulgo_slug,
+            accent_color: top.accent_color,
+            force: top.force,
+          },
+          dominance_pct: top.pct,
+          is_tied: isTied,
+          participants: regionParticipants,
+          intensity_level: intensityLevel,
+        };
+      });
+    }
+
+    return {
+      ...overview,
+      rankings: mergedRankings,
+      regions: mergedRegions,
+    };
   }
 
   /**

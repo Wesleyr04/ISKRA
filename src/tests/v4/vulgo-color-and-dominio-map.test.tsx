@@ -16,6 +16,13 @@ import {
   computeDominioFillOpacity,
   VULGO_COLOR_PALETTE,
 } from "@/lib/circulation/vulgo-palette";
+import {
+  computeMoralPercentage,
+  computeMoralPoints,
+  MORAL_WEIGHT_ACTIVE_ARTWORK,
+  MORAL_WEIGHT_INTERACTION,
+  MORAL_WEIGHT_QR_ACCESS,
+} from "@/lib/dominio/moral-formula";
 import { computeDominioOverview } from "@/lib/dominio/ranking";
 import {
   BRAZIL_NATIONAL_SVG_MAP,
@@ -181,12 +188,19 @@ describe("ISKRA — Cor do Vulgo e Preenchimento Territorial por Moral nos Mapas
     // MG (sem moral): neutro escuro
     expect(mgPath).toHaveAttribute("fill", "#1A1A22");
 
-    // Hover sobre SP exibe tooltip com ambos os vulgos e suas cores
+    // Legenda exata: COR = NOME LÍDER · OPACIDADE = % MORAL
+    expect(screen.getByTestId("dominio-map-legend")).toHaveTextContent(
+      "COR = NOME LÍDER · OPACIDADE = % MORAL"
+    );
+
+    // Hover sobre SP exibe apenas Nome líder + % Moral (sem força total nem lista paralela)
     fireEvent.mouseEnter(spPath!.parentElement!);
     const tooltip = screen.getByTestId("dominio-map-hover-tooltip");
     expect(within(tooltip).getByText("São Paulo")).toBeInTheDocument();
     expect(within(tooltip).getByText("Yura")).toHaveStyle({ color: "#22c55e" });
-    expect(within(tooltip).getByText("Dcontra")).toHaveStyle({ color: "#a855f7" });
+    expect(tooltip).toHaveTextContent("75%");
+    expect(tooltip).not.toHaveTextContent(/força/i);
+    expect(within(tooltip).queryByText("Dcontra")).not.toBeInTheDocument();
 
     // Exportação Card SVG preserva exatamente fill, fill-opacity, stroke e empate (#a3a3a3)
     const exportedSvg = buildShareableDominioCardSvg({
@@ -240,14 +254,101 @@ describe("ISKRA — Cor do Vulgo e Preenchimento Territorial por Moral nos Mapas
       />
     );
 
-    // Ranking destaca nomes dos vulgos com suas accent_color
+    // Ranking exibe apenas posição, cor, Nome e % Moral com rótulo "Moral em circulação (%)" (zero "força" ou "obras")
     const rankingAside = screen.getByLabelText("Classificação mensal do DOMÍNIO");
+    expect(rankingAside).toHaveTextContent("Moral em circulação (%)");
+    expect(rankingAside).toHaveTextContent("01");
+    expect(rankingAside).toHaveTextContent("02");
+    expect(rankingAside).toHaveTextContent("66.7%");
+    expect(rankingAside).toHaveTextContent("33.3%");
+    expect(rankingAside).not.toHaveTextContent(/força/i);
+    expect(rankingAside).not.toHaveTextContent(/\bobras?\b/i);
     expect(within(rankingAside).getByRole("link", { name: "Yura" })).toHaveStyle({
       color: "#22c55e",
     });
     expect(
       within(rankingAside).getByRole("link", { name: "Dcontra" })
     ).toHaveStyle({ color: "#a855f7" });
+
+    // Confirma que SupabaseDominioRepository usa as RPCs de CTEs e pesos oficiais (10, 3, 0.5)
+    const repoCode = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "src/repositories/supabase/supabase-dominio.repository.ts"
+      ),
+      "utf8"
+    );
+    expect(repoCode).toContain("get_dominio_moral_rankings");
+    expect(repoCode).toContain("get_dominio_moral_by_region");
+    expect(repoCode).toContain("MORAL_WEIGHT_QR_ACCESS");
+    expect(repoCode).toContain("MORAL_WEIGHT_ACTIVE_ARTWORK");
+    expect(repoCode).toContain("MORAL_WEIGHT_INTERACTION");
+    expect(repoCode).toContain('.eq("status", "published")');
+    expect(repoCode).toContain('.eq("status", "active")');
+
+    // Valida fórmula definitiva: (qr * 10) + (obras * 3) + (interacoes * 0.5) e divisão por zero = 0
+    expect(MORAL_WEIGHT_QR_ACCESS).toBe(10);
+    expect(MORAL_WEIGHT_ACTIVE_ARTWORK).toBe(3);
+    expect(MORAL_WEIGHT_INTERACTION).toBe(0.5);
+    expect(
+      computeMoralPoints({ qrAccesses: 1, activeArtworks: 1, interactions: 2 })
+    ).toBe(14);
+    expect(
+      computeMoralPoints({ qrAccesses: 0, activeArtworks: 2, interactions: 4 })
+    ).toBe(8);
+    expect(computeMoralPercentage(10, 16)).toBe(62.5);
+    expect(computeMoralPercentage(0, 0)).toBe(0);
+
+    // Valida agregação ponderada no computeDominioOverview (QR +10 vs Obra +3 vs Interação +0.5)
+    const weightedOverview = computeDominioOverview({
+      month: "2026-12",
+      scope: "br",
+      state: null,
+      city: null,
+      scans: [
+        {
+          ...makeScan({ id: "w-qr", participant_id: "p-yura", artwork_id: "a1", state: "SP" }),
+          moral_weight: MORAL_WEIGHT_QR_ACCESS, // +10
+        },
+        {
+          ...makeScan({ id: "w-art", participant_id: "p-dcontra", artwork_id: "a2", state: "SP" }),
+          moral_weight: MORAL_WEIGHT_ACTIVE_ARTWORK, // +3
+        },
+        {
+          ...makeScan({ id: "w-art2", participant_id: "p-dcontra", artwork_id: "a3", state: "SP" }),
+          moral_weight: MORAL_WEIGHT_ACTIVE_ARTWORK, // +3 -> total 6
+        },
+      ],
+      participants: PARTICIPANTS,
+      neighborhoods: SEED_NEIGHBORHOODS,
+      cityMaps: DEFAULT_CITY_MAPS,
+      source: "preview",
+    });
+    // Yura: 10/16 = 62.5% | Dcontra: 6/16 = 37.5%
+    expect(weightedOverview.rankings[0]?.vulgo).toBe("Yura");
+    expect(weightedOverview.rankings[0]?.dominance_pct).toBe(62.5);
+    expect(weightedOverview.rankings[1]?.vulgo).toBe("Dcontra");
+    expect(weightedOverview.rankings[1]?.dominance_pct).toBe(37.5);
+
+    // Confirma migration SQL 202701020003 com CTEs separadas e pesos exatos
+    const moralRpcSql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/202701020003_ruido_moral_formula_rpc.sql"
+      ),
+      "utf8"
+    );
+    expect(moralRpcSql).toContain("CREATE OR REPLACE FUNCTION public.get_dominio_moral_rankings");
+    expect(moralRpcSql).toContain("CREATE OR REPLACE FUNCTION public.get_dominio_moral_by_region");
+    expect(moralRpcSql).toContain("qr_agg AS (");
+    expect(moralRpcSql).toContain("artworks_agg AS (");
+    expect(moralRpcSql).toContain("pins_agg AS (");
+    expect(moralRpcSql).toContain("collections_agg AS (");
+    expect(moralRpcSql).toContain("* 10.0");
+    expect(moralRpcSql).toContain("* 3.0");
+    expect(moralRpcSql).toContain("* 0.5");
+    expect(moralRpcSql).toContain("a.status = 'published'");
+    expect(moralRpcSql).toContain("p.status = 'active'");
 
     // Clique em SP abre painel de detalhes com disputa completa dos vulgos presentes
     const spGroup = container.querySelector('path[data-region-id="SP"]')?.parentElement;

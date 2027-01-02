@@ -39,6 +39,8 @@ export interface QrScanRecord {
   readonly session_hash: string;
   readonly counted_for_general_influence: boolean;
   readonly counted_for_dominio: boolean;
+  /** Peso interno opcional do evento na fórmula definitiva de Moral (QR = 10, obra ativa = 3, interação = 0.5; padrão 1). */
+  readonly moral_weight?: number;
   readonly rejection_reason: string | null;
   readonly created_at: string;
 }

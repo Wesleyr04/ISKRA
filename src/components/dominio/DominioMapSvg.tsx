@@ -93,10 +93,13 @@ export function DominioMapSvg({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
+          <span
+            data-testid="dominio-map-legend"
+            className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase"
+          >
             {mode === "fog_of_war"
               ? "Modo Meu Mapa (Névoa de Guerra)"
-              : "Cor = Vulgo Líder · Opacidade = % Domínio"}
+              : "COR = NOME LÍDER · OPACIDADE = % MORAL"}
           </span>
           <button
             type="button"
@@ -109,7 +112,7 @@ export function DominioMapSvg({
         </div>
       </div>
 
-      {/* Tooltip / Faixa de inspeção instantânea no hover */}
+      {/* Tooltip / Faixa de inspeção instantânea no hover (apenas Nome líder + % Moral) */}
       {hovered ? (
         <div
           role="status"
@@ -120,53 +123,39 @@ export function DominioMapSvg({
             <span className="font-serif text-base text-[#f4f1ea]">
               {hovered.label}
             </span>
+
             {hovered.summary && hovered.summary.total_force > 0 ? (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8E8E93]">
-                {hovered.summary.is_tied ? (
-                  <span className="text-[#a3a3a3]">Empate no 1.º lugar · </span>
-                ) : null}
-                Força total: <strong className="text-[#f4f1ea]">{hovered.summary.total_force}</strong>
-              </span>
+              hovered.summary.is_tied ? (
+                <span className="font-mono text-[11px] text-[#a3a3a3] tabular-nums">
+                  Empate no 1.º lugar · {hovered.summary.dominance_pct}% Moral
+                </span>
+              ) : hovered.summary.leader ? (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{
+                      backgroundColor: hovered.summary.leader.accent_color,
+                    }}
+                  />
+                  <strong style={{ color: hovered.summary.leader.accent_color }}>
+                    {hovered.summary.leader.vulgo}
+                  </strong>
+                  <span className="text-[#f4f1ea]">
+                    · {hovered.summary.dominance_pct}%
+                  </span>
+                </span>
+              ) : null
             ) : hovered.hasDetailedCoverage ? (
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#D0BD65]">
                 Cobertura detalhada ativa
               </span>
             ) : (
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8E8E93]">
-                Sem força territorial no mês
+                Sem Moral registrada no mês
               </span>
             )}
           </div>
-
-          {hovered.summary?.participants &&
-          hovered.summary.participants.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-white/[0.06] pt-2 font-mono text-[11px]">
-              {hovered.summary.participants.slice(0, 5).map((part) => (
-                <li
-                  key={part.participant_id}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: part.accent_color }}
-                  />
-                  <span style={{ color: part.accent_color }}>{part.vulgo}</span>
-                  <span className="text-[#8E8E93] tabular-nums">
-                    {part.force} ({part.pct}%)
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : hovered.summary?.leader ? (
-            <p className="mt-1.5 font-mono text-[11px] text-[#8E8E93]">
-              Líder:{" "}
-              <strong style={{ color: hovered.summary.leader.accent_color }}>
-                {hovered.summary.leader.vulgo}
-              </strong>{" "}
-              · {hovered.summary.leader.force} ({hovered.summary.dominance_pct}%)
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -243,7 +232,7 @@ export function DominioMapSvg({
               tabIndex={0}
               aria-label={`${pathDef.label}${
                 summary?.is_tied
-                  ? ` — empate no 1º lugar (${summary.total_force} pts)`
+                  ? ` — empate no 1º lugar (${summary.dominance_pct}% Moral)`
                   : summary?.leader
                     ? ` — líder ${summary.leader.vulgo} (${summary.dominance_pct}%)`
                     : hasDetailedCoverage

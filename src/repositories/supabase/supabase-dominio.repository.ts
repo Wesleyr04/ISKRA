@@ -17,7 +17,14 @@ import type {
 import { buildQrPublicUrl, deriveParticipantAccentColor } from "@/lib/circulation/vulgo";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import type { RateLimitCheckResult } from "@/repositories/contracts/circulation.repository";
+import {
+  MORAL_WEIGHT_ACTIVE_ARTWORK,
+  MORAL_WEIGHT_INTERACTION,
+  MORAL_WEIGHT_QR_ACCESS,
+} from "@/lib/dominio/moral-formula";
 import type {
+  DominioMoralRankingRpcRow,
+  DominioMoralRegionRpcRow,
   DominioRepository,
   RegisterQrScanInput,
 } from "@/repositories/contracts/dominio.repository";
@@ -266,112 +273,310 @@ export class SupabaseDominioRepository implements DominioRepository {
     };
   }
 
-  async listScansBySeasonMonth(month: string): Promise<QrScanRecord[]> {
-    const fullColumns =
-      "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, hex_cell_id, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at";
-    const legacyColumns =
-      "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at";
-
-    let { data, error } = await this.client
-      .from("qr_scans")
-      .select(fullColumns)
-      .eq("season_month", month)
-      .eq("counted_for_general_influence", true)
-      .order("created_at", { ascending: true });
-
-    if (
-      error &&
-      (error.code === "42703" || /hex_cell_id/i.test(error.message ?? ""))
-    ) {
-      const fallback = await this.client
-        .from("qr_scans")
-        .select(legacyColumns)
-        .eq("season_month", month)
-        .eq("counted_for_general_influence", true)
-        .order("created_at", { ascending: true });
-      data = fallback.data as typeof data;
-      error = fallback.error;
-    }
-
-    if (error) throw new Error(error.message);
-    const scans = ((data ?? []) as unknown as QrScanRecord[]).map((r) => ({
-      ...r,
-      hex_cell_id: r.hex_cell_id ?? null,
-      detected_state_code: r.detected_state_code?.trim() ?? null,
-    }));
-
-    // Mescla alfinetes ativos com GPS quantizado (hex_cell_id) criados no mês selecionado,
-    // somando no DOMÍNIO / mapa hexagonal para o vulgo sem jamais expor lat/lng exatas.
+  /**
+   * Executa a RPC SQL com CTEs separadas (`get_dominio_moral_rankings`):
+   * `pontos_moral = (acessos_qr * 10) + (obras_ativas * 3) + (interacoes * 0.5)`
+   * Retorna `null` se a migration `202701020003` ainda não estiver ativa no remoto.
+   */
+  async fetchDominioMoralRankingsRpc(params: {
+    month: string;
+    scope: "br" | "city";
+    state?: string | null;
+    city?: string | null;
+  }): Promise<DominioMoralRankingRpcRow[] | null> {
     try {
-      const { data: pinRows, error: pinErr } = await this.client
-        .from("artwork_pins")
-        .select(
-          "id, artwork_id, participant_id, hex_cell_id, detected_state_code, detected_city_slug, detected_neighborhood_id, created_at"
-        )
-        .eq("status", "active")
-        .not("hex_cell_id", "is", null)
-        .order("created_at", { ascending: true });
-
-      if (!pinErr && Array.isArray(pinRows)) {
-        for (const pin of pinRows as Array<{
-          id: string;
-          artwork_id: string;
-          participant_id: string;
-          hex_cell_id: string | null;
-          detected_state_code: string | null;
-          detected_city_slug: string | null;
-          detected_neighborhood_id: string | null;
-          created_at: string;
-        }>) {
-          const pinMonth = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "America/Sao_Paulo",
-            year: "numeric",
-            month: "2-digit",
-          })
-            .format(new Date(pin.created_at))
-            .slice(0, 7);
-
-          if (pinMonth !== month) continue;
-
-          const uf = pin.detected_state_code?.trim() ?? null;
-          const city = pin.detected_city_slug ?? null;
-          const nb = pin.detected_neighborhood_id ?? null;
-          const scope: LocationScope = nb
-            ? "neighborhood"
-            : city
-              ? "city"
-              : uf
-                ? "state"
-                : "general";
-
-          if (scope === "general" && !pin.hex_cell_id) continue;
-
-          scans.push({
-            id: `pin:${pin.id}`,
-            artwork_id: pin.artwork_id,
-            participant_id: pin.participant_id,
-            origin_neighborhood_id: nb ?? "",
-            detected_neighborhood_id: nb,
-            detected_city_slug: city,
-            detected_state_code: uf,
-            hex_cell_id: pin.hex_cell_id,
-            location_scope: scope === "general" ? "city" : scope,
-            location_status: "verified",
-            accuracy_meters: null,
-            season_month: month,
-            session_hash: "",
-            counted_for_general_influence: true,
-            counted_for_dominio: true,
-            rejection_reason: null,
-            created_at: pin.created_at,
-          });
+      const { data, error } = await this.client.rpc(
+        "get_dominio_moral_rankings",
+        {
+          p_month: params.month,
+          p_scope: params.scope,
+          p_state: params.state ?? null,
+          p_city: params.city ?? null,
         }
-      }
+      );
+      if (error || !Array.isArray(data)) return null;
+      return (data as Array<Record<string, unknown>>).map((row) => ({
+        participant_id: String(row.participant_id ?? ""),
+        pontos_moral: Number(row.pontos_moral ?? 0),
+        moral_pct: Number(row.moral_pct ?? 0),
+        distinct_artworks: Number(row.distinct_artworks ?? 0),
+        last_event_at: String(row.last_event_at ?? ""),
+      }));
     } catch {
-      // Compatibilidade transitória caso a migration 202612280004 ainda não tenha sido aplicada
+      return null;
+    }
+  }
+
+  /**
+   * Executa a RPC SQL com CTEs separadas por região (`get_dominio_moral_by_region`):
+   * retorna a participação de Moral (%) de cada nome por estado (escopo `br`) ou bairro (`city`).
+   */
+  async fetchDominioMoralByRegionRpc(params: {
+    month: string;
+    scope: "br" | "city";
+    state?: string | null;
+    city?: string | null;
+  }): Promise<DominioMoralRegionRpcRow[] | null> {
+    try {
+      const { data, error } = await this.client.rpc(
+        "get_dominio_moral_by_region",
+        {
+          p_month: params.month,
+          p_scope: params.scope,
+          p_state: params.state ?? null,
+          p_city: params.city ?? null,
+        }
+      );
+      if (error || !Array.isArray(data)) return null;
+      return (data as Array<Record<string, unknown>>).map((row) => ({
+        region_key: String(row.region_key ?? "").trim(),
+        participant_id: String(row.participant_id ?? ""),
+        pontos_moral: Number(row.pontos_moral ?? 0),
+        moral_pct: Number(row.moral_pct ?? 0),
+        last_event_at: String(row.last_event_at ?? ""),
+      }));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Carrega separadamente (em consultas isoladas, zero JOIN multiplicador) as 3 fontes
+   * da fórmula definitiva de Moral:
+   * - Acessos válidos via QR Code (`qr_scans`): peso `+10`
+   * - Obras ativas publicadas (`artworks.status = 'published'`): peso `+3`
+   * - Interações válidas (`artwork_pins.status = 'active'` e `collection_items` em obras publicadas): peso `+0.5`
+   * Alimenta o mapa hexagonal (`DominioHexMap`) e atua como fallback idêntico às RPCs SQL.
+   */
+  async listScansBySeasonMonth(month: string): Promise<QrScanRecord[]> {
+    const spMonthFormatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+    });
+
+    const [qrRes, artworksRes, pinsRes, collectionsRes, neighborhoods] =
+      await Promise.all([
+        this.client
+          .from("qr_scans")
+          .select(
+            "id, artwork_id, participant_id, origin_neighborhood_id, detected_neighborhood_id, detected_city_slug, detected_state_code, hex_cell_id, location_scope, location_status, accuracy_meters, season_month, session_hash, counted_for_general_influence, counted_for_dominio, rejection_reason, created_at"
+          )
+          .eq("season_month", month)
+          .eq("counted_for_general_influence", true)
+          .eq("counted_for_dominio", true)
+          .order("created_at", { ascending: true }),
+        this.client
+          .from("artworks")
+          .select("id, participant_id, neighborhood_id, created_at")
+          .eq("status", "published")
+          .order("created_at", { ascending: true }),
+        this.client
+          .from("artwork_pins")
+          .select(
+            "id, artwork_id, participant_id, hex_cell_id, detected_state_code, detected_city_slug, detected_neighborhood_id, created_at"
+          )
+          .eq("status", "active")
+          .order("created_at", { ascending: true }),
+        this.client
+          .from("collection_items")
+          .select("id, artwork_id, participant_id, created_at")
+          .order("created_at", { ascending: true }),
+        this.listAllNeighborhoods().catch(() => [] as Neighborhood[]),
+      ]);
+
+    const neighborhoodById = new Map<string, Neighborhood>();
+    for (const nb of neighborhoods) {
+      neighborhoodById.set(nb.id, nb);
     }
 
-    return scans;
+    const publishedArtworksById = new Map<
+      string,
+      {
+        id: string;
+        participant_id: string;
+        neighborhood_id: string;
+        created_at: string;
+      }
+    >();
+    if (!artworksRes.error && Array.isArray(artworksRes.data)) {
+      for (const art of artworksRes.data as Array<{
+        id: string;
+        participant_id: string;
+        neighborhood_id: string;
+        created_at: string;
+      }>) {
+        if (art.id) publishedArtworksById.set(art.id, art);
+      }
+    }
+
+    const moralEvents: QrScanRecord[] = [];
+    const seenEventIds = new Set<string>();
+
+    // 1. Acessos válidos via QR Code (+10)
+    if (!qrRes.error && Array.isArray(qrRes.data)) {
+      for (const row of qrRes.data as unknown as QrScanRecord[]) {
+        const key = `qr:${row.id}`;
+        if (!row.id || seenEventIds.has(key)) continue;
+        seenEventIds.add(key);
+        moralEvents.push({
+          ...row,
+          id: key,
+          hex_cell_id: row.hex_cell_id ?? null,
+          detected_state_code: row.detected_state_code?.trim() ?? null,
+          moral_weight: MORAL_WEIGHT_QR_ACCESS,
+        });
+      }
+    }
+
+    // 2. Publicações de obras ativas (+3)
+    for (const art of publishedArtworksById.values()) {
+      const artMonth = spMonthFormatter
+        .format(new Date(art.created_at))
+        .slice(0, 7);
+      if (artMonth > month) continue;
+
+      const nb = neighborhoodById.get(art.neighborhood_id);
+      if (!nb) continue;
+
+      const key = `artwork:${art.id}`;
+      if (seenEventIds.has(key)) continue;
+      seenEventIds.add(key);
+
+      moralEvents.push({
+        id: key,
+        artwork_id: art.id,
+        participant_id: art.participant_id,
+        origin_neighborhood_id: nb.id,
+        detected_neighborhood_id: nb.id,
+        detected_city_slug: nb.city_slug,
+        detected_state_code: nb.state_code.trim(),
+        hex_cell_id: null,
+        location_scope: "neighborhood",
+        location_status: "verified",
+        accuracy_meters: null,
+        season_month: month,
+        session_hash: "",
+        counted_for_general_influence: true,
+        counted_for_dominio: true,
+        moral_weight: MORAL_WEIGHT_ACTIVE_ARTWORK,
+        rejection_reason: null,
+        created_at: art.created_at,
+      });
+    }
+
+    // 3a. Interações: alfinetes ativos (+0.5)
+    if (!pinsRes.error && Array.isArray(pinsRes.data)) {
+      for (const pin of pinsRes.data as Array<{
+        id: string;
+        artwork_id: string;
+        participant_id: string;
+        hex_cell_id: string | null;
+        detected_state_code: string | null;
+        detected_city_slug: string | null;
+        detected_neighborhood_id: string | null;
+        created_at: string;
+      }>) {
+        if (!publishedArtworksById.has(pin.artwork_id)) continue;
+        const pinMonth = spMonthFormatter
+          .format(new Date(pin.created_at))
+          .slice(0, 7);
+        if (pinMonth > month) continue;
+
+        const key = `pin:${pin.id}`;
+        if (!pin.id || seenEventIds.has(key)) continue;
+        seenEventIds.add(key);
+
+        const art = publishedArtworksById.get(pin.artwork_id)!;
+        const fallbackNb = neighborhoodById.get(art.neighborhood_id);
+        const uf =
+          pin.detected_state_code?.trim() || fallbackNb?.state_code.trim() || null;
+        const city =
+          pin.detected_city_slug?.trim() || fallbackNb?.city_slug || null;
+        const nbId =
+          pin.detected_neighborhood_id?.trim() || fallbackNb?.id || null;
+        const hexCell = pin.hex_cell_id?.trim() || null;
+
+        const scope: LocationScope = nbId
+          ? "neighborhood"
+          : city
+            ? "city"
+            : uf
+              ? "state"
+              : hexCell
+                ? "city"
+                : "general";
+        if (scope === "general") continue;
+
+        moralEvents.push({
+          id: key,
+          artwork_id: pin.artwork_id,
+          participant_id: pin.participant_id,
+          origin_neighborhood_id: nbId ?? "",
+          detected_neighborhood_id: nbId,
+          detected_city_slug: city,
+          detected_state_code: uf,
+          hex_cell_id: hexCell,
+          location_scope: scope,
+          location_status: "verified",
+          accuracy_meters: null,
+          season_month: month,
+          session_hash: "",
+          counted_for_general_influence: true,
+          counted_for_dominio: true,
+          moral_weight: MORAL_WEIGHT_INTERACTION,
+          rejection_reason: null,
+          created_at: pin.created_at,
+        });
+      }
+    }
+
+    // 3b. Interações: salves na coleção (+0.5)
+    if (!collectionsRes.error && Array.isArray(collectionsRes.data)) {
+      for (const col of collectionsRes.data as Array<{
+        id: string;
+        artwork_id: string;
+        participant_id: string;
+        created_at: string;
+      }>) {
+        const art = publishedArtworksById.get(col.artwork_id);
+        if (!art) continue;
+        const colMonth = spMonthFormatter
+          .format(new Date(col.created_at))
+          .slice(0, 7);
+        if (colMonth > month) continue;
+
+        const nb = neighborhoodById.get(art.neighborhood_id);
+        if (!nb) continue;
+
+        const key = `col:${col.id}`;
+        if (!col.id || seenEventIds.has(key)) continue;
+        seenEventIds.add(key);
+
+        moralEvents.push({
+          id: key,
+          artwork_id: col.artwork_id,
+          participant_id: col.participant_id,
+          origin_neighborhood_id: nb.id,
+          detected_neighborhood_id: nb.id,
+          detected_city_slug: nb.city_slug,
+          detected_state_code: nb.state_code.trim(),
+          hex_cell_id: null,
+          location_scope: "neighborhood",
+          location_status: "verified",
+          accuracy_meters: null,
+          season_month: month,
+          session_hash: "",
+          counted_for_general_influence: true,
+          counted_for_dominio: true,
+          moral_weight: MORAL_WEIGHT_INTERACTION,
+          rejection_reason: null,
+          created_at: col.created_at,
+        });
+      }
+    }
+
+    return moralEvents;
   }
 
   async getCityBoundaryCenter(

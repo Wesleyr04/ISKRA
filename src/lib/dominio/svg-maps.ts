@@ -235,9 +235,15 @@ export function buildShareableDominioCardSvg(params: {
       ? `MEU MAPA · NÉVOA DE GUERRA · TEMPORADA ${month}`
       : `MORAL NO TERRITÓRIO · TEMPORADA ${month}`;
 
+  const activeRegionsCount = regions.filter(
+    (r) => r.leader !== null || r.is_tied
+  ).length;
+
   const footerMeta = topLeaderLabel
-    ? `LÍDER: ${topLeaderLabel} · MORAL NO TERRITÓRIO: ${territorialTotal}`
-    : `MORAL NO TERRITÓRIO VERIFICADA: ${territorialTotal}`;
+    ? `LÍDER: ${topLeaderLabel} · MORAL EM CIRCULAÇÃO (%)`
+    : activeRegionsCount > 0 || territorialTotal > 0
+      ? `MORAL EM CIRCULAÇÃO (%) · ${activeRegionsCount} REGIÕES ATIVAS`
+      : `MORAL EM CIRCULAÇÃO (%)`;
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1200" viewBox="0 0 960 1200">`,

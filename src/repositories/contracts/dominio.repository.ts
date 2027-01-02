@@ -29,6 +29,22 @@ export interface RegisterQrScanInput {
   readonly now?: Date;
 }
 
+export interface DominioMoralRankingRpcRow {
+  readonly participant_id: string;
+  readonly pontos_moral: number;
+  readonly moral_pct: number;
+  readonly distinct_artworks: number;
+  readonly last_event_at: string;
+}
+
+export interface DominioMoralRegionRpcRow {
+  readonly region_key: string;
+  readonly participant_id: string;
+  readonly pontos_moral: number;
+  readonly moral_pct: number;
+  readonly last_event_at: string;
+}
+
 export interface DominioRepository {
   findArtworkPreviewByQrCode(qrCode: string): Promise<{
     artwork: PublicArtworkDTO;
@@ -50,6 +66,18 @@ export interface DominioRepository {
   ): Promise<RateLimitCheckResult>;
 
   listScansBySeasonMonth(month: string): Promise<QrScanRecord[]>;
+  fetchDominioMoralRankingsRpc?(params: {
+    month: string;
+    scope: "br" | "city";
+    state?: string | null;
+    city?: string | null;
+  }): Promise<DominioMoralRankingRpcRow[] | null>;
+  fetchDominioMoralByRegionRpc?(params: {
+    month: string;
+    scope: "br" | "city";
+    state?: string | null;
+    city?: string | null;
+  }): Promise<DominioMoralRegionRpcRow[] | null>;
   listAllParticipantsPublic(): Promise<Participant[]>;
   listAllNeighborhoods(): Promise<Neighborhood[]>;
   listAllCityMaps(): Promise<CityMap[]>;
