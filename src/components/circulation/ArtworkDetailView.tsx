@@ -3,10 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ExternalLink, MapPin } from "lucide-react";
-import {
-  ACERVO_CATEGORIA_LABELS,
-  type AcervoItemDTO,
-} from "@/domain/types/acervo";
+import type { AcervoItemDTO } from "@/domain/types/acervo";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
 import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
@@ -311,7 +308,7 @@ export function ArtworkDetailView({
               </p>
               <ul className="space-y-3">
                 {linkedAcervoItems.map((item) => {
-                  const meta = [item.formato, item.tamanho]
+                  const headerMeta = [item.pasta_nome, item.formato, item.tamanho]
                     .filter(Boolean)
                     .join(" · ");
                   return (
@@ -320,10 +317,11 @@ export function ArtworkDetailView({
                       className="flex flex-col gap-2.5 border-t border-white/[0.06] pt-3 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <p className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
-                          {ACERVO_CATEGORIA_LABELS[item.categoria]}
-                          {meta ? ` · ${meta}` : ""}
-                        </p>
+                        {headerMeta ? (
+                          <p className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
+                            {headerMeta}
+                          </p>
+                        ) : null}
                         <p className="font-serif text-lg text-[#F5F5F7]">
                           {item.titulo}
                         </p>

@@ -1,33 +1,17 @@
-export const ACERVO_CATEGORIAS = [
-  "samples",
-  "hqs_zines",
-  "livros",
-  "outros",
-] as const;
-
-export type AcervoCategoria = (typeof ACERVO_CATEGORIAS)[number];
-
-export type AcervoFiltroKey = "all" | AcervoCategoria;
-
-export const ACERVO_CATEGORIA_LABELS: Record<AcervoCategoria, string> = {
-  samples: "Samples",
-  hqs_zines: "HQs & Zines",
-  livros: "Livros",
-  outros: "Outros",
-};
-
-export const ACERVO_FILTRO_LABELS: Record<AcervoFiltroKey, string> = {
-  all: "Todos",
-  samples: "Samples",
-  hqs_zines: "HQs & Zines",
-  livros: "Livros",
-  outros: "Outros",
-};
+export interface AcervoPastaDTO {
+  readonly id: string;
+  readonly nome: string;
+  readonly slug: string;
+  readonly ordem: number;
+  readonly created_at: string;
+}
 
 export interface AcervoItemDTO {
   readonly id: string;
   readonly titulo: string;
-  readonly categoria: AcervoCategoria;
+  readonly pasta_id: string | null;
+  readonly pasta_nome: string | null;
+  readonly pasta_slug: string | null;
   readonly descricao_curta: string | null;
   readonly formato: string | null;
   readonly tamanho: string | null;
@@ -38,6 +22,7 @@ export interface AcervoItemDTO {
 
 export interface AcervoListResult {
   readonly items: readonly AcervoItemDTO[];
+  readonly pastas: readonly AcervoPastaDTO[];
   readonly total: number;
   readonly source: "supabase" | "empty";
 }

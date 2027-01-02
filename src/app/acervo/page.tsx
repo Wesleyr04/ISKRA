@@ -8,13 +8,13 @@ import { listAcervoItems } from "@/services/acervo.service";
 export const metadata: Metadata = {
   title: "Acervo",
   description:
-    "Samples, HQs, livros, zines e arquivos livres para baixar gratuitamente no RUÍDO.",
+    "Arquivos e materiais livres para baixar gratuitamente no RUÍDO.",
 };
 
 async function AcervoPageContent() {
   await connection();
-  const { items } = await listAcervoItems({ limit: 200 });
-  return <AcervoClient initialItems={items} />;
+  const { items, pastas } = await listAcervoItems({ limit: 200 });
+  return <AcervoClient initialItems={items} initialPastas={pastas} />;
 }
 
 export default function AcervoPage() {

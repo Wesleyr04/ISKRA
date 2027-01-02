@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Check,
+  Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   ImagePlus,
@@ -746,9 +749,100 @@ export function AdminQrTemplatesTab() {
   };
 
   const activeCount = templates.filter((t) => t.active).length;
+  const [copiedSinalLink, setCopiedSinalLink] = React.useState(false);
+
+  const handleCopySinalLink = async () => {
+    const fullUrl =
+      typeof window !== "undefined" && window.location?.origin
+        ? `${window.location.origin}/sinal`
+        : "/sinal";
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedSinalLink(true);
+      window.setTimeout(() => setCopiedSinalLink(false), 2200);
+    } catch {
+      setFeedback({
+        type: "error",
+        text: `Não foi possível copiar automaticamente. Link institucional: ${fullUrl}`,
+      });
+    }
+  };
 
   return (
     <section aria-label="Gestão de Artes de Divulgação do QR Code" className="space-y-8">
+      {/* QR Code Institucional permanente da rota /sinal (lambes e adesivos da Ruído) */}
+      <div
+        data-testid="admin-sinal-qr-card"
+        className="flex flex-col gap-5 rounded-2xl border border-[#6FA3B8]/35 bg-[#111113] p-5 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-4">
+          <div className="size-24 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white p-1.5 sm:size-28">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/api/admin/sinal-qr?format=svg&preview=1"
+              alt="QR Code institucional da rota /sinal"
+              className="size-full object-contain"
+            />
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-[#94C5D8] uppercase">
+              <QrCode className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>QR Code Institucional · /sinal</span>
+            </p>
+            <h2 className="font-serif text-xl text-[#F5F5F7] sm:text-2xl">
+              Boas-vindas da Ruído na rua
+            </h2>
+            <p className="max-w-md text-xs leading-relaxed text-[#8E8E93]">
+              QR permanente apontando para <code className="font-mono text-[#F5F5F7]">/sinal</code>{" "}
+              (sem obra específica), pronto para imprimir em lambes e adesivos institucionais.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/admin/sinal-qr?format=png"
+            download="ruido-qr-sinal.png"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 font-mono text-[11px] font-medium text-[#09090B] uppercase hover:opacity-90"
+          >
+            <Download className="size-3.5" aria-hidden="true" />
+            <span>Baixar PNG</span>
+          </a>
+          <a
+            href="/api/admin/sinal-qr?format=svg"
+            download="ruido-qr-sinal.svg"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#16161A] px-3.5 py-2 font-mono text-[11px] text-[#F5F5F7] uppercase hover:border-white/50"
+          >
+            <Download className="size-3.5" aria-hidden="true" />
+            <span>Baixar SVG</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => void handleCopySinalLink()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#6FA3B8]/35 bg-[#6FA3B8]/10 px-3 py-2 font-mono text-[11px] text-[#94C5D8] uppercase hover:bg-[#6FA3B8]/20 cursor-pointer"
+          >
+            {copiedSinalLink ? (
+              <>
+                <Check className="size-3.5" aria-hidden="true" />
+                <span>Link copiado</span>
+              </>
+            ) : (
+              <>
+                <Copy className="size-3.5" aria-hidden="true" />
+                <span>Copiar link</span>
+              </>
+            )}
+          </button>
+          <Link
+            href="/sinal"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 font-mono text-[11px] text-[#8E8E93] uppercase hover:border-white/30 hover:text-[#F5F5F7]"
+          >
+            <span>Abrir /sinal</span>
+            <ExternalLink className="size-3" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-4">
         <div className="space-y-1">
           <p className="inline-flex items-center gap-2 font-mono text-xs text-[#D0BD65] uppercase tracking-[0.14em]">

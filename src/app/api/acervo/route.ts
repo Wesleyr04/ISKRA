@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import {
-  ACERVO_CATEGORIAS,
-  type AcervoCategoria,
-} from "@/domain/types/acervo";
 import { AuthGuardError, requireStaffRole } from "@/services/auth.service";
 import {
   AcervoServiceError,
@@ -30,7 +26,7 @@ function handleAuthError(err: AuthGuardError) {
 
 /**
  * `GET /api/acervo`
- * Leitura 100% pública dos itens do Acervo (sem cadastro nem trava de QR).
+ * Leitura 100% pública dos itens e pastas dinâmicas do Acervo (sem cadastro nem trava de QR).
  */
 export async function GET(request: Request) {
   await connection();
@@ -41,13 +37,9 @@ export async function GET(request: Request) {
       ? Math.max(1, Math.min(Math.round(limitParam), 500))
       : 200;
 
-    const rawCat = url.searchParams.get("categoria")?.trim();
-    const categoria =
-      rawCat && (ACERVO_CATEGORIAS as readonly string[]).includes(rawCat)
-        ? (rawCat as AcervoCategoria)
-        : undefined;
+    const pastaId = url.searchParams.get("pasta_id")?.trim() || undefined;
 
-    const result = await listAcervoItems({ limit, categoria });
+    const result = await listAcervoItems({ limit, pastaId });
     return NextResponse.json(
       { ok: true, ...result },
       { status: 200, headers: { "Cache-Control": "no-store" } }
@@ -69,7 +61,7 @@ export async function GET(request: Request) {
 
 /**
  * `POST /api/acervo`
- * Cadastra um novo item no Acervo (restrito exclusivamente a `admin`).
+ * Cadastra um novo item no Acervo vinculado a uma pasta dinâmica (restrito a `admin`).
  */
 export async function POST(request: Request) {
   try {

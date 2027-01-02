@@ -33,6 +33,8 @@ export interface ArcoRuidoCRTProps {
   readonly retuneSignal?: number;
   /** Callback disparado quando o usuário aciona a re-sintonização por toque/clique. */
   readonly onRetune?: () => void;
+  /** Variante compacta (ex.: página de boas-vindas `/sinal` em viewport mobile). */
+  readonly compact?: boolean;
   readonly className?: string;
 }
 
@@ -210,6 +212,7 @@ export function ArcoRuidoCRT({
   ariaLabel = "Portal analógico RUÍDO — toque para re-sintonizar o sinal",
   retuneSignal,
   onRetune,
+  compact = false,
   className,
 }: ArcoRuidoCRTProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -504,7 +507,11 @@ export function ArcoRuidoCRT({
         }}
       >
         <span
-          className="text-[26px] leading-none font-normal tracking-[0.24em] text-[#f4f1ea] uppercase pl-[0.24em]"
+          className={
+            compact
+              ? "text-[17px] leading-none font-normal tracking-[0.2em] text-[#f4f1ea] uppercase pl-[0.2em] sm:text-[20px]"
+              : "text-[26px] leading-none font-normal tracking-[0.24em] text-[#f4f1ea] uppercase pl-[0.24em]"
+          }
           style={{
             fontFamily:
               'var(--font-newsreader), var(--font-instrument-serif), Georgia, "Times New Roman", serif',

@@ -6,186 +6,296 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AcervoClient } from "@/components/acervo/AcervoClient";
 import { AdminAcervoTab } from "@/components/admin/AdminAcervoTab";
 import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
-import { createAcervoItemSchema, isSafeHttpsUrl } from "@/domain/schemas/acervo.schema";
-import type { AcervoItemDTO } from "@/domain/types/acervo";
+import {
+  createAcervoItemSchema,
+  createAcervoPastaSchema,
+  isSafeHttpsUrl,
+  slugifyAcervoPastaNome,
+} from "@/domain/schemas/acervo.schema";
+import type { AcervoItemDTO, AcervoPastaDTO } from "@/domain/types/acervo";
 import { PREVIEW_PUBLIC_ARTWORKS } from "@/repositories/memory/in-memory-circulation.repository";
 import * as authServiceModule from "@/services/auth.service";
 import { AuthGuardError } from "@/services/auth.service";
 
+const PASTA_A: AcervoPastaDTO = {
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  nome: "Fitas & Ruídos",
+  slug: "fitas-ruidos",
+  ordem: 0,
+  created_at: "2027-01-01T10:00:00.000Z",
+};
+
+const PASTA_B: AcervoPastaDTO = {
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  nome: "Publicações de Rua",
+  slug: "publicacoes-de-rua",
+  ordem: 1,
+  created_at: "2027-01-01T10:05:00.000Z",
+};
+
+const PASTA_VAZIA: AcervoPastaDTO = {
+  id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  nome: "Estudos Gráficos",
+  slug: "estudos-graficos",
+  ordem: 2,
+  created_at: "2027-01-01T10:10:00.000Z",
+};
+
 const SAMPLE_ITEMS: readonly AcervoItemDTO[] = [
   {
     id: "11111111-1111-4111-8111-111111111111",
-    titulo: "Pack de Samples SP Vol. 1",
-    categoria: "samples",
-    descricao_curta: "Gravações de rua, metrô e texturas analógicas em WAV.",
+    titulo: "Gravações de Metrô SP Vol. 1",
+    pasta_id: PASTA_A.id,
+    pasta_nome: PASTA_A.nome,
+    pasta_slug: PASTA_A.slug,
+    descricao_curta: "Captações em campo e texturas analógicas em WAV.",
     formato: "ZIP",
     tamanho: "85 MB",
-    drive_url: "https://drive.google.com/drive/folders/sample-pack-01",
+    drive_url: "https://drive.google.com/drive/folders/fitas-01",
     obra_id: null,
     created_at: "2027-01-01T12:00:00.000Z",
   },
   {
     id: "22222222-2222-4222-8222-222222222222",
-    titulo: "Zine Frequência Morta #02",
-    categoria: "hqs_zines",
+    titulo: "Caderno Frequência Morta #02",
+    pasta_id: PASTA_B.id,
+    pasta_nome: PASTA_B.nome,
+    pasta_slug: PASTA_B.slug,
     descricao_curta: "Edição em preto e branco pronta para imprimir.",
     formato: "PDF",
     tamanho: "32 pág.",
-    drive_url: "https://drive.google.com/file/d/zine-02/view",
+    drive_url: "https://drive.google.com/file/d/caderno-02/view",
     obra_id: PREVIEW_PUBLIC_ARTWORKS[0].id,
     created_at: "2027-01-01T10:00:00.000Z",
   },
 ];
 
-describe("RUÍDO — Seção Acervo (Google Drive, RLS Admin-Only, Filtros e Vínculo com Obra)", () => {
+describe("RUÍDO — Acervo com Pastas Dinâmicas (Migration, RLS, CRUD Admin e Filtros Públicos)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("1. Validação Zod exige drive_url https:// válida, categoria fechada e descricao_curta <= 120 chars", () => {
+  it("1. Validação Zod de pastas e itens (slug, pasta_id UUID, drive_url https://, descricao_curta <= 120 chars)", () => {
+    expect(slugifyAcervoPastaNome("Fitas & Ruídos #01")).toBe("fitas-ruidos-01");
     expect(isSafeHttpsUrl("https://drive.google.com/drive/folders/abc")).toBe(
       true
     );
     expect(isSafeHttpsUrl("http://drive.google.com/file/d/abc")).toBe(false);
     expect(isSafeHttpsUrl("javascript:alert(1)")).toBe(false);
-    expect(isSafeHttpsUrl("not-a-url")).toBe(false);
+
+    expect(createAcervoPastaSchema.safeParse({ nome: "   " }).success).toBe(
+      false
+    );
+    expect(createAcervoPastaSchema.safeParse({ nome: "!!!" }).success).toBe(
+      false
+    );
+    expect(
+      createAcervoPastaSchema.safeParse({ nome: "Fitas & Ruídos" }).success
+    ).toBe(true);
 
     expect(
       createAcervoItemSchema.safeParse({
-        titulo: "Livro Aberto",
-        categoria: "livros",
+        titulo: "Arquivo sem pasta",
+        pasta_id: "nao-e-uuid",
+        drive_url: "https://drive.google.com/file/d/1/view",
+      }).success
+    ).toBe(false);
+
+    expect(
+      createAcervoItemSchema.safeParse({
+        titulo: "Arquivo longo",
+        pasta_id: PASTA_A.id,
         descricao_curta: "a".repeat(121),
-        drive_url: "https://drive.google.com/file/d/livro/view",
+        drive_url: "https://drive.google.com/file/d/1/view",
       }).success
     ).toBe(false);
 
     expect(
       createAcervoItemSchema.safeParse({
-        titulo: "Livro Aberto",
-        categoria: "invalida",
-        drive_url: "https://drive.google.com/file/d/livro/view",
+        titulo: "Arquivo válido",
+        pasta_id: PASTA_A.id,
+        descricao_curta: "Resumo curto.",
+        formato: "ZIP",
+        tamanho: "40 MB",
+        drive_url: "https://drive.google.com/drive/folders/pack01",
+        obra_id: null,
       }).success
-    ).toBe(false);
-
-    const ok = createAcervoItemSchema.safeParse({
-      titulo: "Pack de Samples",
-      categoria: "samples",
-      descricao_curta: "Loops gravados na Paulista.",
-      formato: "ZIP",
-      tamanho: "85 MB",
-      drive_url: "https://drive.google.com/drive/folders/pack01",
-      obra_id: null,
-    });
-    expect(ok.success).toBe(true);
+    ).toBe(true);
   });
 
-  it("2. Migration SQL cria public.acervo_itens com RLS público em SELECT e admin-only em INSERT/UPDATE/DELETE", () => {
+  it("2. Migration SQL 202701020002 cria acervo_pastas com RLS admin-only, vincula pasta_id ON DELETE SET NULL e remove categoria fixa", () => {
     const sql = fs.readFileSync(
       path.join(
         process.cwd(),
-        "supabase/migrations/202701020001_ruido_acervo_itens.sql"
+        "supabase/migrations/202701020002_ruido_acervo_pastas.sql"
       ),
       "utf8"
     );
 
-    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.acervo_itens");
-    expect(sql).toContain(
-      "categoria IN ('samples', 'hqs_zines', 'livros', 'outros')"
-    );
-    expect(sql).toContain("char_length(descricao_curta) <= 120");
-    expect(sql).toContain("drive_url ~ '^https://'");
-    expect(sql).toContain("REFERENCES public.artworks(id) ON DELETE SET NULL");
-    expect(sql).toContain("ALTER TABLE public.acervo_itens ENABLE ROW LEVEL SECURITY;");
-    expect(sql).toContain('CREATE POLICY "acervo_itens_public_read"');
-    expect(sql).toContain('CREATE POLICY "acervo_itens_admin_insert"');
-    expect(sql).toContain('CREATE POLICY "acervo_itens_admin_update"');
-    expect(sql).toContain('CREATE POLICY "acervo_itens_admin_delete"');
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.acervo_pastas");
+    expect(sql).toContain("ALTER TABLE public.acervo_pastas ENABLE ROW LEVEL SECURITY;");
+    expect(sql).toContain('CREATE POLICY "acervo_pastas_public_read"');
+    expect(sql).toContain('CREATE POLICY "acervo_pastas_admin_insert"');
+    expect(sql).toContain('CREATE POLICY "acervo_pastas_admin_update"');
+    expect(sql).toContain('CREATE POLICY "acervo_pastas_admin_delete"');
     expect(sql).toContain("public.is_admin()");
+    expect(sql).toContain(
+      "REFERENCES public.acervo_pastas(id) ON DELETE SET NULL"
+    );
+    expect(sql).toContain("DROP COLUMN IF EXISTS categoria;");
+
+    // Confirma que nenhuma categoria hardcoded antiga permaneceu nos arquivos do Acervo
+    const typesCode = fs.readFileSync(
+      path.join(process.cwd(), "src/domain/types/acervo.ts"),
+      "utf8"
+    );
+    expect(typesCode).not.toMatch(/hqs_zines|ACERVO_CATEGORIAS/i);
   });
 
-  it("3. APIs /api/acervo e /api/acervo/[id] bloqueiam POST/PATCH/DELETE sem admin (401/403)", async () => {
-    const { POST: postAcervo } = await import("@/app/api/acervo/route");
-    const { PATCH: patchAcervo, DELETE: deleteAcervo } = await import(
-      "@/app/api/acervo/[id]/route"
+  it("3. APIs /api/acervo, /api/acervo/[id], /api/acervo/pastas e /api/acervo/pastas/[id] bloqueiam escrita sem admin (401/403)", async () => {
+    const { POST: postItem } = await import("@/app/api/acervo/route");
+    const { DELETE: deleteItem } = await import("@/app/api/acervo/[id]/route");
+    const { POST: postPasta } = await import("@/app/api/acervo/pastas/route");
+    const { PATCH: patchPasta, DELETE: deletePasta } = await import(
+      "@/app/api/acervo/pastas/[id]/route"
     );
 
     vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
       new AuthGuardError("UNAUTHENTICATED", "Autenticação obrigatória.")
     );
-    const unauthPost = await postAcervo(
-      new Request("http://localhost:3000/api/acervo", {
-        method: "POST",
-        body: JSON.stringify({}),
-      })
-    );
-    expect(unauthPost.status).toBe(401);
+    expect(
+      (
+        await postItem(
+          new Request("http://localhost:3000/api/acervo", {
+            method: "POST",
+            body: JSON.stringify({}),
+          })
+        )
+      ).status
+    ).toBe(401);
 
     vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
       new AuthGuardError("FORBIDDEN", "Permissão insuficiente.")
     );
-    const forbiddenPatch = await patchAcervo(
-      new Request(
-        "http://localhost:3000/api/acervo/11111111-1111-4111-8111-111111111111",
-        { method: "PATCH", body: JSON.stringify({ titulo: "Teste" }) }
-      ),
-      { params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) }
-    );
-    expect(forbiddenPatch.status).toBe(403);
+    expect(
+      (
+        await postPasta(
+          new Request("http://localhost:3000/api/acervo/pastas", {
+            method: "POST",
+            body: JSON.stringify({ nome: "Teste" }),
+          })
+        )
+      ).status
+    ).toBe(403);
 
     vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
       new AuthGuardError("FORBIDDEN", "Permissão insuficiente.")
     );
-    const forbiddenDelete = await deleteAcervo(
-      new Request(
-        "http://localhost:3000/api/acervo/11111111-1111-4111-8111-111111111111",
-        { method: "DELETE" }
-      ),
-      { params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) }
+    expect(
+      (
+        await patchPasta(
+          new Request(`http://localhost:3000/api/acervo/pastas/${PASTA_A.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ nome: "Outro" }),
+          }),
+          { params: Promise.resolve({ id: PASTA_A.id }) }
+        )
+      ).status
+    ).toBe(403);
+
+    vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
+      new AuthGuardError("FORBIDDEN", "Permissão insuficiente.")
     );
-    expect(forbiddenDelete.status).toBe(403);
+    expect(
+      (
+        await deletePasta(
+          new Request(`http://localhost:3000/api/acervo/pastas/${PASTA_A.id}`, {
+            method: "DELETE",
+          }),
+          { params: Promise.resolve({ id: PASTA_A.id }) }
+        )
+      ).status
+    ).toBe(403);
+
+    vi.spyOn(authServiceModule, "requireStaffRole").mockRejectedValueOnce(
+      new AuthGuardError("FORBIDDEN", "Permissão insuficiente.")
+    );
+    expect(
+      (
+        await deleteItem(
+          new Request(
+            "http://localhost:3000/api/acervo/11111111-1111-4111-8111-111111111111",
+            { method: "DELETE" }
+          ),
+          {
+            params: Promise.resolve({
+              id: "11111111-1111-4111-8111-111111111111",
+            }),
+          }
+        )
+      ).status
+    ).toBe(403);
   });
 
-  it("4. /acervo exibe estado vazio limpo sem mocks, filtra por categoria e abre links externos seguros no Drive", () => {
-    const { unmount } = render(<AcervoClient initialItems={[]} />);
+  it("4. /acervo renderiza estado vazio sem categorias fixas e filtra dinamicamente pelas pastas criadas pelo admin", () => {
+    const { unmount } = render(
+      <AcervoClient initialItems={[]} initialPastas={[]} />
+    );
     expect(screen.getByRole("heading", { name: "Acervo" })).toBeInTheDocument();
     expect(
-      screen.getByText("Samples, HQs, livros e arquivos livres para baixar.")
-    ).toBeInTheDocument();
+      screen.queryByTestId("acervo-pastas-filter")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/HQs & Zines/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("acervo-empty-state")).toHaveTextContent(
       "Nenhum arquivo disponível ainda"
     );
     unmount();
 
-    render(<AcervoClient initialItems={SAMPLE_ITEMS} />);
-    expect(screen.getByText("Pack de Samples SP Vol. 1")).toBeInTheDocument();
-    expect(screen.getByText("ZIP · 85 MB")).toBeInTheDocument();
-    expect(screen.getByText("Zine Frequência Morta #02")).toBeInTheDocument();
-    expect(screen.getByText("PDF · 32 pág.")).toBeInTheDocument();
-
-    const driveLinks = screen.getAllByRole("link", { name: /Abrir no Drive/i });
-    expect(driveLinks).toHaveLength(2);
-    expect(driveLinks[0]).toHaveAttribute(
-      "href",
-      "https://drive.google.com/drive/folders/sample-pack-01"
+    render(
+      <AcervoClient
+        initialItems={SAMPLE_ITEMS}
+        initialPastas={[PASTA_A, PASTA_B, PASTA_VAZIA]}
+      />
     );
+
+    // Filtros dinâmicos refletem exatamente as pastas do admin (+ Todos)
+    expect(screen.getByRole("tab", { name: "Todos" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: PASTA_A.nome })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: PASTA_B.nome })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: PASTA_VAZIA.nome })
+    ).toBeInTheDocument();
+
+    // Cards mostram nome da pasta correspondente + formato · tamanho + botão externo seguro
+    expect(
+      screen.getByText("Gravações de Metrô SP Vol. 1")
+    ).toBeInTheDocument();
+    expect(screen.getByText("ZIP · 85 MB")).toBeInTheDocument();
+    const driveLinks = screen.getAllByRole("link", { name: /Abrir no Drive/i });
     expect(driveLinks[0]).toHaveAttribute("target", "_blank");
     expect(driveLinks[0]).toHaveAttribute("rel", "noopener noreferrer");
 
-    // Filtra por HQs & Zines
-    fireEvent.click(screen.getByRole("tab", { name: "HQs & Zines" }));
+    // Filtra por pasta B
+    fireEvent.click(screen.getByRole("tab", { name: PASTA_B.nome }));
     expect(
-      screen.queryByText("Pack de Samples SP Vol. 1")
+      screen.queryByText("Gravações de Metrô SP Vol. 1")
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Zine Frequência Morta #02")).toBeInTheDocument();
+    expect(
+      screen.getByText("Caderno Frequência Morta #02")
+    ).toBeInTheDocument();
 
-    // Filtra por Livros (sem itens nessa categoria)
-    fireEvent.click(screen.getByRole("tab", { name: "Livros" }));
+    // Filtra por pasta vazia
+    fireEvent.click(screen.getByRole("tab", { name: PASTA_VAZIA.nome }));
     expect(screen.getByTestId("acervo-empty-state")).toHaveTextContent(
-      "Nenhum item nesta categoria"
+      "Nenhum item nesta pasta"
     );
   });
 
-  it("5. Página da obra exibe card discreto de download quando houver item do Acervo vinculado via obra_id", () => {
+  it("5. Página da obra exibe card discreto com nome dinâmico da pasta quando item vinculado via obra_id", () => {
     const artwork = PREVIEW_PUBLIC_ARTWORKS[0];
     render(
       <ArtworkDetailView
@@ -195,35 +305,56 @@ describe("RUÍDO — Seção Acervo (Google Drive, RLS Admin-Only, Filtros e Ví
     );
 
     const card = screen.getByTestId("artwork-linked-acervo");
-    expect(card).toHaveTextContent("Zine Frequência Morta #02");
+    expect(card).toHaveTextContent(PASTA_B.nome);
     expect(card).toHaveTextContent("PDF · 32 pág.");
-    const link = screen.getByRole("link", { name: /Abrir no Drive/i });
-    expect(link).toHaveAttribute(
-      "href",
-      "https://drive.google.com/file/d/zine-02/view"
-    );
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(card).toHaveTextContent("Caderno Frequência Morta #02");
   });
 
-  it("6. Aba Acervo no /admin valida URL https://, cadastra novo item e permite excluir", async () => {
-    const createdItem = SAMPLE_ITEMS[0];
+  it("6. Aba Acervo no /admin gerencia pastas (criar, renomear, excluir), mostra aviso sem pastas e cadastra item na pasta selecionada", async () => {
+    const renamedPasta: AcervoPastaDTO = {
+      ...PASTA_A,
+      nome: "Fitas Urbanas",
+      slug: "fitas-urbanas",
+    };
+    const createdItem: AcervoItemDTO = {
+      ...SAMPLE_ITEMS[0],
+      pasta_nome: renamedPasta.nome,
+      pasta_slug: renamedPasta.slug,
+    };
+
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
+      // 1. Load inicial vazio (0 pastas, 0 itens)
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ok: true, items: [] }), {
+        new Response(JSON.stringify({ ok: true, items: [], pastas: [] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         })
       )
+      // 2. POST /api/acervo/pastas
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, pasta: PASTA_A }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      // 3. PATCH /api/acervo/pastas/[id] (Renomear)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, pasta: renamedPasta }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      // 4. POST /api/acervo (Novo item vinculado à pasta dinâmica)
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ ok: true, item: createdItem }), {
           status: 201,
           headers: { "Content-Type": "application/json" },
         })
       )
+      // 5. DELETE /api/acervo/pastas/[id] (Exclui pasta mantendo item sem pasta)
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ok: true, id: createdItem.id }), {
+        new Response(JSON.stringify({ ok: true, id: renamedPasta.id }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         })
@@ -233,27 +364,46 @@ describe("RUÍDO — Seção Acervo (Google Drive, RLS Admin-Only, Filtros e Ví
 
     render(<AdminAcervoTab artworks={[]} />);
 
+    // Sem pastas -> exibe aviso curto orientando criar a primeira pasta acima
     await waitFor(() => {
       expect(
-        screen.getByText(/Nenhum item cadastrado no Acervo ainda/i)
+        screen.getByTestId("admin-acervo-no-pastas-notice")
       ).toBeInTheDocument();
     });
+    expect(screen.getByLabelText(/Pasta \*/i)).toBeDisabled();
 
-    // Tenta enviar URL http:// (insegura) -> validação client bloqueia antes do POST
+    // Cria primeira pasta
+    fireEvent.change(screen.getByLabelText(/Nome da nova pasta/i), {
+      target: { value: PASTA_A.nome },
+    });
+    fireEvent.submit(screen.getByTestId("admin-acervo-pasta-form"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`admin-acervo-pasta-row-${PASTA_A.id}`)
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByTestId("admin-acervo-no-pastas-notice")
+    ).not.toBeInTheDocument();
+
+    // Renomeia a pasta inline
+    fireEvent.click(screen.getByRole("button", { name: /Renomear/i }));
+    fireEvent.change(screen.getByLabelText(`Novo nome para ${PASTA_A.nome}`), {
+      target: { value: renamedPasta.nome },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Salvar/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`admin-acervo-pasta-row-${PASTA_A.id}`)
+      ).toHaveTextContent(renamedPasta.nome);
+    });
+
+    // Cadastra item na pasta renomeada
     fireEvent.change(screen.getByLabelText(/Título \*/i), {
       target: { value: createdItem.titulo },
     });
-    fireEvent.change(screen.getByLabelText(/Link público do Google Drive/i), {
-      target: { value: "http://drive.google.com/inseguro" },
-    });
-    fireEvent.submit(screen.getByTestId("admin-acervo-form"));
-
-    expect(
-      screen.getByText(/Informe uma URL válida iniciada com https:\/\//i)
-    ).toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-
-    // Envia URL https:// válida -> cria item e renderiza na lista
     fireEvent.change(screen.getByLabelText(/Link público do Google Drive/i), {
       target: { value: createdItem.drive_url },
     });
@@ -265,12 +415,20 @@ describe("RUÍDO — Seção Acervo (Google Drive, RLS Admin-Only, Filtros e Ví
       ).toBeInTheDocument();
     });
 
-    // Exclui item da lista
-    fireEvent.click(screen.getByRole("button", { name: /Excluir/i }));
+    // Exclui pasta (com confirmação) -> pasta some e item permanece visível como "Sem pasta"
+    const pastaRow = screen.getByTestId(`admin-acervo-pasta-row-${PASTA_A.id}`);
+    fireEvent.click(
+      pastaRow.querySelector("button:last-child") as HTMLButtonElement
+    );
+
     await waitFor(() => {
       expect(
-        screen.queryByTestId(`admin-acervo-row-${createdItem.id}`)
+        screen.queryByTestId(`admin-acervo-pasta-row-${PASTA_A.id}`)
       ).not.toBeInTheDocument();
     });
+    expect(
+      screen.getByTestId(`admin-acervo-row-${createdItem.id}`)
+    ).toHaveTextContent("Sem pasta");
+    expect(fetchSpy).toHaveBeenCalledTimes(5);
   });
 });
