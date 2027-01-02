@@ -8,6 +8,7 @@ import { ArtworkDetailView } from "@/components/circulation/ArtworkDetailView";
 import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
 import { ISKRA_PARTICIPANT_COOKIE_NAME } from "@/lib/moral/participant-session";
 import { getPublicArtworkBySlug } from "@/services/circulation.service";
+import { listAcervoItemsByObraId } from "@/services/acervo.service";
 import { createProductionMoralService } from "@/services/moral.service";
 
 export const metadata: Metadata = {
@@ -28,24 +29,29 @@ async function ArtworkPageContent({
     notFound();
   }
 
-  let initialPinsState: ArtworkPinsStateDTO | undefined;
-  try {
-    const moralService = createProductionMoralService();
-    if (moralService) {
-      const token = cookieStore.get(ISKRA_PARTICIPANT_COOKIE_NAME)?.value ?? null;
-      initialPinsState = await moralService.getArtworkPinsState({
-        artworkIdentifier: artwork.id,
-        sessionCookieToken: token,
-      });
-    }
-  } catch {
-    initialPinsState = undefined;
-  }
+  const [initialPinsState, linkedAcervoItems] = await Promise.all([
+    (async (): Promise<ArtworkPinsStateDTO | undefined> => {
+      try {
+        const moralService = createProductionMoralService();
+        if (!moralService) return undefined;
+        const token =
+          cookieStore.get(ISKRA_PARTICIPANT_COOKIE_NAME)?.value ?? null;
+        return await moralService.getArtworkPinsState({
+          artworkIdentifier: artwork.id,
+          sessionCookieToken: token,
+        });
+      } catch {
+        return undefined;
+      }
+    })(),
+    listAcervoItemsByObraId(artwork.id).catch(() => []),
+  ]);
 
   return (
     <ArtworkDetailView
       artwork={artwork}
       initialPinsState={initialPinsState}
+      linkedAcervoItems={linkedAcervoItems}
     />
   );
 }

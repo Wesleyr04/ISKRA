@@ -15,6 +15,7 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/", label: "Início" },
   { href: "/feed", label: "Registros" },
   { href: "/obras", label: "Obras" },
+  { href: "/acervo", label: "Acervo" },
   { href: "/prints", label: "Prints" },
   { href: "/dominio", label: "Domínio" },
   { href: "/colecao", label: "Coleção" },
@@ -94,21 +95,33 @@ export function SiteHeader({ className }: SiteHeaderProps) {
         </div>
       </header>
 
-      {/* Mobile Topbar mínima (marca + atalhos centralizados Feed e Coleção) */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-[#0c0c0c]/85 px-5 backdrop-blur-md md:hidden">
+      {/* Mobile Topbar mínima (marca + atalhos discretos Acervo, Registros e Coleção) */}
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#0c0c0c]/85 px-4 backdrop-blur-md md:hidden">
         <Link
           href="/"
           aria-label="RUÍDO — Página inicial"
-          className="font-mono text-xs tracking-[0.25em] uppercase text-white"
+          className="shrink-0 font-mono text-xs tracking-[0.22em] uppercase text-white"
         >
           RUÍDO
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/acervo"
+            aria-current={isRouteActive(pathname, "/acervo") ? "page" : undefined}
+            className={cn(
+              "inline-flex items-center border px-2 py-1 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors rounded-none",
+              isRouteActive(pathname, "/acervo")
+                ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#94C5D8]"
+                : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
+            )}
+          >
+            <span>Acervo</span>
+          </Link>
           <Link
             href="/feed"
             aria-current={isRouteActive(pathname, "/feed") ? "page" : undefined}
             className={cn(
-              "inline-flex items-center border px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors rounded-none",
+              "inline-flex items-center border px-2 py-1 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors rounded-none",
               isRouteActive(pathname, "/feed")
                 ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#94C5D8]"
                 : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
@@ -120,13 +133,13 @@ export function SiteHeader({ className }: SiteHeaderProps) {
             href="/colecao"
             aria-current={isRouteActive(pathname, "/colecao") ? "page" : undefined}
             className={cn(
-              "inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors rounded-none",
+              "inline-flex items-center gap-1 border px-2 py-1 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors rounded-none",
               isRouteActive(pathname, "/colecao")
                 ? "border-[#6FA3B8] bg-[rgba(111,163,184,0.14)] text-[#94C5D8]"
                 : "border-[#222222] bg-[#111111] text-white/80 hover:border-white/40 hover:text-white"
             )}
           >
-            <Bookmark className="h-3 w-3" aria-hidden="true" />
+            <Bookmark className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Coleção</span>
           </Link>
         </div>

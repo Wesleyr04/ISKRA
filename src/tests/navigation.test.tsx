@@ -35,6 +35,9 @@ describe("ISKRA navigation and layout shell", () => {
       within(desktopNav).getByRole("link", { name: "Obras" })
     ).toHaveAttribute("href", "/obras");
     expect(
+      within(desktopNav).getByRole("link", { name: "Acervo" })
+    ).toHaveAttribute("href", "/acervo");
+    expect(
       within(desktopNav).getByRole("link", { name: "Prints" })
     ).toHaveAttribute("href", "/prints");
     expect(
@@ -44,7 +47,10 @@ describe("ISKRA navigation and layout shell", () => {
       within(desktopNav).getByRole("link", { name: "Coleção" })
     ).toHaveAttribute("href", "/colecao");
 
-    // Topbar mobile expõe atalhos diretos e relativos para Registros (/feed) e Coleção
+    // Topbar mobile expõe atalhos diretos e relativos para Acervo, Registros (/feed) e Coleção
+    expect(
+      within(headers[1]).getByRole("link", { name: /^Acervo$/i })
+    ).toHaveAttribute("href", "/acervo");
     expect(
       within(headers[1]).getByRole("link", { name: /^Registros$/i })
     ).toHaveAttribute("href", "/feed");

@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Film,
+  FolderOpen,
   KeyRound,
   Layers,
   MapPin,
@@ -31,12 +32,14 @@ import type {
 } from "@/domain/types/admin-v4";
 import { BRAZILIAN_STATES } from "@/lib/circulation/brazil-states";
 import { cn } from "@/lib/utils";
+import { AdminAcervoTab } from "./AdminAcervoTab";
 import { AdminFeedTab } from "./AdminFeedTab";
 import { AdminQrTemplatesTab } from "./AdminQrTemplatesTab";
 
 export type AdminV4Tab =
   | "obras"
   | "feed"
+  | "acervo"
   | "participantes"
   | "territorios"
   | "artes_qr"
@@ -595,6 +598,12 @@ export function AdminV4Console({
       id: "feed",
       label: "Feed",
       icon: Film,
+      adminOnly: true,
+    },
+    {
+      id: "acervo",
+      label: "Acervo",
+      icon: FolderOpen,
       adminOnly: true,
     },
     {
@@ -1745,6 +1754,10 @@ export function AdminV4Console({
       {activeTab === "artes_qr" && isAdmin ? <AdminQrTemplatesTab /> : null}
       {/* ABA FEED: ACERVO EM FLUXO (estritamente admin) */}
       {activeTab === "feed" && isAdmin ? <AdminFeedTab /> : null}
+      {/* ABA ACERVO: ARQUIVOS LIVRES VIA GOOGLE DRIVE (estritamente admin) */}
+      {activeTab === "acervo" && isAdmin ? (
+        <AdminAcervoTab artworks={overview.artworks} />
+      ) : null}
     </div>
   );
 }

@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { ExternalLink, MapPin } from "lucide-react";
+import {
+  ACERVO_CATEGORIA_LABELS,
+  type AcervoItemDTO,
+} from "@/domain/types/acervo";
 import type { PublicArtworkDTO } from "@/domain/types/circulation";
 import type { ArtworkPinsStateDTO } from "@/domain/types/moral";
 import { formatArtworkLocation } from "@/lib/circulation/location-format";
@@ -17,6 +21,7 @@ import { ArtworkAudioPlayer } from "./ArtworkAudioPlayer";
 export interface ArtworkDetailViewProps {
   artwork: PublicArtworkDTO;
   initialPinsState?: ArtworkPinsStateDTO;
+  linkedAcervoItems?: readonly AcervoItemDTO[];
 }
 
 const TECHNICAL_SHEET_LABELS: ReadonlyArray<{
@@ -51,6 +56,7 @@ function formatPriceBRL(cents: number | null): string {
 export function ArtworkDetailView({
   artwork,
   initialPinsState,
+  linkedAcervoItems = [],
 }: ArtworkDetailViewProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [pinsState, setPinsState] = React.useState<ArtworkPinsStateDTO>(
@@ -290,6 +296,59 @@ export function ArtworkDetailView({
                   </div>
                 ))}
               </dl>
+            </section>
+          ) : null}
+
+          {/* Arquivo(s) do Acervo vinculados a esta obra (quando `obra_id` estiver preenchido) */}
+          {linkedAcervoItems.length > 0 ? (
+            <section
+              aria-label="Arquivos do acervo vinculados à obra"
+              data-testid="artwork-linked-acervo"
+              className="rounded-xl border border-[#6FA3B8]/25 bg-[#111113] p-5 space-y-3"
+            >
+              <p className="font-mono text-[10px] tracking-[0.16em] text-[#6FA3B8] uppercase">
+                Download livre · Acervo
+              </p>
+              <ul className="space-y-3">
+                {linkedAcervoItems.map((item) => {
+                  const meta = [item.formato, item.tamanho]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-col gap-2.5 border-t border-white/[0.06] pt-3 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-mono text-[10px] tracking-[0.12em] text-[#8E8E93] uppercase">
+                          {ACERVO_CATEGORIA_LABELS[item.categoria]}
+                          {meta ? ` · ${meta}` : ""}
+                        </p>
+                        <p className="font-serif text-lg text-[#F5F5F7]">
+                          {item.titulo}
+                        </p>
+                        {item.descricao_curta ? (
+                          <p className="line-clamp-1 text-xs text-[#8E8E93]">
+                            {item.descricao_curta}
+                          </p>
+                        ) : null}
+                      </div>
+                      <a
+                        href={item.drive_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 border border-white/15 bg-[#0b0b0b] px-3.5 py-2 font-mono text-[11px] tracking-[0.1em] text-[#f4f1ea] uppercase transition-colors hover:border-[#6FA3B8] hover:bg-[#6FA3B8] hover:text-[#0c0c0c]"
+                      >
+                        <span>Abrir no Drive</span>
+                        <ExternalLink
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           ) : null}
 
